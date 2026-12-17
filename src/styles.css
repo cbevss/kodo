@@ -231,3 +231,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .acc-alt { margin: 16px 0 0; }
 .muted.warn { color: var(--acc); }
 .ob-card .link { margin-top: 6px; }
+
+/* update banner */
+.updbar { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 2px solid var(--pri); border-radius: 16px; padding: 10px 14px; margin-bottom: 16px; } .updbar span { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .updbar .ic { color: var(--pri); }

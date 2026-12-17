@@ -79,6 +79,19 @@
     },
     toggle: (d) => { K.S.settings[d.key] = !K.S.settings[d.key]; K.save(true); K.render(); if (d.key === 'sound') K.sfx('correct'); },
     theme: (d) => { K.S.settings.theme = d.t; K.save(true); K.render(); },
+    'upd-toggle': () => {
+      const on = K.S.settings.updates === false; K.S.settings.updates = on; K.save(true);
+      if (on) window.kodoHost.updateCheck(true, false).catch(() => {}); else window.kodoHost.updateAuto(false).catch(() => {});
+      K.render();
+    },
+    'upd-check': () => { window.kodoHost.updateCheck(K.S.settings.updates !== false, true).catch(() => {}); },
+    'upd-install': async () => {
+      if (K.inLesson()) { ui.toast('Finish this lesson first.'); return; }
+      K.save();
+      const ok = await window.kodoHost.updateInstall().catch(() => false);
+      if (!ok) ui.toast('The update is not ready yet.');
+    },
+    'upd-hide': () => { K.updateHidden = K.update && K.update.version; K.render(); },
     goal: (d) => { K.S.dailyGoal = Number(d.n); K.save(true); K.render(); },
     'save-name': () => { const v = $('name-in').value.trim(); if (!v) { ui.toast('Type a name first.'); return; } K.S.name = v.slice(0, 20); K.save(true); ui.toast('Saved.'); K.render(); },
     'dismiss-freeze': () => { K.S.frozeNote = 0; K.save(true); K.render(); },
@@ -172,6 +185,20 @@
     if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
     K.save(); K.render();
     if (window.kodoHost) window.kodoHost.version().then((v) => { K.version = v; const el = $('ver'); if (el) el.textContent = 'v' + v; }).catch(() => {});
+    if (window.kodoHost && window.kodoHost.updateCheck) {
+      const got = (u) => {
+        if (!u) return;
+        const was = K.update; K.update = u;
+        /* progress ticks only touch the one line; anything else redraws when it is safe to */
+        if (was && was.state === 'downloading' && u.state === 'downloading') { const el = $('upd-text'); if (el) el.textContent = 'Downloading Kodo ' + (u.version || '') + '… ' + (u.percent || 0) + '%'; return; }
+        if (!K.inLesson() && !document.querySelector('.modal') && (!document.activeElement || document.activeElement.tagName !== 'INPUT')) K.render();
+      };
+      window.kodoHost.onUpdate(got);
+      window.kodoHost.updateState().then((u) => {
+        got(u);
+        if (K.S.settings.updates !== false) setTimeout(() => { window.kodoHost.updateCheck(true, false).catch(() => {}); }, 5000);
+      }).catch(() => {});
+    }
     setInterval(() => { if (!K.inLesson() && !document.querySelector('.modal') && K.S.onboarded && document.activeElement.tagName !== 'INPUT') { K.checkStreak(); K.render(); } }, 60000);
     setInterval(remind, 10 * 60000); setTimeout(remind, 15000);
   };

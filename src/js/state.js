@@ -26,7 +26,7 @@
     ach: {}, outfits: ['none'], outfit: 'none',
     stats: { lessons: 0, perfect: 0, correct: 0, wrong: 0, ms: 0, bestCombo: 0, legend: 0, quests: 0, spent: 0, chests: 0 },
     mistakes: [], lastRemind: null,
-    settings: { sound: true, theme: 'dark', motion: true, reminders: true },
+    settings: { sound: true, theme: 'dark', motion: true, reminders: true, updates: true },
     joined: K.today(),
     at: 0, epoch: 0, cloudUid: null
   });

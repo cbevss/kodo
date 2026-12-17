@@ -2,6 +2,7 @@
 const { app, BrowserWindow, shell, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const updates = require('./updater');
 
 let win = null;
 
@@ -47,6 +48,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 ipcMain.handle('kodo:version', () => app.getVersion());
+updates.start(app, ipcMain, () => win);
 
 ipcMain.handle('kodo:export', async (_e, text) => {
   if (typeof text !== 'string' || text.length > 5000000) return { ok: false };

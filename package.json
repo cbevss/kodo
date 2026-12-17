@@ -16,7 +16,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node scripts/validate.js && node scripts/test-cloud.js && node scripts/test-schema.js && node scripts/test-restore.js",
+    "test": "node scripts/validate.js && node scripts/test-cloud.js && node scripts/test-schema.js && node scripts/test-restore.js && node scripts/test-updater.js",
     "icon": "electron scripts/icon.js",
     "shots": "electron scripts/shot.js",
     "dist": "electron-builder --publish never",
@@ -34,6 +34,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "updater.js",
       "src/**/*",
       "package.json"
     ],
@@ -82,6 +83,17 @@
       "maintainer": "cbevss <cbevss@users.noreply.github.com>",
       "synopsis": "Learn to code in bite-sized lessons",
       "artifactName": "Kodo-${version}-linux-${arch}.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "cbevss",
+        "repo": "kodo",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

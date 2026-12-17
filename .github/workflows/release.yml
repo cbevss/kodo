@@ -52,6 +52,8 @@ jobs:
             dist/*.exe
             dist/*.AppImage
             dist/*.deb
+            dist/*.blockmap
+            dist/latest*.yml
 
   release:
     needs: build
@@ -63,6 +65,8 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Update files are present
+        run: test -f out/latest.yml && test -f out/latest-linux.yml
       - name: Checksums
         run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Publish release

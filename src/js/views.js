@@ -23,7 +23,7 @@
     NAV.forEach((n) => { nav += '<button class="nav' + (route === n[0] ? ' on' : '') + '" data-act="go" data-to="' + n[0] + '">' + K.icon(n[1]) + '<span>' + n[2] + '</span></button>'; });
     const view = (V[route] || V.learn)();
     return '<aside class="side"><div class="logo">' + K.mascot('idle', 46, 'none') + '<b>kodo</b></div>' + nav + '</aside>' +
-      '<main class="main" id="main"><div class="main-in">' + view + '</div></main>' +
+      '<main class="main" id="main"><div class="main-in">' + V.updateBar() + view + '</div></main>' +
       '<aside class="rail">' + V.rail(c) + '</aside>';
   };
 
@@ -249,6 +249,34 @@
   };
 
   /* ---------- settings ---------- */
+  /* ---------- updates ---------- */
+  const updText = (u) => {
+    if (!u || u.state === 'off') return 'This copy of Kodo does not update itself.';
+    if (u.state === 'checking') return 'Checking for a new version…';
+    if (u.state === 'downloading') return 'Downloading Kodo ' + K.h(u.version || '') + '… ' + (u.percent || 0) + '%';
+    if (u.state === 'ready') return 'Kodo ' + K.h(u.version || '') + ' is ready. It installs when you restart or next close Kodo.';
+    if (u.state === 'manual') return 'Kodo ' + K.h(u.version || '') + ' is out. This copy was installed as a system package, so download the new one to update.';
+    if (u.state === 'error') return K.h(u.message || 'The update check failed.');
+    if (u.state === 'none') return 'You have the newest version.';
+    return K.S.settings.updates !== false ? 'Kodo checks for new versions when it starts.' : 'Kodo only checks when you ask.';
+  };
+  const updateCards = () => {
+    const u = K.update; const on = K.S.settings.updates !== false;
+    if (!window.kodoHost || !window.kodoHost.updateCheck || !u || u.state === 'off') return '';
+    let btn = '<button class="btn sm" data-act="upd-check"' + (u.state === 'checking' || u.state === 'downloading' ? ' disabled' : '') + '>Check now</button>';
+    if (u.state === 'ready') btn = '<button class="btn sm primary" data-act="upd-install">Restart and update</button>';
+    else if (u.state === 'manual') btn = '<a class="btn sm primary" href="https://github.com/cbevss/kodo/releases/latest" target="_blank" rel="noreferrer">Download</a>';
+    return '<h2>Updates</h2><div class="card set"><div class="grow"><b>Update automatically</b><p class="muted small">' + (u.mode === 'notify' ? 'Kodo checks GitHub for new versions and tells you when one is out.' : 'Kodo checks GitHub for new versions, downloads them in the background and installs them when you restart.') + '</p></div><button class="toggle' + (on ? ' on' : '') + '" data-act="upd-toggle" role="switch" aria-checked="' + on + '"><i></i></button></div>' +
+      '<div class="card set"><div class="grow"><b>Kodo ' + K.h(u.current || K.version || '') + '</b><p class="muted small" id="upd-text">' + updText(u) + '</p></div>' + btn + '</div>';
+  };
+  V.updateBar = () => {
+    const u = K.update;
+    if (!u || K.updateHidden === u.version) return '';
+    if (u.state === 'ready') return '<div class="updbar"><span>' + K.icon('arrow') + ' <b>Kodo ' + K.h(u.version || '') + ' is ready.</b> Restart to update. Your progress is kept.</span><button class="btn sm primary" data-act="upd-install">Restart and update</button><button class="iconbtn sm" data-act="upd-hide" aria-label="Later">' + K.icon('x') + '</button></div>';
+    if (u.state === 'manual') return '<div class="updbar"><span>' + K.icon('arrow') + ' <b>Kodo ' + K.h(u.version || '') + ' is out.</b></span><a class="btn sm primary" href="https://github.com/cbevss/kodo/releases/latest" target="_blank" rel="noreferrer">Download</a><button class="iconbtn sm" data-act="upd-hide" aria-label="Later">' + K.icon('x') + '</button></div>';
+    return '';
+  };
+
   V.settings = () => {
     const S = K.S; const s = S.settings;
     const tog = (key, title, text) => '<div class="card set"><div class="grow"><b>' + title + '</b><p class="muted small">' + text + '</p></div><button class="toggle' + (s[key] ? ' on' : '') + '" data-act="toggle" data-key="' + key + '" role="switch" aria-checked="' + !!s[key] + '"><i></i></button></div>';
@@ -258,7 +286,7 @@
       '<h2>Daily goal</h2><div class="segs">' + goals + '</div>' +
       '<h2>Preferences</h2>' + tog('sound', 'Sound effects', 'Chimes for right and wrong answers.') +
       '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Dark is easier on late-night coders.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
-      tog('motion', 'Animations', 'Confetti, bouncing and other motion.') + tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.') +
+      tog('motion', 'Animations', 'Confetti, bouncing and other motion.') + tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.') + updateCards() +
       '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">' + (K.cloud && K.cloud.user() ? 'Your progress is saved online too. Export a copy as a file if you want one.' : 'Progress is stored on this computer only. Export it to move to another machine.') + '</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
       '<div class="card set"><div class="grow"><b>Reset progress</b><p class="muted small">Erase everything and start from scratch.</p></div><button class="btn sm danger" data-act="reset">Reset</button></div>' +
       '<h2>About</h2><div class="card set">' + K.mascot('idle', 64) + '<div class="grow"><b>Kodo <span id="ver"></span></b><p class="muted small">Free and open source under the MIT license. ' + K.order.length + ' languages, no ads, no tracking' + (K.cloud && K.cloud.on ? ', and an account only if you want one.' : ', no account.') + '</p></div><a class="btn sm" href="https://github.com/cbevss/kodo" target="_blank" rel="noreferrer">GitHub</a></div>' +

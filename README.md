@@ -68,7 +68,8 @@ That is 96 units, 384 lessons and roughly 1,600 exercises.
 - Dark and light themes, sound effects, keyboard shortcuts, reduced-motion support
 - **Export and import** of your progress
 
-**And what you do not get:** ads, subscriptions, tracking, or any need for an internet connection.
+**And what you do not get:** ads, subscriptions, tracking, or any need for an internet connection
+(it only looks for [updates](#updates) when it can).
 Your progress stays on your own computer. An account is optional: see [Cloud save](#cloud-save-optional).
 
 | | |
@@ -92,6 +93,21 @@ and can wear the outfits you buy in the shop.
 - **Code is not executed.** Exercises check your answer against a known result; Kodo does not run the
   code you arrange or type. That keeps the app small, safe and fully offline.
 - **Shortcuts:** number keys choose an answer, `Enter` checks and continues, `Esc` closes dialogs.
+
+## Updates
+
+Kodo keeps itself up to date. When it starts, and every six hours while it is open, it asks GitHub whether a
+newer release exists. That request is the only thing Kodo sends anywhere unless you sign in, and
+**Settings → Updates** switches it off.
+
+| Installed as | What happens |
+|---|---|
+| Windows installer | The new version downloads in the background and installs when you restart or next close Kodo |
+| Linux AppImage | The same: the AppImage file is replaced |
+| Linux `.deb` | Kodo tells you a new version is out and links to the download |
+
+Downloads are checked against the SHA-512 in the release before anything is installed. Nothing restarts in the
+middle of a lesson. Kodo 1.0.0 has no updater, so anyone on it installs a newer version by hand once.
 
 ## Cloud save (optional)
 
