@@ -62,26 +62,26 @@
       if (st.chests[u]) { ui.toast('You already opened this chest.'); return; }
       if (!K.unitDone(K.S.course, u)) { ui.toast('Finish every lesson in this unit to open the chest.'); return; }
       const gems = 20 + Math.floor(Math.random() * 31);
-      st.chests[u] = 1; K.S.gems += gems; K.S.stats.chests++; K.checkAch(); K.save(); K.sfx('chest');
+      st.chests[u] = 1; K.S.gems += gems; K.S.stats.chests++; K.checkAch(); K.save(true); K.sfx('chest');
       ui.modal('<div class="center"><div class="chest-big">' + K.icon('chest') + '</div><h2>Unit complete!</h2><p>You found <b>' + gems + ' gems</b> in the chest.</p><button class="btn primary" data-act="close-modal">Collect</button></div>');
       K.render();
     },
-    'pick-course': (d) => { K.S.course = d.id; K.cs(d.id); K.save(); go('learn'); },
-    claim: (d) => { const g = K.claimQuest(Number(d.i)); if (g) { K.checkAch(); K.save(); K.sfx('chest'); ui.toast('+' + g + ' gems'); K.render(); } },
+    'pick-course': (d) => { K.S.course = d.id; K.cs(d.id); K.save(true); go('learn'); },
+    claim: (d) => { const g = K.claimQuest(Number(d.i)); if (g) { K.checkAch(); K.save(true); K.sfx('chest'); ui.toast('+' + g + ' gems'); K.render(); } },
     'claim-month': () => {
       const m = K.S.month; if (m.claimed || m.done < K.MONTH_TARGET) return;
-      m.claimed = true; K.S.gems += 300; K.save(); K.sfx('chest'); ui.toast('Monthly badge earned! +300 gems'); K.render();
+      m.claimed = true; K.S.gems += 300; K.save(true); K.sfx('chest'); ui.toast('Monthly badge earned! +300 gems'); K.render();
     },
     buy: (d) => {
       const err = K.buy(d.what);
       if (err) { ui.toast(err); return; }
-      K.checkAch(); K.save(); K.sfx('buy'); ui.closeModal(); K.render();
+      K.checkAch(); K.save(true); K.sfx('buy'); ui.closeModal(); K.render();
     },
-    toggle: (d) => { K.S.settings[d.key] = !K.S.settings[d.key]; K.save(); K.render(); if (d.key === 'sound') K.sfx('correct'); },
-    theme: (d) => { K.S.settings.theme = d.t; K.save(); K.render(); },
-    goal: (d) => { K.S.dailyGoal = Number(d.n); K.save(); K.render(); },
-    'save-name': () => { const v = $('name-in').value.trim(); if (!v) { ui.toast('Type a name first.'); return; } K.S.name = v.slice(0, 20); K.save(); ui.toast('Saved.'); K.render(); },
-    'dismiss-freeze': () => { K.S.frozeNote = 0; K.save(); K.render(); },
+    toggle: (d) => { K.S.settings[d.key] = !K.S.settings[d.key]; K.save(true); K.render(); if (d.key === 'sound') K.sfx('correct'); },
+    theme: (d) => { K.S.settings.theme = d.t; K.save(true); K.render(); },
+    goal: (d) => { K.S.dailyGoal = Number(d.n); K.save(true); K.render(); },
+    'save-name': () => { const v = $('name-in').value.trim(); if (!v) { ui.toast('Type a name first.'); return; } K.S.name = v.slice(0, 20); K.save(true); ui.toast('Saved.'); K.render(); },
+    'dismiss-freeze': () => { K.S.frozeNote = 0; K.save(true); K.render(); },
     export: async () => {
       if (!window.kodoHost) { ui.toast('Export is only available in the desktop app.'); return; }
       const r = await window.kodoHost.exportSave(K.exportText());
@@ -94,7 +94,33 @@
       try { K.importText(r.text); ui.toast('Progress imported.'); route = 'learn'; K.render(); }
       catch (e) { ui.toast('That file is not a valid Kodo save.'); }
     },
-    reset: () => ui.confirm('Reset all progress?', 'This erases your streak, XP, gems and every lesson on this computer. It cannot be undone.', 'Erase everything', () => {
+    'acc-open': (d) => { ui.modal(K.views.account(d.mode, d.email || '')); const f = $('acc-email') || $('acc-code'); if (f) f.focus(); },
+    'acc-submit': async (d) => {
+      const mode = d.mode; const val = (id) => ($(id) ? $(id).value.trim() : '');
+      const email = (val('acc-email') || d.email || '').toLowerCase(); const pass = $('acc-pass') ? $('acc-pass').value : ''; const code = val('acc-code').replace(/\s+/g, '');
+      const say = (m) => { const el = $('acc-msg'); if (el) el.textContent = m; };
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('Enter your email address.'); return; }
+      if ((mode === 'in' || mode === 'up' || mode === 'reset') && pass.length < 8) { say('Use a password of at least 8 characters.'); return; }
+      if ((mode === 'code' || mode === 'reset') && !/^[0-9]{6,10}$/.test(code)) { say('Enter the code from the email.'); return; }
+      const btn = document.querySelector('[data-act="acc-submit"]'); if (btn) btn.disabled = true;
+      say('One moment…');
+      const C = K.cloud;
+      const r = mode === 'in' ? await C.signIn(email, pass) : mode === 'up' ? await C.signUp(email, pass) : mode === 'code' ? await C.confirm(email, code) :
+        mode === 'forgot' ? await C.forgot(email) : await C.reset(email, code, pass);
+      if (!document.querySelector('.acc')) { if (r.ok) K.render(); return; }
+      if (r.error) { say(r.error); if (btn) btn.disabled = false; return; }
+      if (r.confirm) { A['acc-open']({ mode: 'code', email: email }); return; }
+      if (mode === 'forgot') { A['acc-open']({ mode: 'reset', email: email }); return; }
+      ui.closeModal(); route = 'learn'; K.render();
+      ui.toast(C.error ? 'Signed in. ' + C.error : 'Signed in. Your progress is saved online.');
+    },
+    'acc-sync': async () => { ui.toast('Syncing…'); await K.cloud.sync(); ui.toast(K.cloud.error || 'Everything is saved online.'); K.render(); },
+    'acc-out': async () => { await K.cloud.signOut(); ui.toast('Signed out. Your progress stays on this computer.'); K.render(); },
+    'acc-delete': () => ui.confirm('Delete your account?', 'This erases your Kodo account, its online save and your league scores for good. Progress on this computer stays.', 'Delete account', async () => {
+      const r = await K.cloud.deleteAccount();
+      ui.toast(r.error ? 'Could not delete the account: ' + r.error : 'Account deleted.'); K.render();
+    }),
+    reset: () => ui.confirm('Reset all progress?', 'This erases your streak, XP, gems and every lesson on this computer' + (K.cloud && K.cloud.user() ? ' and in your online save' : '') + '. It cannot be undone.', 'Erase everything', () => {
       K.resetAll(); ob = { step: 0, data: { name: '', course: null, goal: 20 } }; route = 'learn'; K.render();
     }),
     'ob-next': () => { ob.step++; K.render(); },
@@ -103,7 +129,7 @@
     'ob-goal': (d) => { ob.data.goal = Number(d.n); K.sfx('tap'); K.render(); },
     'ob-done': () => {
       const S = K.S; S.name = ob.data.name; S.course = ob.data.course; S.dailyGoal = ob.data.goal; S.onboarded = true; S.joined = K.today();
-      K.cs(S.course); K.ensureQuests(); K.ensureLeague(); K.save(); route = 'learn'; K.render();
+      K.cs(S.course); K.ensureQuests(); K.ensureLeague(); K.save(true); route = 'learn'; K.render();
     }
   };
 
@@ -122,7 +148,8 @@
     if (ev.key === 'Escape') { if (document.querySelector('.modal')) ui.closeModal(); else if (K.inLesson()) K.lessonAct('l-quit'); return; }
     if (K.lessonKey(ev)) return;
     if (ev.key === 'Enter') {
-      if (ev.target.id === 'ob-name') A['ob-name']();
+      if (ev.target.closest && ev.target.closest('.acc')) { const b = document.querySelector('[data-act="acc-submit"]'); if (b && !b.disabled) A['acc-submit'](b.dataset); }
+      else if (ev.target.id === 'ob-name') A['ob-name']();
       else if (ev.target.id === 'name-in') A['save-name']();
     }
   });
@@ -141,7 +168,7 @@
 
   /* ---------- boot ---------- */
   K.boot = () => {
-    K.load(); K.tickHearts(); K.checkStreak();
+    K.load(); if (K.cloud) K.cloud.start(); K.tickHearts(); K.checkStreak();
     if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
     K.save(); K.render();
     if (window.kodoHost) window.kodoHost.version().then((v) => { K.version = v; const el = $('ver'); if (el) el.textContent = 'v' + v; }).catch(() => {});

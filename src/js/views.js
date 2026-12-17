@@ -144,9 +144,12 @@
     rows.forEach((r, i) => {
       if (i === K.PROMOTE) h += '<div class="zone up">' + K.icon('arrow') + ' Promotion zone</div>';
       if (L.tier > 0 && i === rows.length - K.DEMOTE) h += '<div class="zone down">' + K.icon('arrow') + ' Demotion zone</div>';
-      h += '<div class="brow' + (r.me ? ' me' : '') + '"><span class="rank r' + (i + 1) + '">' + (i + 1) + '</span><span class="ava" style="--ac:' + UNIT_COLORS[K.hash(r.name) % UNIT_COLORS.length] + '">' + (r.me ? K.mascot('happy', 34) : K.h(r.name[0])) + '</span><b>' + K.h(r.name) + (r.me ? ' <em>you</em>' : '') + '</b><span class="grow"></span><span class="bxp">' + K.fmt(r.xp) + ' XP</span></div>';
+      h += '<div class="brow' + (r.me ? ' me' : '') + '"><span class="rank r' + (i + 1) + '">' + (i + 1) + '</span><span class="ava" style="--ac:' + UNIT_COLORS[K.hash(r.name) % UNIT_COLORS.length] + '">' + (r.me ? K.mascot('happy', 34) : r.real ? K.mascot('idle', 34, r.outfit) : K.h(r.name[0])) + '</span><b>' + K.h(r.name) + (r.me ? ' <em>you</em>' : '') + '</b><span class="grow"></span><span class="bxp">' + K.fmt(r.xp) + ' XP</span></div>';
     });
-    return h + '</div><p class="muted small center">Kodo works fully offline, so your league rivals are simulated learners named after computing pioneers.</p>';
+    const cloud = K.cloud && K.cloud.on;
+    return h + '</div><p class="muted small center">' + (cloud && K.cloud.user() ? 'Rivals shown with a Kodo face are real learners in your league this week. Simulated learners named after computing pioneers fill the other places.'
+      : cloud ? 'Your league rivals are simulated learners named after computing pioneers. Sign in from Settings to meet real learners too.'
+        : 'Kodo works fully offline, so your league rivals are simulated learners named after computing pioneers.') + '</p>';
   };
 
   V.leagueResult = (r) => {
@@ -213,27 +216,59 @@
     return h;
   };
 
+  /* ---------- account (only when cloud save is set up) ---------- */
+  const since = (t) => { const m = Math.floor((K.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ago'; };
+  const cloudCards = () => {
+    const C = K.cloud; if (!C || !C.on) return '';
+    const u = C.user();
+    if (!u) return '<h2>Cloud save</h2><div class="card set">' + K.mascot('think', 56) + '<div class="grow"><b>Keep your progress safe</b><p class="muted small">A free account saves your progress online, brings it to any computer and puts real learners in your league.</p></div><button class="btn sm" data-act="acc-open" data-mode="in">Sign in</button><button class="btn sm primary" data-act="acc-open" data-mode="up">Create account</button></div>';
+    const state = C.busy ? 'Syncing…' : C.error ? C.error : C.lastSync ? 'Saved online ' + since(C.lastSync) + '.' : 'Waiting to sync.';
+    return '<h2>Cloud save</h2><div class="card set"><div class="grow"><b>' + K.h(u.email) + '</b><p class="muted small' + (C.error && !C.busy ? ' warn' : '') + '">' + K.h(state) + '</p></div><button class="btn sm" data-act="acc-sync">Sync now</button><button class="btn sm" data-act="acc-out">Sign out</button></div>' +
+      '<div class="card set"><div class="grow"><b>Delete account</b><p class="muted small">Erase your account, its online save and your league scores. Progress on this computer stays.</p></div><button class="btn sm danger" data-act="acc-delete">Delete</button></div>';
+  };
+  V.account = (mode, email) => {
+    const T = {
+      in: ['Sign in', 'Your online progress is combined with what is on this computer. Nothing is lost.', 'Sign in'],
+      up: ['Create account', 'Save your progress online and compete with real learners. Kodo only stores your email and your progress.', 'Create account'],
+      code: ['Check your email', 'Kodo sent a code to ' + email + '. Type it here. If the email has a link instead, open the link, then sign in.', 'Confirm'],
+      forgot: ['Reset your password', 'Type your email and Kodo will send you a reset code.', 'Send the code'],
+      reset: ['Choose a new password', 'Type the code Kodo sent to ' + email + ' and a new password.', 'Save password']
+    }[mode] || ['Sign in', '', 'Sign in'];
+    const hasEmail = mode === 'in' || mode === 'up' || mode === 'forgot'; const hasCode = mode === 'code' || mode === 'reset'; const hasPass = mode === 'in' || mode === 'up' || mode === 'reset';
+    let h = '<div class="acc"><h2>' + T[0] + '</h2><p class="muted">' + K.h(T[1]) + '</p>';
+    if (hasEmail) h += '<label for="acc-email">Email</label><input id="acc-email" class="input wide" type="email" autocomplete="username" maxlength="254" spellcheck="false" value="' + K.h(email || '') + '">';
+    if (hasCode) h += '<label for="acc-code">Code from the email</label><input id="acc-code" class="input wide" inputmode="numeric" autocomplete="one-time-code" maxlength="10">';
+    if (hasPass) h += '<label for="acc-pass">' + (mode === 'reset' ? 'New password' : 'Password') + '</label><input id="acc-pass" class="input wide" type="password" autocomplete="' + (mode === 'in' ? 'current-password' : 'new-password') + '" maxlength="72">' +
+      (mode === 'in' ? '' : '<p class="muted small">At least 8 characters.</p>');
+    h += '<p id="acc-msg" class="acc-msg" role="alert"></p><div class="row end">' +
+      (mode === 'in' ? '<button class="link" data-act="acc-open" data-mode="forgot">Forgot password?</button><span class="grow"></span>' : '') +
+      '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="acc-submit" data-mode="' + mode + '" data-email="' + K.h(email || '') + '">' + T[2] + '</button></div>';
+    if (mode === 'in') h += '<p class="muted small acc-alt">New here? <button class="link" data-act="acc-open" data-mode="up">Create an account</button></p>';
+    if (mode === 'up') h += '<p class="muted small acc-alt">Already have one? <button class="link" data-act="acc-open" data-mode="in">Sign in</button></p>';
+    return h + '</div>';
+  };
+
   /* ---------- settings ---------- */
   V.settings = () => {
     const S = K.S; const s = S.settings;
     const tog = (key, title, text) => '<div class="card set"><div class="grow"><b>' + title + '</b><p class="muted small">' + text + '</p></div><button class="toggle' + (s[key] ? ' on' : '') + '" data-act="toggle" data-key="' + key + '" role="switch" aria-checked="' + !!s[key] + '"><i></i></button></div>';
     let goals = '';
     [[10, 'Casual'], [20, 'Regular'], [30, 'Serious'], [50, 'Intense']].forEach((g) => { goals += '<button class="seg' + (S.dailyGoal === g[0] ? ' on' : '') + '" data-act="goal" data-n="' + g[0] + '"><b>' + g[1] + '</b><span>' + g[0] + ' XP</span></button>'; });
-    return '<h1>Settings</h1><h2>Profile</h2><div class="card set"><div class="grow"><b>Display name</b><p class="muted small">Shown on your profile and in leagues.</p></div><input id="name-in" class="input" maxlength="20" value="' + K.h(S.name) + '"><button class="btn sm primary" data-act="save-name">Save</button></div>' +
+    return '<h1>Settings</h1><h2>Profile</h2><div class="card set"><div class="grow"><b>Display name</b><p class="muted small">Shown on your profile and in leagues.</p></div><input id="name-in" class="input" maxlength="20" value="' + K.h(S.name) + '"><button class="btn sm primary" data-act="save-name">Save</button></div>' + cloudCards() +
       '<h2>Daily goal</h2><div class="segs">' + goals + '</div>' +
       '<h2>Preferences</h2>' + tog('sound', 'Sound effects', 'Chimes for right and wrong answers.') +
       '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Dark is easier on late-night coders.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
       tog('motion', 'Animations', 'Confetti, bouncing and other motion.') + tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.') +
-      '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">Progress is stored on this computer only. Export it to move to another machine.</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
+      '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">' + (K.cloud && K.cloud.user() ? 'Your progress is saved online too. Export a copy as a file if you want one.' : 'Progress is stored on this computer only. Export it to move to another machine.') + '</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
       '<div class="card set"><div class="grow"><b>Reset progress</b><p class="muted small">Erase everything and start from scratch.</p></div><button class="btn sm danger" data-act="reset">Reset</button></div>' +
-      '<h2>About</h2><div class="card set">' + K.mascot('idle', 64) + '<div class="grow"><b>Kodo <span id="ver"></span></b><p class="muted small">Free and open source under the MIT license. ' + K.order.length + ' languages, no account, no ads, no tracking.</p></div><a class="btn sm" href="https://github.com/cbevss/kodo" target="_blank" rel="noreferrer">GitHub</a></div>' +
+      '<h2>About</h2><div class="card set">' + K.mascot('idle', 64) + '<div class="grow"><b>Kodo <span id="ver"></span></b><p class="muted small">Free and open source under the MIT license. ' + K.order.length + ' languages, no ads, no tracking' + (K.cloud && K.cloud.on ? ', and an account only if you want one.' : ', no account.') + '</p></div><a class="btn sm" href="https://github.com/cbevss/kodo" target="_blank" rel="noreferrer">GitHub</a></div>' +
       '<p class="muted small">Shortcuts: number keys pick an answer, Enter checks and continues.</p>';
   };
 
   /* ---------- onboarding ---------- */
   V.onboard = (step, data) => {
     let h = '<div class="ob"><div class="ob-card">';
-    if (step === 0) h += K.mascot('happy', 200, 'none', 'bob') + '<h1>Hi, I am Kodo!</h1><p class="muted">I will teach you to code in bite-sized lessons. Five minutes a day is all it takes.</p><button class="btn primary big" data-act="ob-next">Get started</button>';
+    if (step === 0) h += K.mascot('happy', 200, 'none', 'bob') + '<h1>Hi, I am Kodo!</h1><p class="muted">I will teach you to code in bite-sized lessons. Five minutes a day is all it takes.</p><button class="btn primary big" data-act="ob-next">Get started</button>' + (K.cloud && K.cloud.on ? '<button class="link" data-act="acc-open" data-mode="in">I already have an account</button>' : '');
     else if (step === 1) h += K.mascot('think', 130, 'none') + '<h1>What should I call you?</h1><input id="ob-name" class="input big" maxlength="20" placeholder="Your name" value="' + K.h(data.name || '') + '" autofocus><button class="btn primary big" data-act="ob-name">Continue</button>';
     else if (step === 2) {
       h += '<h1>What do you want to learn first?</h1><p class="muted">You can add more languages later.</p><div class="grid courses ob-grid">';

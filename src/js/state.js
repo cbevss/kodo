@@ -27,7 +27,8 @@
     stats: { lessons: 0, perfect: 0, correct: 0, wrong: 0, ms: 0, bestCombo: 0, legend: 0, quests: 0, spent: 0, chests: 0 },
     mistakes: [], lastRemind: null,
     settings: { sound: true, theme: 'dark', motion: true, reminders: true },
-    joined: K.today()
+    joined: K.today(),
+    at: 0, epoch: 0, cloudUid: null
   });
 
   const merge = (base, saved) => {
@@ -45,13 +46,88 @@
     K.S = merge(fresh(), saved && saved.v === 1 ? saved : null);
     return K.S;
   };
-  K.save = () => { try { localStorage.setItem(KEY, JSON.stringify(K.S)); } catch (e) { /* storage full or blocked */ } };
-  K.resetAll = () => { K.S = fresh(); K.save(); };
+  /* stamp: this save follows something the learner did, so it counts as the newest copy when two devices disagree.
+     quiet: do not ask the cloud layer to sync (it is the one saving). */
+  K.save = (stamp, quiet) => {
+    if (stamp) K.S.at = K.now();
+    try { localStorage.setItem(KEY, JSON.stringify(K.S)); } catch (e) { /* storage full or blocked */ }
+    if (!quiet && K.cloud) K.cloud.touch();
+  };
+  K.freshSave = fresh;
+  K.resetAll = () => { const uid = K.S && K.S.cloudUid; K.S = fresh(); K.S.epoch = K.now(); K.S.cloudUid = uid || null; K.save(true); };
+
+  /* ---------- merging two copies of a save (this computer and the cloud) ---------- */
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const isSave = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && x.v === 1 && typeof x.xp === 'number' && !!x.courses && typeof x.courses === 'object';
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+  const maxMap = (x, y) => {
+    const out = {};
+    for (const src of [x, y]) for (const k of Object.keys(src || {})) out[k] = Math.max(num(out[k]), num(src[k]));
+    return out;
+  };
+  const later = (x, y) => String(x || '') > String(y || '');
+  /* Progress is never lost: lessons, XP, streak records, achievements and outfits take the best of both.
+     Things that are spent (gems, hearts, freezes) and preferences come from the copy the learner used last.
+     remoteFirst: the account's copy leads; used the first time a computer is linked to an account. */
+  K.mergeSaves = (local, remote, remoteFirst) => {
+    if (!isSave(remote)) return merge(fresh(), isSave(local) ? copy(local) : null);
+    if (!isSave(local)) return merge(fresh(), copy(remote));
+    const a = merge(fresh(), copy(local)); const b = merge(fresh(), copy(remote));
+    /* "Reset all progress" starts a new epoch: the newest reset wins outright, so old progress cannot creep back in. */
+    if (num(a.epoch) !== num(b.epoch)) { const w = merge(fresh(), copy(num(a.epoch) > num(b.epoch) ? a : b)); w.cloudUid = a.cloudUid || null; return w; }
+    const lead = remoteFirst ? b : (num(b.at) > num(a.at) ? b : a);
+    const other = lead === a ? b : a;
+    const out = merge(fresh(), copy(lead));
+    if (!lead.onboarded && other.onboarded) {
+      for (const k of ['name', 'course', 'dailyGoal', 'outfit', 'settings', 'gems', 'hearts', 'heartsAt', 'freezes', 'mistakes']) out[k] = copy(other[k]);
+      out.onboarded = true;
+    }
+    if (!out.name) out.name = other.name;
+    if (!out.course) out.course = other.course;
+    if (remoteFirst) out.gems = Math.max(num(a.gems), num(b.gems));
+    out.xp = Math.max(num(a.xp), num(b.xp));
+    out.best = Math.max(num(a.best), num(b.best));
+    out.joined = later(a.joined, b.joined) ? b.joined : a.joined;
+    out.courses = {};
+    for (const id of Object.keys(Object.assign({}, a.courses, b.courses))) {
+      const x = a.courses[id] || {}; const y = b.courses[id] || {};
+      out.courses[id] = { done: maxMap(x.done, y.done), legend: maxMap(x.legend, y.legend), chests: maxMap(x.chests, y.chests), xp: Math.max(num(x.xp), num(y.xp)) };
+    }
+    out.dayXp = maxMap(a.dayXp, b.dayXp);
+    out.ach = maxMap(a.ach, b.ach);
+    out.stats = maxMap(a.stats, b.stats);
+    out.outfits = K.OUTFITS.map((o) => o.id).filter((id) => id === 'none' || (a.outfits || []).includes(id) || (b.outfits || []).includes(id));
+    if (!out.outfits.includes(out.outfit)) out.outfit = 'none';
+    /* streak: whoever practised most recently; on the same day, the longer one */
+    const s = a.lastDay === b.lastDay ? (num(a.streak) >= num(b.streak) ? a : b) : (later(a.lastDay, b.lastDay) ? a : b);
+    out.streak = num(s.streak); out.lastDay = s.lastDay || null;
+    out.best = Math.max(out.best, out.streak);
+    /* league: same week keeps the higher XP; otherwise the copy that has reached the later week */
+    const la = a.league; const lb = b.league;
+    if (la.week === lb.week) out.league.xp = Math.max(num(la.xp), num(lb.xp));
+    else out.league = copy(later(la.week, lb.week) ? la : lb);
+    out.league.top3 = Math.max(num(la.top3), num(lb.top3));
+    /* quests and the monthly challenge: same day or month keeps the furthest progress */
+    const qa = a.quests; const qb = b.quests;
+    if (qa.date === qb.date && qa.list.length === qb.list.length) {
+      out.quests.list = out.quests.list.map((q, i) => {
+        const x = qa.list[i]; const y = qb.list[i];
+        if (x.k !== y.k || x.n !== y.n) return q;
+        return Object.assign({}, q, { p: Math.max(num(x.p), num(y.p)), claimed: !!(x.claimed || y.claimed) });
+      });
+    } else out.quests = copy(later(qa.date, qb.date) ? qa : qb);
+    if (a.month.id === b.month.id) out.month = { id: a.month.id, done: Math.max(num(a.month.done), num(b.month.done)), claimed: !!(a.month.claimed || b.month.claimed) };
+    else out.month = copy(later(a.month.id, b.month.id) ? a.month : b.month);
+    out.at = Math.max(num(a.at), num(b.at));
+    out.cloudUid = a.cloudUid || null;
+    return out;
+  };
   K.exportText = () => JSON.stringify(K.S, null, 2);
   K.importText = (text) => {
     const data = JSON.parse(text);
     if (!data || data.v !== 1 || typeof data.xp !== 'number' || typeof data.courses !== 'object') throw new Error('Not a Kodo save file');
-    K.S = merge(fresh(), data); K.save();
+    const uid = K.S && K.S.cloudUid;
+    K.S = merge(fresh(), data); K.S.cloudUid = uid || null; K.save(true);
   };
 
   K.cs = (id) => {
@@ -151,7 +227,8 @@
   };
   K.MONTH_TARGET = 30;
 
-  /* ---------- league (simulated rivals, fully offline) ---------- */
+  /* ---------- league: real rivals when signed in, simulated ones fill the remaining places ---------- */
+  K.rivals = null;
   const BOT_NAMES = ['Ada', 'Linus', 'Grace', 'Dennis', 'Margaret', 'Alan', 'Barbara', 'Guido', 'Bjarne', 'Radia', 'Ken', 'Hedy',
     'Tim', 'Joan', 'Anders', 'Katherine', 'Yukihiro', 'Frances', 'Brendan', 'Sophie', 'Rasmus', 'Jean', 'Niklaus', 'Evelyn',
     'Edsger', 'Karen', 'Larry', 'Shafi', 'Rob', 'Lynn'];
@@ -163,6 +240,9 @@
       const curve = 0.7 + rnd() * 0.8;
       return { name: name, xp: Math.floor(target * Math.pow(frac, curve)), me: false };
     });
+    const real = K.rivals && K.rivals.week === L.week && K.rivals.tier === L.tier ? K.rivals.rows.slice(0, 14) : [];
+    rows.splice(14 - real.length);
+    real.forEach((r) => rows.push({ name: r.name, xp: r.xp, me: false, real: true, outfit: r.outfit }));
     rows.push({ name: myName || 'You', xp: L.xp, me: true });
     rows.sort((a, b) => b.xp - a.xp || (a.me ? -1 : 1));
     return rows;

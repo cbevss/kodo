@@ -1,14 +1,20 @@
-## Kodo 1.0.0
+## Kodo 1.1.0
 
-The first release of Kodo, a free, offline, gamified way to learn to code.
+Optional cloud save. Create a free account in Settings to keep your progress online, pick it up on another
+computer and see real learners in your league. Kodo still works fully offline, and an account is never required.
+
+- Accounts with email and password, password reset by emailed code, and account deletion
+- Progress merges across computers: nothing you earned is lost when two devices disagree
+- Real league rivals when signed in; simulated learners fill the remaining places
+- Database backups to a private Discord channel, with a checked restore script
 
 ### Download
 
 | Platform | File | How to install |
 |---|---|---|
-| Windows 10/11 (64-bit) | `Kodo-Setup-1.0.0-windows-x64.exe` | Run the installer. Windows SmartScreen may warn because the installer is not code-signed: choose **More info**, then **Run anyway**. |
-| Linux (any distro, 64-bit) | `Kodo-1.0.0-linux-x86_64.AppImage` | `chmod +x Kodo-*.AppImage` and run it. |
-| Debian / Ubuntu (64-bit) | `Kodo-1.0.0-linux-amd64.deb` | `sudo apt install ./Kodo-1.0.0-linux-amd64.deb` |
+| Windows 10/11 (64-bit) | `Kodo-Setup-1.1.0-windows-x64.exe` | Run the installer. Windows SmartScreen may warn because the installer is not code-signed: choose **More info**, then **Run anyway**. |
+| Linux (any distro, 64-bit) | `Kodo-1.1.0-linux-x86_64.AppImage` | `chmod +x Kodo-*.AppImage` and run it. |
+| Debian / Ubuntu (64-bit) | `Kodo-1.1.0-linux-amd64.deb` | `sudo apt install ./Kodo-1.1.0-linux-amd64.deb` |
 
 `SHA256SUMS.txt` lists a checksum for every file.
 

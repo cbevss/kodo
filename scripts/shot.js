@@ -101,6 +101,15 @@ app.whenReady().then(async () => {
     await click('[data-act="theme"][data-t="light"]');
     await click('[data-act="go"][data-to="learn"]');
     await shot('10-light-theme');
+
+    /* cloud save screens, shown the way a configured build shows them (no network is used) */
+    await js(`(function(){ K.S.settings.theme='dark'; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="settings"]').click(); })()`);
+    await wait(300);
+    await shot('11-cloud-settings');
+    await js(`document.querySelector('[data-act="acc-open"][data-mode="up"]').click()`);
+    await wait(300);
+    await shot('12-create-account');
+    await js(`(function(){ document.getElementById('acc-email').value='not-an-email'; document.querySelector('[data-act="acc-submit"]').click(); if(!/email/i.test(document.getElementById('acc-msg').textContent)) throw new Error('account form did not validate'); document.querySelector('[data-act="close-modal"]').click(); K.cloud.on = false; })()`);
   } catch (e) {
     problems++; console.log('[shot error] ' + (e && e.message));
   }

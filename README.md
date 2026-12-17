@@ -68,8 +68,8 @@ That is 96 units, 384 lessons and roughly 1,600 exercises.
 - Dark and light themes, sound effects, keyboard shortcuts, reduced-motion support
 - **Export and import** of your progress
 
-**And what you do not get:** accounts, ads, subscriptions, tracking, or any need for an internet connection.
-Your progress stays in a file on your own computer.
+**And what you do not get:** ads, subscriptions, tracking, or any need for an internet connection.
+Your progress stays on your own computer. An account is optional: see [Cloud save](#cloud-save-optional).
 
 | | |
 |---|---|
@@ -86,11 +86,23 @@ and can wear the outfits you buy in the shop.
 
 ## Good to know
 
-- **Leagues are simulated.** Kodo works with no server, so the other learners on your leaderboard are
-  generated on your machine and named after computing pioneers. They are there for motivation, not deception.
+- **Leagues are simulated unless you sign in.** Offline, the other learners on your leaderboard are generated on
+  your machine and named after computing pioneers. In a build with cloud save switched on, signed-in learners in
+  the same league see each other, and simulated learners fill the remaining places.
 - **Code is not executed.** Exercises check your answer against a known result; Kodo does not run the
   code you arrange or type. That keeps the app small, safe and fully offline.
 - **Shortcuts:** number keys choose an answer, `Enter` checks and continues, `Esc` closes dialogs.
+
+## Cloud save (optional)
+
+Kodo can keep progress online with free accounts, merge it across computers and show real league rivals, using a
+Supabase project you control. It is off until `src/js/config.js` is given a project address and its public key.
+Backups of that database are posted to a private Discord channel by the BEV bot and controlled from its admin page.
+[docs/CLOUD.md](docs/CLOUD.md) has the whole setup, including how to restore a backup.
+
+| | |
+|---|---|
+| ![Cloud save in Settings](docs/11-cloud-settings.png) | ![Create account](docs/12-create-account.png) |
 
 ## Build from source
 
@@ -101,7 +113,7 @@ git clone https://github.com/cbevss/kodo.git
 cd kodo
 npm install
 npm start          # run the app
-npm test           # validate every course and the game logic
+npm test           # validate every course, the game logic, cloud sync and the database schema
 npm run dist       # build an installer for the system you are on (output in dist/)
 ```
 
@@ -121,7 +133,10 @@ main.js, preload.js     Electron shell (sandboxed renderer, no remote content)
 src/index.html          Single page
 src/styles.css          All styling, dark and light themes
 src/js/util.js          Helpers, icons, seeded random numbers
-src/js/state.js         Hearts, streaks, XP, quests, leagues, achievements, shop
+src/js/state.js         Hearts, streaks, XP, quests, leagues, achievements, shop, save merging
+src/js/config.js        Cloud save settings (empty by default: fully offline)
+src/js/cloud.js         Optional accounts, cloud save and real league rivals
+supabase/schema.sql     The database tables, security rules and functions
 src/js/courses.js       Turns course data into exercises and lesson plans
 src/js/lesson.js        The lesson player
 src/js/views.js         Every screen
@@ -129,6 +144,8 @@ src/js/app.js           Routing, dialogs, events
 src/js/mascot.js        Kodo, in SVG
 src/content/*.js        One file per language
 scripts/validate.js     Content and logic checks (npm test)
+scripts/test-*.js       Cloud sync, database schema and backup restore checks (npm test)
+scripts/restore-backup.js  Restores a database backup posted to Discord
 ```
 
 ## Adding or improving lessons

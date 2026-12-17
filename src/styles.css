@@ -223,3 +223,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 @media (max-width: 1180px) { .app { grid-template-columns: 84px minmax(0, 1fr) 320px; } .nav span, .logo b { display: none; } .nav { justify-content: center; padding: 11px 0; } .logo { justify-content: center; padding: 0 0 14px; } }
 @media (max-width: 1000px) { .app { grid-template-columns: 84px minmax(0, 1fr); } .rail { display: none; } }
+
+/* account dialog */
+.acc label { display: block; margin: 14px 0 6px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.acc .input.wide, .input.wide { width: 100%; }
+.acc-msg { min-height: 20px; margin: 12px 0 0; font-weight: 700; color: var(--acc); }
+.acc-alt { margin: 16px 0 0; }
+.muted.warn { color: var(--acc); }
+.ob-card .link { margin-top: 6px; }

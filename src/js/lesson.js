@@ -178,7 +178,7 @@
       L.last = { ok: false, msg: skipped ? 'Skipped.' : K.pick(OOPS) };
       K.sfx('wrong');
     }
-    K.save(); render();
+    K.save(true); render();
   }
 
   function check() {
@@ -205,7 +205,7 @@
   function close() {
     clearInterval(timer); L = null;
     el().hidden = true; el().innerHTML = ''; document.body.classList.remove('in-lesson');
-    K.save(); K.render();
+    K.save(true); K.render();
   }
 
   function fail(why) {
@@ -247,7 +247,7 @@
     if (perfect && answered > 0) { S.stats.perfect++; K.questEvent('perfect', 1); }
     K.questEvent('lessons', 1); K.questEvent('time', ms / 60000);
     const newAch = K.checkAch();
-    K.save(); K.sfx('done');
+    K.save(true); K.sfx('done');
 
     const titles = { lesson: perfect ? 'Flawless lesson!' : 'Lesson complete!', legend: 'Legendary!', jump: 'Jumped ahead!', practice: 'Practice complete!', mistakes: 'Mistakes reviewed!', speed: 'Time!' };
     const colors = ['#8b5cf6', '#ff8a3d', '#3ddc97', '#ffc83d', '#4cc2ff', '#ff5d73'];
@@ -288,7 +288,7 @@
     else if (act === 'l-refill') {
       const err = K.buy('refill');
       if (err) K.ui.toast(err);
-      else { K.sfx('buy'); K.save(); L.requeue = false; L.queue.push(Object.assign({}, cur())); L.i++; prepare(); render(); }
+      else { K.sfx('buy'); K.save(true); L.requeue = false; L.queue.push(Object.assign({}, cur())); L.i++; prepare(); render(); }
     } else return false;
     return true;
   };
