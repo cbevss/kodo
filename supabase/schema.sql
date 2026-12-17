@@ -63,6 +63,9 @@ create policy "own save: delete" on public.saves
 revoke all on public.league_scores from anon, authenticated;
 revoke all on public.saves from anon;
 grant select, insert, update, delete on public.saves to authenticated;
+-- The backup and restore jobs use the service role. Granted here so it does not depend on the project's
+-- "Grant API access to new tables automatically" setting.
+grant select, insert, update, delete on public.saves, public.league_scores to service_role;
 
 -- Writes the caller's save if p_base_rev is the revision they last saw.
 -- Returns {"ok": true, "rev": n} or, when another device saved first, {"ok": false, "rev": n, "data": {...}}
