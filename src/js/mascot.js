@@ -1,0 +1,46 @@
+'use strict';
+/* Kodo the fox - drawn entirely in SVG so it scales and changes mood. */
+(function (K) {
+  const EYES = {
+    idle: '<g class="k-eyes"><circle cx="74" cy="102" r="11" fill="#2b2140"/><circle cx="126" cy="102" r="11" fill="#2b2140"/><circle cx="78" cy="98" r="3.6" fill="#fff"/><circle cx="130" cy="98" r="3.6" fill="#fff"/></g>',
+    happy: '<g fill="none" stroke="#2b2140" stroke-width="6" stroke-linecap="round"><path d="M63 105q11-15 22 0"/><path d="M115 105q11-15 22 0"/></g>',
+    cheer: '<g fill="none" stroke="#2b2140" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M64 96l18 7-18 7"/><path d="M136 96l-18 7 18 7"/></g>',
+    sad: '<g><circle cx="74" cy="106" r="10" fill="#2b2140"/><circle cx="126" cy="106" r="10" fill="#2b2140"/><circle cx="77" cy="103" r="3" fill="#fff"/><circle cx="129" cy="103" r="3" fill="#fff"/><path d="M60 92l24-7M140 92l-24-7" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/><path d="M68 120q-5 9 0 13 5-4 0-13z" fill="#4cc2ff"/></g>',
+    think: '<g><circle cx="74" cy="102" r="11" fill="#2b2140"/><circle cx="126" cy="102" r="11" fill="#2b2140"/><circle cx="79" cy="97" r="3.6" fill="#fff"/><circle cx="131" cy="97" r="3.6" fill="#fff"/><path d="M112 84l28-8" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/></g>',
+    sleep: '<g fill="none" stroke="#2b2140" stroke-width="6" stroke-linecap="round"><path d="M63 102q11 10 22 0"/><path d="M115 102q11 10 22 0"/></g><text x="150" y="60" font-size="26" font-weight="800" fill="#b78bff" font-family="sans-serif">z</text><text x="166" y="42" font-size="18" font-weight="800" fill="#b78bff" font-family="sans-serif">z</text>'
+  };
+  const MOUTH = {
+    idle: '<path d="M88 136q12 11 24 0" fill="none" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/>',
+    happy: '<path d="M84 134q16 22 32 0z" fill="#2b2140"/><path d="M92 142q8 8 16 0z" fill="#ff5d73"/>',
+    cheer: '<path d="M82 133q18 28 36 0z" fill="#2b2140"/><path d="M91 144q9 9 18 0z" fill="#ff5d73"/>',
+    sad: '<path d="M88 144q12-11 24 0" fill="none" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/>',
+    think: '<path d="M92 140h18" fill="none" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/>',
+    sleep: '<ellipse cx="100" cy="140" rx="6" ry="5" fill="#2b2140"/>'
+  };
+  const HATS = {
+    none: '',
+    cap: '<path d="M46 62q54-46 108 0z" fill="#8b5cf6"/><path d="M40 62h100q24 0 34 12H40z" fill="#6d3fe0"/><circle cx="100" cy="30" r="6" fill="#6d3fe0"/>',
+    phones: '<path d="M30 100V84a70 62 0 0 1 140 0v16" fill="none" stroke="#2b2140" stroke-width="9" stroke-linecap="round"/><rect x="18" y="88" width="24" height="42" rx="11" fill="#8b5cf6"/><rect x="158" y="88" width="24" height="42" rx="11" fill="#8b5cf6"/>',
+    party: '<path d="M100 -6l30 60H70z" fill="#4cc2ff"/><path d="M85 24l30 0M78 38l44 0" stroke="#ffc83d" stroke-width="6"/><circle cx="100" cy="-6" r="9" fill="#ff5d73"/>',
+    wizard: '<path d="M104 -14q10 34 38 66H58q30-26 46-66z" fill="#6d3fe0"/><path d="M40 52h120q8 0 8 7t-8 7H40q-8 0-8-7t8-7z" fill="#8b5cf6"/><path d="M98 22l3 7 7 .6-5.4 4.6 1.7 7L98 37.6 91.7 41.2l1.7-7L88 29.6l7-.6z" fill="#ffc83d"/>',
+    crown: '<path d="M58 54l-6-40 26 20 22-30 22 30 26-20-6 40z" fill="#ffc83d"/><rect x="56" y="48" width="88" height="12" rx="4" fill="#f5a623"/><circle cx="100" cy="30" r="6" fill="#ff5d73"/><circle cx="72" cy="38" r="4" fill="#4cc2ff"/><circle cx="128" cy="38" r="4" fill="#4cc2ff"/>'
+  };
+
+  K.mascot = (mood, size, outfit, cls) => {
+    const m = EYES[mood] ? mood : 'idle';
+    const hat = HATS[outfit !== undefined ? outfit : (K.S ? K.S.outfit : 'none')] || '';
+    return '<svg class="kodo kodo-' + m + ' ' + (cls || '') + '" width="' + (size || 120) + '" height="' + (size || 120) + '" viewBox="-10 -30 220 210" role="img" aria-label="Kodo the fox">' +
+      '<g class="k-body">' +
+      '<path d="M34 76L44 12l46 38z" fill="#ff8a3d"/><path d="M166 76l-10-64-46 38z" fill="#ff8a3d"/>' +
+      '<path d="M46 62l4-30 22 20z" fill="#2b2140"/><path d="M154 62l-4-30-22 20z" fill="#2b2140"/>' +
+      '<ellipse cx="100" cy="106" rx="74" ry="62" fill="#ff8a3d"/>' +
+      '<path d="M26 108q10 60 74 60t74-60q-22 12-40 6-18-8-34 14-16-22-34-14-18 6-40-6z" fill="#fff4e6"/>' +
+      '<path d="M86 66l-9 8 9 8M114 66l9 8-9 8M104 62l-8 24" fill="none" stroke="#e86f1f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      EYES[m] +
+      '<path d="M91 121q9-5 18 0-3 9-9 9t-9-9z" fill="#2b2140"/>' +
+      MOUTH[m] +
+      '<ellipse cx="52" cy="128" rx="10" ry="6" fill="#ffb3a1" opacity=".75"/><ellipse cx="148" cy="128" rx="10" ry="6" fill="#ffb3a1" opacity=".75"/>' +
+      hat +
+      '</g></svg>';
+  };
+})(typeof window !== 'undefined' ? window.K : globalThis.K);

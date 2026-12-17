@@ -1,0 +1,109 @@
+'use strict';
+/* Dev tool: drives the real UI and saves screenshots into docs/. Run with: npm run shots */
+const { app, BrowserWindow, ipcMain } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+const out = path.join(__dirname, '..', 'docs');
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'kodo-shots-')));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+ipcMain.handle('kodo:version', () => app.getVersion());
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({
+    width: 1280, height: 860, show: false, backgroundColor: '#14121f',
+    webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true, offscreen: true, backgroundThrottling: false }
+  });
+  let problems = 0;
+  win.webContents.on('console-message', (e) => {
+    if (e.level === 'error') { problems++; console.log('[page error] ' + e.message + ' (' + path.basename(e.sourceId || '') + ':' + e.lineNumber + ')'); }
+  });
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const shot = async (name) => {
+    await wait(700);
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(out, name + '.png'), img.toPNG());
+    console.log('saved ' + name + '.png');
+  };
+  const click = (sel) => js('(function(){var e=document.querySelector(' + JSON.stringify(sel) + ');if(!e)throw new Error("no element: "+' + JSON.stringify(sel) + ');e.click();})()');
+  const load = async () => { await win.loadFile(path.join(__dirname, '..', 'src', 'index.html')); await wait(400); };
+
+  try {
+    fs.mkdirSync(out, { recursive: true });
+    await load();
+    await js('document.documentElement.classList.add("no-motion")');
+    await shot('01-welcome');
+    await click('[data-act="ob-next"]');
+    await js('document.getElementById("ob-name").value="Ada"');
+    await click('[data-act="ob-name"]');
+    await click('[data-act="ob-course"][data-id="python"]');
+    await shot('02-pick-language');
+    await click('[data-act="ob-next"]');
+    await click('[data-act="ob-done"]');
+
+    /* seed some believable progress */
+    await js(`(function(){
+      var S=K.S, t=K.today();
+      S.settings.motion=false; S.settings.sound=false;
+      var st=K.cs('python'); ['0.0','0.1','0.2','0.3','1.0','1.1'].forEach(function(k){st.done[k]=1;}); st.legend['0.0']=1; st.xp=240;
+      K.cs('javascript').done['0.0']=1; S.courses.javascript.xp=45; K.cs('rust').done['0.0']=1; S.courses.rust.xp=30;
+      S.xp=315; S.streak=6; S.best=9; S.lastDay=K.addDays(t,-1); S.gems=1240; S.hearts=4; S.heartsAt=K.now();
+      for(var i=1;i<6;i++){S.dayXp[K.addDays(t,-i)]=[0,20,48,15,30,22][i];}
+      S.league.xp=188; S.stats={lessons:23,perfect:9,correct:214,wrong:31,ms:5400000,bestCombo:11,legend:1,quests:7,spent:300,chests:0};
+      S.outfits=['none','cap']; S.outfit='cap'; K.ensureQuests(); S.quests.list[0].p=S.quests.list[0].n; S.quests.list[1].p=S.quests.list[1].n/2;
+      K.checkAch(); K.save();
+    })()`);
+    await load();
+    await shot('03-learn');
+    await click('[data-act="guide"][data-u="1"]');
+    await shot('04-guidebook');
+    await click('[data-act="close-modal"]');
+
+    /* play through a real lesson, capturing each exercise type once */
+    await click('.node.current');
+    await click('[data-act="start"][data-mode="lesson"]');
+    const seen = {}; let shots = 0;
+    for (let i = 0; i < 40; i++) {
+      const state = await js(`(function(){
+        if(!K.inLesson()) return 'closed';
+        if(document.querySelector('[data-act="l-after"]')) return 'done';
+        if(document.querySelector('[data-act="l-close"]')) return 'streak';
+        var k=document.querySelector('.ex-kicker'); return k?k.textContent.trim():'?';
+      })()`);
+      if (state === 'closed') break;
+      if (state === 'done') { await shot('07-lesson-complete'); await click('[data-act="l-after"]'); continue; }
+      if (state === 'streak') { await shot('08-streak'); await click('[data-act="l-close"]'); continue; }
+      const kind = state;
+      if (!seen[kind] && kind !== 'Tap the matching pairs') { seen[kind] = 1; shots++; await shot('05-exercise-' + shots); }
+      /* answer correctly, using the same clicks a player would make */
+      await js(`(function(){
+        var e=K.lessonPeek(); if(!e) return;
+        var q=function(s){return [].slice.call(document.querySelectorAll(s));};
+        var text=function(b){var k=b.querySelector('.key'); var t=b.textContent; return k?t.slice(k.textContent.length):t;};
+        if(e.type==='match'){ e.pairs.forEach(function(_,i){ document.querySelector('[data-m="L'+i+'"]').click(); document.querySelector('[data-m="R'+i+'"]').click(); }); return; }
+        if(e.type==='bug'){ document.querySelector('[data-opt="'+e.answer+'"]').click(); }
+        else if(e.type==='arrange'){ K.tokens(e.code).forEach(function(t){ var b=q('.l-card [data-pick]').filter(function(x){return !x.disabled && x.textContent===t;})[0]; if(!b) throw new Error('token not in bank: '+t); b.click(); }); }
+        else if(e.type==='type'){ var ta=document.getElementById('type-in'); ta.value=e.code; ta.dispatchEvent(new Event('input',{bubbles:true})); }
+        else { var b=q('.l-card [data-opt]').filter(function(x){return text(x)===e.answer;})[0]; if(!b) throw new Error('answer not offered: '+e.answer); b.click(); }
+        document.getElementById('l-check').click();
+        if(!document.querySelector('.l-foot.good')) throw new Error('correct answer was marked wrong for '+e.id);
+      })()`);
+      if (!seen.feedback) { seen.feedback = 1; await shot('06-feedback'); }
+      await js('(function(){var n=document.querySelector(\'[data-act="l-next"]\'); if(n) n.click();})()');
+      await wait(60);
+    }
+    for (const r of ['practice', 'leagues', 'quests', 'shop', 'profile', 'courses', 'settings']) {
+      await js('document.querySelector(\'[data-act="go"][data-to="' + r + '"]\').click()');
+      await shot('09-' + r);
+    }
+    await click('[data-act="theme"][data-t="light"]');
+    await click('[data-act="go"][data-to="learn"]');
+    await shot('10-light-theme');
+  } catch (e) {
+    problems++; console.log('[shot error] ' + (e && e.message));
+  }
+  console.log(problems ? 'FINISHED WITH ' + problems + ' PROBLEM(S)' : 'FINISHED CLEAN');
+  app.exit(problems ? 1 : 0);
+});

@@ -1,0 +1,343 @@
+'use strict';
+/* The lesson player: renders exercises, checks answers, awards XP. */
+(function (K) {
+  const PRAISE = ['Nice!', 'Correct!', 'Nailed it!', 'Great work!', 'Exactly right!', 'You got it!', 'Clean code!', 'Compiles in my head!'];
+  const OOPS = ['Not quite.', 'Almost!', 'Good try.', 'So close.'];
+  let L = null; let timer = null;
+  const el = () => document.getElementById('lesson');
+
+  const usesHearts = (m) => m === 'lesson';
+  const usesLives = (m) => m === 'legend' || m === 'jump';
+
+  K.startLesson = (opts) => {
+    K.tickHearts();
+    if (usesHearts(opts.mode) && K.S.hearts <= 0) { K.ui.noHearts(); return; }
+    const st = K.cs(opts.course);
+    const key = opts.unit + '.' + opts.lesson;
+    opts.attempt = opts.mode === 'lesson' ? (st.done[key] || 0) : Math.floor(Math.random() * 1e6);
+    const queue = K.buildLesson(opts);
+    if (!queue.length) { K.ui.toast('Nothing to practise here yet. Finish a lesson first!'); return; }
+    L = {
+      o: opts, queue: queue, total: queue.length, i: 0, done: 0, mistakes: 0, combo: 0, bestCombo: 0, correct: 0,
+      lives: 3, start: K.now(), phase: 'answer', sel: null, view: null, end: opts.mode === 'speed' ? K.now() + 60000 : 0
+    };
+    el().hidden = false; document.body.classList.add('in-lesson');
+    prepare(); render();
+    if (opts.mode === 'speed') {
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (!L) { clearInterval(timer); return; }
+        if (K.now() >= L.end && L.phase === 'answer') finish(); else paintTimer();
+      }, 250);
+    }
+  };
+
+  const cur = () => L.queue[L.i];
+
+  function prepare() {
+    const e = cur(); L.sel = null; L.phase = 'answer';
+    const v = L.view = {};
+    if (e.options) v.options = e.type === 'tf' ? e.options.slice() : K.shuffle(e.options);
+    if (e.type === 'arrange') {
+      v.bank = K.shuffle(K.tokens(e.code).concat(e.extra || [])).map((t, i) => ({ t: t, id: i }));
+      v.picked = [];
+    }
+    if (e.type === 'match') {
+      v.left = K.shuffle(e.pairs.map((p, i) => ({ t: p[0], i: i })));
+      v.right = K.shuffle(e.pairs.map((p, i) => ({ t: p[1], i: i })));
+      v.matched = {}; v.pickL = null; v.pickR = null; v.bad = null;
+    }
+    if (e.type === 'type') v.text = '';
+  }
+
+  const hasAnswer = () => {
+    const e = cur(); const v = L.view;
+    if (e.type === 'arrange') return v.picked.length > 0;
+    if (e.type === 'type') return v.text.trim().length > 0;
+    if (e.type === 'match') return false;
+    return L.sel !== null;
+  };
+
+  const heartsHtml = () => {
+    const m = L.o.mode;
+    if (usesHearts(m)) return '<div class="l-hearts">' + K.icon('heart') + '<b>' + K.S.hearts + '</b></div>';
+    if (usesLives(m)) return '<div class="l-hearts gold">' + K.icon('heart') + '<b>' + L.lives + '</b></div>';
+    if (m === 'speed') return '<div class="l-hearts time">' + K.icon('clock') + '<b id="l-time">' + K.dur(L.end - K.now()) + '</b></div>';
+    return '<div class="l-hearts free">' + K.icon('dumbbell') + '<b>Practice</b></div>';
+  };
+  function paintTimer() { const t = document.getElementById('l-time'); if (t) t.textContent = K.dur(L.end - K.now()); }
+
+  const TITLES = { mcq: 'Choose the right answer', output: 'Read the code', blank: 'Complete the code', arrange: 'Build the code', match: 'Tap the matching pairs', tf: 'True or false?', bug: 'Find the bug', type: 'Type the code' };
+  const looksLikeCode = (s) => s.length < 48 && /[(){}\[\];=<>_.:$#\/\\"']|^\S+$/.test(s) && !/^[A-Z][a-z]+ [a-z]+ [a-z]+/.test(s);
+
+  function body() {
+    const e = cur(); const v = L.view; const lock = L.phase === 'feedback';
+    let h = '<div class="ex-kicker">' + (L.o.mode === 'legend' ? K.icon('crown') + ' Legendary &middot; ' : '') + TITLES[e.type] + '</div>';
+    h += '<h2 class="ex-prompt">' + K.h(e.prompt) + '</h2>';
+    if (e.type === 'mcq' || e.type === 'output' || e.type === 'tf') {
+      if (e.code) h += K.codeBlock(e.code, e.style);
+      h += '<div class="opts ' + (e.type === 'tf' ? 'two' : '') + '">';
+      v.options.forEach((o, i) => {
+        let cls = L.sel === i ? ' sel' : '';
+        if (lock && o === e.answer) cls += ' good';
+        if (lock && L.sel === i && o !== e.answer) cls += ' bad';
+        const mono = e.type === 'output' || (e.type === 'mcq' && looksLikeCode(o));
+        h += '<button class="opt' + cls + '" data-opt="' + i + '"' + (lock ? ' disabled' : '') + '><span class="key">' + (i + 1) + '</span><span class="' + (mono ? 'mono pre' : '') + '">' + K.h(o) + '</span></button>';
+      });
+      h += '</div>';
+    } else if (e.type === 'blank') {
+      const chosen = L.sel !== null ? v.options[L.sel] : null;
+      const slot = '<span class="slot' + (chosen ? ' filled' : '') + (lock ? (chosen === e.answer ? ' good' : ' bad') : '') + '">' + (chosen ? K.h(chosen) : '&nbsp;') + '</span>';
+      h += '<pre class="code big"><code>' + e.code.split('___').map((p) => K.hl(p, e.style)).join(slot) + '</code></pre>';
+      h += '<div class="chips">';
+      v.options.forEach((o, i) => { h += '<button class="chip mono' + (L.sel === i ? ' used' : '') + '" data-opt="' + i + '"' + (lock ? ' disabled' : '') + '>' + K.h(o) + '</button>'; });
+      h += '</div>';
+    } else if (e.type === 'arrange') {
+      h += '<div class="tray' + (lock ? ' locked' : '') + '">';
+      v.picked.forEach((id) => { h += '<button class="chip mono" data-unpick="' + id + '"' + (lock ? ' disabled' : '') + '>' + K.h(v.bank.find((b) => b.id === id).t) + '</button>'; });
+      h += '</div><div class="chips">';
+      v.bank.forEach((b) => { const used = v.picked.includes(b.id); h += '<button class="chip mono' + (used ? ' ghost' : '') + '" data-pick="' + b.id + '"' + (used || lock ? ' disabled' : '') + '>' + K.h(b.t) + '</button>'; });
+      h += '</div>';
+    } else if (e.type === 'match') {
+      const col = (items, side) => items.map((it) => {
+        const done = v.matched[it.i]; const pick = (side === 'L' ? v.pickL : v.pickR) === it.i;
+        const bad = v.bad && v.bad[side] === it.i;
+        return '<button class="opt match' + (done ? ' good done' : '') + (pick ? ' sel' : '') + (bad ? ' bad' : '') + '" data-m="' + side + it.i + '"' + (done ? ' disabled' : '') + '><span class="' + (side === 'L' ? 'mono' : '') + '">' + K.h(it.t) + '</span></button>';
+      }).join('');
+      h += '<div class="match-grid"><div>' + col(v.left, 'L') + '</div><div>' + col(v.right, 'R') + '</div></div>';
+    } else if (e.type === 'bug') {
+      h += '<div class="buglines">';
+      e.lines.forEach((ln, i) => {
+        let cls = L.sel === i ? ' sel' : '';
+        if (lock && i === e.answer) cls += ' good';
+        if (lock && L.sel === i && i !== e.answer) cls += ' bad';
+        h += '<button class="bugline' + cls + '" data-opt="' + i + '"' + (lock ? ' disabled' : '') + '><span class="ln">' + (i + 1) + '</span><code>' + (K.hl(ln, e.style) || '&nbsp;') + '</code></button>';
+      });
+      h += '</div>';
+    } else if (e.type === 'type') {
+      h += '<textarea id="type-in" class="type-in mono" rows="2" spellcheck="false" autocomplete="off" placeholder="Type your code here"' + (lock ? ' disabled' : '') + '>' + K.h(v.text) + '</textarea>';
+    }
+    return h;
+  }
+
+  function footer() {
+    const e = cur();
+    if (L.phase === 'answer') {
+      const skip = e.type === 'match' ? '' : '<button class="btn ghost" data-act="l-skip">Skip</button>';
+      return '<div class="l-foot"><div class="l-foot-in">' + skip + '<span class="grow"></span>' +
+        (e.type === 'match' ? '<span class="muted">Match every pair to continue</span>' : '<button class="btn primary" id="l-check" data-act="l-check"' + (hasAnswer() ? '' : ' disabled') + '>Check</button>') +
+        '</div></div>';
+    }
+    const ok = L.last.ok;
+    let detail = '';
+    if (!ok) {
+      let ans = '';
+      if (e.type === 'bug') ans = 'Line ' + (e.answer + 1);
+      else if (e.type === 'arrange' || e.type === 'type') ans = e.code;
+      else ans = e.answer;
+      detail += '<div class="fb-ans"><span>Correct answer</span><code class="mono pre">' + K.h(ans) + '</code></div>';
+    }
+    if (e.why) detail += '<div class="fb-why">' + K.h(e.why) + '</div>';
+    return '<div class="l-foot ' + (ok ? 'good' : 'bad') + '"><div class="l-foot-in">' +
+      '<div class="fb-face">' + K.mascot(ok ? 'happy' : 'sad', 76) + '</div>' +
+      '<div class="fb-text"><b>' + K.h(L.last.msg) + (ok && L.combo >= 3 ? ' <em>' + L.combo + ' in a row</em>' : '') + '</b>' + detail + '</div>' +
+      '<span class="grow"></span><button class="btn ' + (ok ? 'success' : 'danger') + '" id="l-next" data-act="l-next">Continue</button></div></div>';
+  }
+
+  function render() {
+    if (!L) return;
+    const pct = Math.round(100 * L.done / Math.max(1, L.total));
+    el().innerHTML =
+      '<div class="l-top"><button class="iconbtn" data-act="l-quit" title="Quit">' + K.icon('x') + '</button>' +
+      '<div class="l-bar"><i style="width:' + pct + '%"></i></div>' +
+      (L.combo >= 3 ? '<div class="l-combo">' + K.icon('flame') + L.combo + '</div>' : '') + heartsHtml() + '</div>' +
+      '<div class="l-body"><div class="l-card">' + body() + '</div></div>' + footer();
+    const t = document.getElementById('type-in');
+    if (t && L.phase === 'answer') { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  }
+
+  function grade(ok, skipped) {
+    const e = cur();
+    L.phase = 'feedback';
+    if (ok) {
+      L.correct++; L.combo++; L.bestCombo = Math.max(L.bestCombo, L.combo); L.done++;
+      K.S.stats.correct++; K.questEvent('correct', 1); K.questEvent('combo', L.combo);
+      K.S.stats.bestCombo = Math.max(K.S.stats.bestCombo, L.combo);
+      if (L.o.mode === 'mistakes') K.S.mistakes = K.S.mistakes.filter((m) => m.id !== e.id);
+      L.last = { ok: true, msg: K.pick(PRAISE) };
+      K.sfx('correct');
+    } else {
+      L.mistakes++; L.combo = 0; K.S.stats.wrong++;
+      if (e.type !== 'match' && !K.S.mistakes.some((m) => m.id === e.id)) {
+        const copy = Object.assign({}, e); delete copy.style;
+        K.S.mistakes.unshift(copy); K.S.mistakes = K.S.mistakes.slice(0, 60);
+      }
+      if (usesHearts(L.o.mode)) K.loseHeart();
+      if (usesLives(L.o.mode)) L.lives--;
+      if (L.o.mode === 'speed' || L.o.mode === 'mistakes') L.done++; else L.requeue = true;
+      L.last = { ok: false, msg: skipped ? 'Skipped.' : K.pick(OOPS) };
+      K.sfx('wrong');
+    }
+    K.save(); render();
+  }
+
+  function check() {
+    if (!L || L.phase !== 'answer' || !hasAnswer()) return;
+    const e = cur(); const v = L.view; let ok = false;
+    if (e.type === 'arrange') ok = v.picked.map((id) => v.bank.find((b) => b.id === id).t).join('\u0001') === K.tokens(e.code).join('\u0001');
+    else if (e.type === 'type') ok = K.normCode(v.text) === K.normCode(e.code) || K.normCode(v.text.replace(/'/g, '"')) === K.normCode(e.code.replace(/'/g, '"'));
+    else if (e.type === 'bug') ok = L.sel === e.answer;
+    else ok = v.options[L.sel] === e.answer;
+    grade(ok, false);
+  }
+
+  function next() {
+    if (!L || L.phase !== 'feedback') return;
+    const e = cur();
+    if (usesHearts(L.o.mode) && K.S.hearts <= 0 && !L.last.ok) { fail('hearts'); return; }
+    if (usesLives(L.o.mode) && L.lives <= 0) { fail('lives'); return; }
+    if (L.requeue) { L.requeue = false; L.queue.push(Object.assign({}, e)); }
+    L.i++;
+    if (L.i >= L.queue.length || (L.o.mode === 'speed' && K.now() >= L.end)) { finish(); return; }
+    prepare(); render();
+  }
+
+  function close() {
+    clearInterval(timer); L = null;
+    el().hidden = true; el().innerHTML = ''; document.body.classList.remove('in-lesson');
+    K.save(); K.render();
+  }
+
+  function fail(why) {
+    K.sfx('fail');
+    const legend = L.o.mode === 'legend'; const jump = L.o.mode === 'jump';
+    const title = why === 'hearts' ? 'You ran out of hearts' : jump ? 'Not this time' : 'Legendary attempt failed';
+    const text = why === 'hearts' ? 'Hearts refill over time. You can also practise to earn one back, or refill with gems.'
+      : jump ? 'Three mistakes ends a jump test. Work through the lessons or try again.' : 'Three mistakes ends a legendary run. Give it another go!';
+    L.phase = 'failed';
+    el().innerHTML = '<div class="l-end">' + K.mascot('sad', 170) + '<h1>' + title + '</h1><p class="muted">' + text + '</p><div class="row center">' +
+      (why === 'hearts' ? '<button class="btn primary" data-act="l-refill">' + K.icon('gem') + ' Refill for ' + K.PRICES.refill + '</button>' : '') +
+      '<button class="btn" id="l-next" data-act="l-close">' + (legend || jump ? 'Back to path' : 'End lesson') + '</button></div></div>';
+  }
+
+  function finish() {
+    clearInterval(timer);
+    const o = L.o; const S = K.S; const st = K.cs(o.course);
+    const ms = K.now() - L.start; const perfect = L.mistakes === 0;
+    const answered = L.correct + L.mistakes;
+    const acc = answered ? Math.round(100 * L.correct / answered) : 100;
+    let xp = 10; let gems = 0;
+    if (o.mode === 'lesson') xp = 10 + Math.min(5, Math.floor(L.bestCombo / 2)) + (perfect ? 5 : 0);
+    else if (o.mode === 'legend') xp = 40;
+    else if (o.mode === 'jump') xp = 25;
+    else if (o.mode === 'speed') xp = Math.min(30, L.correct * 2);
+    else if (o.mode === 'mistakes') xp = 5 + Math.min(10, L.correct);
+
+    const key = o.unit + '.' + o.lesson;
+    if (o.mode === 'lesson') { const first = !st.done[key]; st.done[key] = (st.done[key] || 0) + 1; if (!first) xp = Math.max(5, Math.round(xp / 2)); }
+    if (xp > 0 && K.boostOn()) xp *= 2;
+    if (o.mode === 'legend' && !st.legend[key]) { st.legend[key] = 1; S.stats.legend++; gems += 20; }
+    if (o.mode === 'jump') K.markJump(o.course, o.unit);
+    if (o.mode === 'practice' || o.mode === 'mistakes') K.gainHeart(1);
+
+    const streakUp = xp > 0 ? K.bumpStreak() : false;
+    if (xp > 0) K.addXp(xp, o.course);
+    S.gems += gems;
+    S.stats.lessons++; S.stats.ms += ms;
+    if (perfect && answered > 0) { S.stats.perfect++; K.questEvent('perfect', 1); }
+    K.questEvent('lessons', 1); K.questEvent('time', ms / 60000);
+    const newAch = K.checkAch();
+    K.save(); K.sfx('done');
+
+    const titles = { lesson: perfect ? 'Flawless lesson!' : 'Lesson complete!', legend: 'Legendary!', jump: 'Jumped ahead!', practice: 'Practice complete!', mistakes: 'Mistakes reviewed!', speed: 'Time!' };
+    const colors = ['#8b5cf6', '#ff8a3d', '#3ddc97', '#ffc83d', '#4cc2ff', '#ff5d73'];
+    const confetti = S.settings.motion ? '<div class="confetti">' + Array.from({ length: 36 }, (_, i) => '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * 1.2).toFixed(2) + 's;--c:' + colors[i % 6] + '"></i>').join('') + '</div>' : '';
+    let extra = '';
+    if (o.mode === 'practice' || o.mode === 'mistakes') extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
+    if (gems) extra += '<p class="note">' + K.icon('gem') + ' +' + gems + ' gems for going legendary.</p>';
+    if (K.boostOn() && xp > 0) extra += '<p class="note">' + K.icon('bolt') + ' Double XP boost applied.</p>';
+    newAch.forEach((n) => { extra += '<p class="note gold">' + K.icon(n.a.icon) + ' Achievement: ' + K.h(n.a.name) + ' level ' + n.lv + ' (+20 gems)</p>'; });
+
+    L.phase = 'done'; L.after = { streakUp: streakUp };
+    el().innerHTML = confetti + '<div class="l-end">' + K.mascot('cheer', 190, undefined, 'bounce') + '<h1>' + titles[o.mode] + '</h1>' +
+      '<div class="tiles"><div class="tile gold"><span>Total XP</span><b>' + K.icon('bolt') + xp + '</b></div>' +
+      '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.icon('target') + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
+      '<div class="tile blue"><span>Time</span><b>' + K.icon('clock') + K.dur(ms) + '</b></div></div>' + extra +
+      '<div class="row center"><button class="btn primary big" id="l-next" data-act="l-after">Continue</button></div></div>';
+  }
+
+  function streakScreen() {
+    const S = K.S; const week = K.weekStart(); let dots = '';
+    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, i) => {
+      const day = K.addDays(week, i); const on = (S.dayXp[day] || 0) > 0;
+      dots += '<div class="wd' + (on ? ' on' : '') + (day === K.today() ? ' today' : '') + '"><span>' + d + '</span><i>' + (on ? K.icon('check') : '') + '</i></div>';
+    });
+    el().innerHTML = '<div class="l-end"><div class="bigflame">' + K.icon('flame') + '<b>' + S.streak + '</b></div><h1>' + S.streak + ' day streak!</h1>' +
+      '<p class="muted">' + (S.streak === 1 ? 'A streak starts with one day. Come back tomorrow to keep it burning.' : 'Kodo is proud. Practise again tomorrow to keep it alive.') + '</p>' +
+      '<div class="weekdots">' + dots + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
+  }
+
+  K.lessonAct = (act) => {
+    if (!L) return false;
+    if (act === 'l-check') check();
+    else if (act === 'l-next') next();
+    else if (act === 'l-skip') { if (L.phase === 'answer') grade(false, true); }
+    else if (act === 'l-quit') K.ui.confirm('Quit this session?', 'You will lose the progress you made in it.', 'Quit', () => close(), 'Keep learning');
+    else if (act === 'l-close') close();
+    else if (act === 'l-after') { if (L.after && L.after.streakUp) { L.after.streakUp = false; streakScreen(); } else close(); }
+    else if (act === 'l-refill') {
+      const err = K.buy('refill');
+      if (err) K.ui.toast(err);
+      else { K.sfx('buy'); K.save(); L.requeue = false; L.queue.push(Object.assign({}, cur())); L.i++; prepare(); render(); }
+    } else return false;
+    return true;
+  };
+
+  K.lessonClick = (t) => {
+    if (!L || L.phase !== 'answer') return;
+    const e = cur(); const v = L.view;
+    const b = t.closest('[data-opt],[data-pick],[data-unpick],[data-m]');
+    if (!b || b.disabled) return;
+    if (b.dataset.opt !== undefined) { L.sel = Number(b.dataset.opt); K.sfx('tap'); render(); }
+    else if (b.dataset.pick !== undefined) { v.picked.push(Number(b.dataset.pick)); K.sfx('tap'); render(); }
+    else if (b.dataset.unpick !== undefined) { v.picked = v.picked.filter((id) => id !== Number(b.dataset.unpick)); K.sfx('tap'); render(); }
+    else if (b.dataset.m !== undefined) {
+      const side = b.dataset.m[0]; const idx = Number(b.dataset.m.slice(1));
+      if (side === 'L') v.pickL = idx; else v.pickR = idx;
+      v.bad = null;
+      if (v.pickL !== null && v.pickR !== null) {
+        if (v.pickL === v.pickR) { v.matched[v.pickL] = true; K.sfx('pair'); }
+        else { v.bad = { L: v.pickL, R: v.pickR }; K.sfx('wrong'); }
+        v.pickL = null; v.pickR = null;
+      } else K.sfx('tap');
+      if (Object.keys(v.matched).length === e.pairs.length) { grade(true, false); return; }
+      render();
+    }
+  };
+
+  K.lessonInput = (t) => {
+    if (!L || t.id !== 'type-in') return;
+    L.view.text = t.value;
+    const c = document.getElementById('l-check'); if (c) c.disabled = !hasAnswer();
+  };
+
+  K.lessonKey = (ev) => {
+    if (!L) return false;
+    if (document.querySelector('.modal')) return false;
+    if (ev.key === 'Enter') {
+      if (ev.target && ev.target.id === 'type-in' && ev.shiftKey) return false;
+      ev.preventDefault();
+      const n = document.getElementById('l-next'); if (n) { n.click(); return true; }
+      check(); return true;
+    }
+    if (ev.target && ev.target.id === 'type-in') return false;
+    if (L.phase === 'answer' && /^[1-9]$/.test(ev.key)) {
+      const e = cur(); const i = Number(ev.key) - 1;
+      const count = e.type === 'bug' ? e.lines.length : (L.view.options ? L.view.options.length : 0);
+      if (i < count) { L.sel = i; K.sfx('tap'); render(); return true; }
+    }
+    return false;
+  };
+  K.inLesson = () => !!L;
+  K.lessonPeek = () => (L && L.phase === 'answer' ? cur() : null);
+})(window.K);

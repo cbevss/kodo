@@ -1,0 +1,152 @@
+'use strict';
+/* App bootstrap, routing, modals and event wiring. */
+(function (K) {
+  let route = 'learn';
+  let ob = { step: 0, data: { name: '', course: null, goal: 20 } };
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- small UI kit ---------- */
+  const ui = K.ui = {};
+  let toastT = null; let confirmCb = null;
+  ui.toast = (msg) => {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+  };
+  ui.modal = (html, cls) => { $('modal-root').innerHTML = '<div class="modal" data-act="modal-bg"><div class="modal-card ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div></div>'; };
+  ui.closeModal = () => { $('modal-root').innerHTML = ''; confirmCb = null; };
+  ui.confirm = (title, text, yes, cb, no) => {
+    confirmCb = cb;
+    ui.modal('<h2>' + K.h(title) + '</h2><p class="muted">' + K.h(text) + '</p><div class="row end"><button class="btn" data-act="close-modal">' + K.h(no || 'Cancel') + '</button><button class="btn danger" data-act="confirm-yes">' + K.h(yes) + '</button></div>');
+  };
+  ui.noHearts = () => {
+    ui.modal('<div class="center">' + K.mascot('sad', 120) + '<h2>You are out of hearts</h2><p class="muted">Next heart in about ' + Math.ceil(K.nextHeartMs() / 60000) + ' minutes. Practice is free and earns one back.</p><div class="stack">' +
+      '<button class="btn primary" data-act="start" data-mode="practice">Practise to earn a heart</button>' +
+      '<button class="btn" data-act="buy" data-what="refill">' + K.icon('gem') + ' Refill for ' + K.PRICES.refill + '</button>' +
+      '<button class="btn ghost" data-act="close-modal">Not now</button></div></div>');
+  };
+
+  /* ---------- render ---------- */
+  K.render = () => {
+    const S = K.S;
+    document.documentElement.dataset.theme = S.settings.theme;
+    document.documentElement.classList.toggle('no-motion', !S.settings.motion);
+    if (K.inLesson()) return;
+    if (!S.onboarded || !K.courses[S.course]) { $('app').className = 'app onboarding'; $('app').innerHTML = K.views.onboard(ob.step, ob.data); return; }
+    K.tickHearts(); K.ensureQuests(); K.ensureLeague();
+    const main = $('main'); const keep = main ? main.scrollTop : 0; const prev = $('app').dataset.route;
+    $('app').className = 'app'; $('app').dataset.route = route;
+    $('app').innerHTML = K.views.shell(route);
+    if (prev === route) $('main').scrollTop = keep;
+    else if (route === 'learn') { const c = document.querySelector('.node.current'); if (c) c.scrollIntoView({ block: 'center' }); }
+    const ver = $('ver'); if (ver && K.version) ver.textContent = 'v' + K.version;
+    const last = S.league.last;
+    if (last && !last.seen && !document.querySelector('.modal')) { last.seen = true; K.save(); ui.modal(K.views.leagueResult(last)); }
+  };
+  const go = (to) => { route = to; ui.closeModal(); K.render(); };
+
+  /* ---------- actions ---------- */
+  const A = {
+    go: (d) => go(d.to),
+    'close-modal': () => ui.closeModal(),
+    'modal-bg': (d, ev) => { if (ev.target.classList.contains('modal')) ui.closeModal(); },
+    'confirm-yes': () => { const cb = confirmCb; ui.closeModal(); if (cb) cb(); },
+    node: (d) => ui.modal(K.views.nodeModal(Number(d.u), Number(d.l))),
+    guide: (d) => ui.modal(K.views.guide(Number(d.u)), 'wide'),
+    start: (d) => { ui.closeModal(); K.startLesson({ course: K.S.course, unit: Number(d.u || 0), lesson: Number(d.l || 0), mode: d.mode }); },
+    jump: (d) => {
+      const u = Number(d.u);
+      ui.modal('<div class="center">' + K.mascot('think', 120) + '<h2>Jump to unit ' + (u + 1) + '?</h2><p class="muted">Pass a 12-question test on everything before it. Three mistakes and the test ends. No hearts are used.</p><div class="row center"><button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="start" data-mode="jump" data-u="' + u + '">Start the test</button></div></div>');
+    },
+    chest: (d) => {
+      const u = Number(d.u); const st = K.cs();
+      if (st.chests[u]) { ui.toast('You already opened this chest.'); return; }
+      if (!K.unitDone(K.S.course, u)) { ui.toast('Finish every lesson in this unit to open the chest.'); return; }
+      const gems = 20 + Math.floor(Math.random() * 31);
+      st.chests[u] = 1; K.S.gems += gems; K.S.stats.chests++; K.checkAch(); K.save(); K.sfx('chest');
+      ui.modal('<div class="center"><div class="chest-big">' + K.icon('chest') + '</div><h2>Unit complete!</h2><p>You found <b>' + gems + ' gems</b> in the chest.</p><button class="btn primary" data-act="close-modal">Collect</button></div>');
+      K.render();
+    },
+    'pick-course': (d) => { K.S.course = d.id; K.cs(d.id); K.save(); go('learn'); },
+    claim: (d) => { const g = K.claimQuest(Number(d.i)); if (g) { K.checkAch(); K.save(); K.sfx('chest'); ui.toast('+' + g + ' gems'); K.render(); } },
+    'claim-month': () => {
+      const m = K.S.month; if (m.claimed || m.done < K.MONTH_TARGET) return;
+      m.claimed = true; K.S.gems += 300; K.save(); K.sfx('chest'); ui.toast('Monthly badge earned! +300 gems'); K.render();
+    },
+    buy: (d) => {
+      const err = K.buy(d.what);
+      if (err) { ui.toast(err); return; }
+      K.checkAch(); K.save(); K.sfx('buy'); ui.closeModal(); K.render();
+    },
+    toggle: (d) => { K.S.settings[d.key] = !K.S.settings[d.key]; K.save(); K.render(); if (d.key === 'sound') K.sfx('correct'); },
+    theme: (d) => { K.S.settings.theme = d.t; K.save(); K.render(); },
+    goal: (d) => { K.S.dailyGoal = Number(d.n); K.save(); K.render(); },
+    'save-name': () => { const v = $('name-in').value.trim(); if (!v) { ui.toast('Type a name first.'); return; } K.S.name = v.slice(0, 20); K.save(); ui.toast('Saved.'); K.render(); },
+    'dismiss-freeze': () => { K.S.frozeNote = 0; K.save(); K.render(); },
+    export: async () => {
+      if (!window.kodoHost) { ui.toast('Export is only available in the desktop app.'); return; }
+      const r = await window.kodoHost.exportSave(K.exportText());
+      if (r && r.ok) ui.toast('Progress exported.'); else if (r && r.error) ui.toast('Export failed: ' + r.error);
+    },
+    import: async () => {
+      if (!window.kodoHost) { ui.toast('Import is only available in the desktop app.'); return; }
+      const r = await window.kodoHost.importSave();
+      if (!r || !r.ok) { if (r && r.error) ui.toast('Import failed: ' + r.error); return; }
+      try { K.importText(r.text); ui.toast('Progress imported.'); route = 'learn'; K.render(); }
+      catch (e) { ui.toast('That file is not a valid Kodo save.'); }
+    },
+    reset: () => ui.confirm('Reset all progress?', 'This erases your streak, XP, gems and every lesson on this computer. It cannot be undone.', 'Erase everything', () => {
+      K.resetAll(); ob = { step: 0, data: { name: '', course: null, goal: 20 } }; route = 'learn'; K.render();
+    }),
+    'ob-next': () => { ob.step++; K.render(); },
+    'ob-name': () => { const v = $('ob-name').value.trim(); if (!v) { ui.toast('Kodo needs something to call you.'); return; } ob.data.name = v.slice(0, 20); ob.step++; K.render(); },
+    'ob-course': (d) => { ob.data.course = d.id; K.sfx('tap'); K.render(); },
+    'ob-goal': (d) => { ob.data.goal = Number(d.n); K.sfx('tap'); K.render(); },
+    'ob-done': () => {
+      const S = K.S; S.name = ob.data.name; S.course = ob.data.course; S.dailyGoal = ob.data.goal; S.onboarded = true; S.joined = K.today();
+      K.cs(S.course); K.ensureQuests(); K.ensureLeague(); K.save(); route = 'learn'; K.render();
+    }
+  };
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-act]');
+    if (t && t.disabled) return;
+    if (t) {
+      const act = t.dataset.act;
+      if (act.indexOf('l-') === 0) { K.lessonAct(act); return; }
+      if (A[act]) { A[act](t.dataset, ev); return; }
+    }
+    if (K.inLesson() && !document.querySelector('.modal')) K.lessonClick(ev.target);
+  });
+  document.addEventListener('input', (ev) => K.lessonInput(ev.target));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') { if (document.querySelector('.modal')) ui.closeModal(); else if (K.inLesson()) K.lessonAct('l-quit'); return; }
+    if (K.lessonKey(ev)) return;
+    if (ev.key === 'Enter') {
+      if (ev.target.id === 'ob-name') A['ob-name']();
+      else if (ev.target.id === 'name-in') A['save-name']();
+    }
+  });
+
+  /* ---------- reminders ---------- */
+  const remind = () => {
+    const S = K.S;
+    if (!S.onboarded || !S.settings.reminders || K.inLesson()) return;
+    const hour = new Date(K.now()).getHours();
+    if (hour < 19 || K.todayXp() > 0 || S.lastRemind === K.today()) return;
+    S.lastRemind = K.today(); K.save();
+    try {
+      new Notification('Kodo', { body: S.streak > 0 ? 'Your ' + S.streak + '-day streak is waiting. One quick lesson keeps it alive.' : 'Got five minutes? One quick lesson today.' });
+    } catch (e) { /* notifications unavailable */ }
+  };
+
+  /* ---------- boot ---------- */
+  K.boot = () => {
+    K.load(); K.tickHearts(); K.checkStreak();
+    if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
+    K.save(); K.render();
+    if (window.kodoHost) window.kodoHost.version().then((v) => { K.version = v; const el = $('ver'); if (el) el.textContent = 'v' + v; }).catch(() => {});
+    setInterval(() => { if (!K.inLesson() && !document.querySelector('.modal') && K.S.onboarded && document.activeElement.tagName !== 'INPUT') { K.checkStreak(); K.render(); } }, 60000);
+    setInterval(remind, 10 * 60000); setTimeout(remind, 15000);
+  };
+  document.addEventListener('DOMContentLoaded', K.boot);
+})(window.K);
