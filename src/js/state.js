@@ -5,7 +5,7 @@
   K.MAX_HEARTS = 5;
   K.HEART_MS = 4 * 60 * 60 * 1000;
   K.TIERS = ['Bit', 'Byte', 'Kilobyte', 'Megabyte', 'Gigabyte', 'Terabyte', 'Petabyte', 'Exabyte', 'Zettabyte', 'Yottabyte'];
-  K.TIER_COLORS = ['#c98a5a', '#b9c2d0', '#ffc83d', '#4cc2ff', '#3ddc97', '#ff8a3d', '#ff5d73', '#b78bff', '#f472d0', '#f3f0ff'];
+  K.TIER_COLORS = ['#b5672f', '#8a9aa3', '#d9a514', '#2f8fc4', '#3f9a4d', '#d0651f', '#c8321f', '#9642c4', '#b0308a', '#7a857c'];
   K.PRICES = { refill: 350, freeze: 200, boost: 150 };
   K.OUTFITS = [
     { id: 'none', name: 'Just Kodo', price: 0 },
@@ -26,7 +26,7 @@
     ach: {}, outfits: ['none'], outfit: 'none',
     stats: { lessons: 0, perfect: 0, correct: 0, wrong: 0, ms: 0, bestCombo: 0, legend: 0, quests: 0, spent: 0, chests: 0 },
     mistakes: [], lastRemind: null,
-    settings: { sound: true, theme: 'dark', motion: true, reminders: true, updates: true },
+    settings: { sound: true, theme: 'light', motion: true, reminders: true, updates: true },
     joined: K.today(),
     at: 0, epoch: 0, cloudUid: null
   });

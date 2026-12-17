@@ -72,8 +72,8 @@
 
   function body() {
     const e = cur(); const v = L.view; const lock = L.phase === 'feedback';
-    let h = '<div class="ex-kicker">' + (L.o.mode === 'legend' ? K.icon('crown') + ' Legendary &middot; ' : '') + TITLES[e.type] + '</div>';
-    h += '<h2 class="ex-prompt">' + K.h(e.prompt) + '</h2>';
+    let h = '<h2 class="ex-prompt">' + K.h(e.prompt) + '</h2>';
+    h += '<p class="ex-how">' + (L.o.mode === 'legend' ? K.icon('crown') + ' Legendary &middot; ' : '') + '<span id="ex-kind">' + TITLES[e.type] + '</span></p>';
     if (e.type === 'mcq' || e.type === 'output' || e.type === 'tf') {
       if (e.code) h += K.codeBlock(e.code, e.style);
       h += '<div class="opts ' + (e.type === 'tf' ? 'two' : '') + '">';
@@ -139,9 +139,16 @@
     }
     if (e.why) detail += '<div class="fb-why">' + K.h(e.why) + '</div>';
     return '<div class="l-foot ' + (ok ? 'good' : 'bad') + '"><div class="l-foot-in">' +
-      '<div class="fb-face">' + K.mascot(ok ? 'happy' : 'sad', 76) + '</div>' +
+      '<div class="fb-face">' + K.mascot(ok ? 'happy' : 'sad', 54) + '</div>' +
       '<div class="fb-text"><b>' + K.h(L.last.msg) + (ok && L.combo >= 3 ? ' <em>' + L.combo + ' in a row</em>' : '') + '</b>' + detail + '</div>' +
       '<span class="grow"></span><button class="btn ' + (ok ? 'success' : 'danger') + '" id="l-next" data-act="l-next">Continue</button></div></div>';
+  }
+
+  /* where on the course this session sits: the control number is the one printed on the map */
+  function where() {
+    const o = L.o; const c = K.courses[o.course];
+    if ((o.mode === 'lesson' || o.mode === 'legend') && c && c.units[o.unit]) return 'Control ' + (o.unit * K.LESSONS_PER_UNIT + o.lesson + 1) + ' &middot; ' + K.h(c.units[o.unit].t) + (o.mode === 'legend' ? ' &middot; Legendary' : '');
+    return ({ jump: 'Skip test', practice: 'Unit rewind', mistakes: 'Mistakes review', speed: 'Speed round' }[o.mode] || 'Practice') + (c ? ' &middot; ' + K.h(c.name) : '');
   }
 
   function render() {
@@ -149,8 +156,9 @@
     const pct = Math.round(100 * L.done / Math.max(1, L.total));
     el().innerHTML =
       '<div class="l-top"><button class="iconbtn" data-act="l-quit" title="Quit">' + K.icon('x') + '</button>' +
-      '<div class="l-bar"><i style="width:' + pct + '%"></i></div>' +
-      (L.combo >= 3 ? '<div class="l-combo">' + K.icon('flame') + L.combo + '</div>' : '') + heartsHtml() + '</div>' +
+      '<div class="l-mid"><div class="l-meta"><span>' + where() + '</span><span>' + (L.combo >= 3 ? '<b class="l-combo">' + L.combo + ' in a row</b>' : '') +
+      (L.o.mode === 'speed' ? '' : Math.min(L.done + 1, L.total) + ' of ' + L.total) + '</span></div>' +
+      '<div class="l-bar"><i style="width:' + pct + '%"></i></div></div>' + heartsHtml() + '</div>' +
       '<div class="l-body"><div class="l-card">' + body() + '</div></div>' + footer();
     const t = document.getElementById('type-in');
     if (t && L.phase === 'answer') { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
@@ -249,9 +257,9 @@
     const newAch = K.checkAch();
     K.save(true); K.sfx('done');
 
-    const titles = { lesson: perfect ? 'Flawless lesson!' : 'Lesson complete!', legend: 'Legendary!', jump: 'Jumped ahead!', practice: 'Practice complete!', mistakes: 'Mistakes reviewed!', speed: 'Time!' };
-    const colors = ['#8b5cf6', '#ff8a3d', '#3ddc97', '#ffc83d', '#4cc2ff', '#ff5d73'];
-    const confetti = S.settings.motion ? '<div class="confetti">' + Array.from({ length: 36 }, (_, i) => '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * 1.2).toFixed(2) + 's;--c:' + colors[i % 6] + '"></i>').join('') + '</div>' : '';
+    const titles = { lesson: perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
+    /* the finished control: its circle draws itself around Kodo, numbered as on the course */
+    const ctl = (o.mode === 'lesson' || o.mode === 'legend') && o.unit != null && o.lesson != null ? '<b>' + (o.unit * K.LESSONS_PER_UNIT + o.lesson + 1) + '</b>' : '';
     let extra = '';
     if (o.mode === 'practice' || o.mode === 'mistakes') extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
     if (gems) extra += '<p class="note">' + K.icon('gem') + ' +' + gems + ' gems for going legendary.</p>';
@@ -259,8 +267,8 @@
     newAch.forEach((n) => { extra += '<p class="note gold">' + K.icon(n.a.icon) + ' Achievement: ' + K.h(n.a.name) + ' level ' + n.lv + ' (+20 gems)</p>'; });
 
     L.phase = 'done'; L.after = { streakUp: streakUp };
-    el().innerHTML = confetti + '<div class="l-end">' + K.mascot('cheer', 190, undefined, 'bounce') + '<h1>' + titles[o.mode] + '</h1>' +
-      '<div class="tiles"><div class="tile gold"><span>Total XP</span><b>' + K.icon('bolt') + xp + '</b></div>' +
+    el().innerHTML = '<div class="l-end"><div class="endmark">' + K.mascot('cheer', 150) + ctl + '</div><h1>' + titles[o.mode] + '</h1>' +
+      '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.icon('bolt') + xp + '</b></div>' +
       '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.icon('target') + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
       '<div class="tile blue"><span>Time</span><b>' + K.icon('clock') + K.dur(ms) + '</b></div></div>' + extra +
       '<div class="row center"><button class="btn primary big" id="l-next" data-act="l-after">Continue</button></div></div>';
@@ -272,8 +280,8 @@
       const day = K.addDays(week, i); const on = (S.dayXp[day] || 0) > 0;
       dots += '<div class="wd' + (on ? ' on' : '') + (day === K.today() ? ' today' : '') + '"><span>' + d + '</span><i>' + (on ? K.icon('check') : '') + '</i></div>';
     });
-    el().innerHTML = '<div class="l-end"><div class="bigflame">' + K.icon('flame') + '<b>' + S.streak + '</b></div><h1>' + S.streak + ' day streak!</h1>' +
-      '<p class="muted">' + (S.streak === 1 ? 'A streak starts with one day. Come back tomorrow to keep it burning.' : 'Kodo is proud. Practise again tomorrow to keep it alive.') + '</p>' +
+    el().innerHTML = '<div class="l-end"><h1>' + S.streak + ' day streak</h1>' +
+      '<p class="muted">' + (S.streak === 1 ? 'One day punched. Come back tomorrow for the next.' : 'Today is punched. Practise again tomorrow to keep the streak going.') + '</p>' +
       '<div class="weekdots">' + dots + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
   }
 

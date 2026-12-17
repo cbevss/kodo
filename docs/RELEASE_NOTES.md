@@ -7,6 +7,9 @@ computer and see real learners in your league. Kodo still works fully offline, a
 - Progress merges across computers: nothing you earned is lost when two devices disagree
 - Real league rivals when signed in; simulated learners fill the remaining places
 - Database backups to a private Discord channel, with a checked restore script
+- **New look**: the learning path is now a map. Each unit is a sheet with a course of numbered controls, and
+  the whole app uses one set of map colours, bundled fonts and icons. Light is the default theme for new installs;
+  your existing theme choice is kept.
 - **Auto update**: from this version on, Kodo downloads new releases by itself and installs them when you restart.
   Coming from 1.0.0, install this one by hand; it is the last time. Switch it off in Settings → Updates.
 

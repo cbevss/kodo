@@ -25,6 +25,9 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
     "electron": "^45.8.1",
     "electron-builder": "^26.18.0"
   },

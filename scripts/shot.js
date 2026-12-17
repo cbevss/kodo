@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const out = path.join(__dirname, '..', 'docs');
+const out = process.env.KODO_SHOTS ? path.resolve(process.env.KODO_SHOTS) : path.join(__dirname, '..', 'docs');
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'kodo-shots-')));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -13,7 +13,7 @@ ipcMain.handle('kodo:version', () => app.getVersion());
 
 app.whenReady().then(async () => {
   const win = new BrowserWindow({
-    width: 1280, height: 860, show: false, backgroundColor: '#14121f',
+    width: Number(process.env.KODO_W) || 1280, height: Number(process.env.KODO_H) || 860, show: false, backgroundColor: '#ffffff',
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true, offscreen: true, backgroundThrottling: false }
   });
   let problems = 0;
@@ -47,6 +47,7 @@ app.whenReady().then(async () => {
     await js(`(function(){
       var S=K.S, t=K.today();
       S.settings.motion=false; S.settings.sound=false;
+      if (${JSON.stringify(process.env.KODO_THEME || '')}) S.settings.theme=${JSON.stringify(process.env.KODO_THEME || '')};
       var st=K.cs('python'); ['0.0','0.1','0.2','0.3','1.0','1.1'].forEach(function(k){st.done[k]=1;}); st.legend['0.0']=1; st.xp=240;
       K.cs('javascript').done['0.0']=1; S.courses.javascript.xp=45; K.cs('rust').done['0.0']=1; S.courses.rust.xp=30;
       S.xp=315; S.streak=6; S.best=9; S.lastDay=K.addDays(t,-1); S.gems=1240; S.hearts=4; S.heartsAt=K.now();
@@ -70,7 +71,7 @@ app.whenReady().then(async () => {
         if(!K.inLesson()) return 'closed';
         if(document.querySelector('[data-act="l-after"]')) return 'done';
         if(document.querySelector('[data-act="l-close"]')) return 'streak';
-        var k=document.querySelector('.ex-kicker'); return k?k.textContent.trim():'?';
+        var k=document.getElementById('ex-kind'); return k?k.textContent.trim():'?';
       })()`);
       if (state === 'closed') break;
       if (state === 'done') { await shot('07-lesson-complete'); await click('[data-act="l-after"]'); continue; }
@@ -98,12 +99,12 @@ app.whenReady().then(async () => {
       await js('document.querySelector(\'[data-act="go"][data-to="' + r + '"]\').click()');
       await shot('09-' + r);
     }
-    await click('[data-act="theme"][data-t="light"]');
+    await click('[data-act="theme"][data-t="dark"]');
     await click('[data-act="go"][data-to="learn"]');
-    await shot('10-light-theme');
+    await shot('10-dark-theme');
 
     /* cloud save screens, shown the way a configured build shows them (no network is used) */
-    await js(`(function(){ K.S.settings.theme='dark'; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="settings"]').click(); })()`);
+    await js(`(function(){ K.S.settings.theme=${JSON.stringify(process.env.KODO_THEME || 'light')}; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="settings"]').click(); })()`);
     await wait(300);
     await shot('11-cloud-settings');
     await js(`document.querySelector('[data-act="acc-open"][data-mode="up"]').click()`);

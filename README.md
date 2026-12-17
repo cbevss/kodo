@@ -53,7 +53,7 @@ That is 96 units, 384 lessons and roughly 1,600 exercises.
 
 **Everything that keeps you coming back**
 
-- **Learning path** with units, guidebooks, and a chest at the end of every unit
+- **Learning path** drawn as a map: each unit is a sheet with a course of numbered controls, unit notes, and a chest at the finish
 - **Hearts** that you lose on mistakes and earn back over time or by practising
 - **XP, levels and a daily goal** with a progress ring
 - **Streaks** with streak freezes for the days life gets in the way
@@ -65,7 +65,7 @@ That is 96 units, 384 lessons and roughly 1,600 exercises.
 - **Jump ahead**: test out of units you already know
 - **Practice hub**: mistakes review, mixed unit rewind, and a 60-second speed round
 - **Profile** with statistics and a weekly XP chart
-- Dark and light themes, sound effects, keyboard shortcuts, reduced-motion support
+- Light and dark themes, sound effects, keyboard shortcuts, reduced-motion support
 - **Export and import** of your progress
 
 **And what you do not get:** ads, subscriptions, tracking, or any need for an internet connection
@@ -77,7 +77,7 @@ Your progress stays on your own computer. An account is optional: see [Cloud sav
 | ![An exercise](docs/05-exercise-1.png) | ![Feedback](docs/06-feedback.png) |
 | ![Lesson complete](docs/07-lesson-complete.png) | ![Streak](docs/08-streak.png) |
 | ![Leagues](docs/09-leagues.png) | ![Shop](docs/09-shop.png) |
-| ![Profile](docs/09-profile.png) | ![Light theme](docs/10-light-theme.png) |
+| ![Profile](docs/09-profile.png) | ![Dark theme](docs/10-dark-theme.png) |
 
 ## Meet Kodo
 

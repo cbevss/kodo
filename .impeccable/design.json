@@ -1,0 +1,1364 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T15:29:04.229Z",
+  "title": "Design System: Kodo",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Sheet White (box)",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "panel2": {
+        "role": "neutral",
+        "displayName": "Margin Inset",
+        "canonical": "oklch(95.4% 0.010 126)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#262724",
+          "#444641",
+          "#656761",
+          "#888a84",
+          "#acafa9",
+          "#d0d2cd",
+          "#edefeb"
+        ]
+      },
+      "legend": {
+        "role": "neutral",
+        "displayName": "Margin Grey-Green",
+        "canonical": "oklch(97.0% 0.007 124)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#262725",
+          "#444642",
+          "#656763",
+          "#888a85",
+          "#adafaa",
+          "#d0d1ce",
+          "#eeefec"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(89.3% 0.017 125)",
+        "tonalRamp": [
+          "#0b0c09",
+          "#252722",
+          "#43463e",
+          "#64685e",
+          "#878b80",
+          "#abb0a5",
+          "#cfd3c9",
+          "#edf0e9"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "oklch(75.5% 0.024 135)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#232821",
+          "#40483d",
+          "#60695c",
+          "#838d7e",
+          "#a8b1a3",
+          "#ccd4c8",
+          "#ebf1e8"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Map Ink",
+        "canonical": "oklch(23.2% 0.018 158)",
+        "tonalRamp": [
+          "#090c0a",
+          "#222824",
+          "#3e4842",
+          "#5e6962",
+          "#808d85",
+          "#a5b1aa",
+          "#cad4cd",
+          "#e9f1ec"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Faded Ink",
+        "canonical": "oklch(48.6% 0.021 155)",
+        "tonalRamp": [
+          "#090c0a",
+          "#212824",
+          "#3e4841",
+          "#5d6a61",
+          "#7f8d84",
+          "#a5b2a9",
+          "#c9d4cc",
+          "#e8f1eb"
+        ]
+      },
+      "pri": {
+        "role": "primary",
+        "displayName": "Course Purple (ink)",
+        "canonical": "oklch(50.7% 0.213 314)",
+        "tonalRamp": [
+          "#14021d",
+          "#3c0152",
+          "#660f86",
+          "#8f2fb7",
+          "#b656e1",
+          "#d687fd",
+          "#e7c0fc",
+          "#f6e9fe"
+        ]
+      },
+      "pri-btn": {
+        "role": "primary",
+        "displayName": "Course Purple (fill)",
+        "canonical": "oklch(50.7% 0.213 314)",
+        "tonalRamp": [
+          "#14021d",
+          "#3c0152",
+          "#660f86",
+          "#8f2fb7",
+          "#b656e1",
+          "#d687fd",
+          "#e7c0fc",
+          "#f6e9fe"
+        ]
+      },
+      "pri-d": {
+        "role": "primary",
+        "displayName": "Deep Purple",
+        "canonical": "oklch(42.2% 0.182 313)",
+        "tonalRamp": [
+          "#13041b",
+          "#390c4d",
+          "#61207e",
+          "#883dac",
+          "#af61d6",
+          "#d38bf9",
+          "#e6c0fc",
+          "#f6e9ff"
+        ]
+      },
+      "pri-bg": {
+        "role": "primary",
+        "displayName": "Purple Wash",
+        "canonical": "oklch(94.1% 0.029 315)",
+        "tonalRamp": [
+          "#0d0a0e",
+          "#2a242d",
+          "#4a414e",
+          "#6c6171",
+          "#908495",
+          "#b5a9ba",
+          "#d7cddb",
+          "#f3ebf6"
+        ]
+      },
+      "on-pri": {
+        "role": "primary",
+        "displayName": "On Purple",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "acc": {
+        "role": "tertiary",
+        "displayName": "Contour Rust",
+        "canonical": "oklch(55.3% 0.144 45)",
+        "tonalRamp": [
+          "#190500",
+          "#431701",
+          "#732c00",
+          "#a4450b",
+          "#ce6936",
+          "#f29164",
+          "#fec1a6",
+          "#feeae1"
+        ]
+      },
+      "good": {
+        "role": "tertiary",
+        "displayName": "Pass Green (ink)",
+        "canonical": "oklch(49.8% 0.118 147)",
+        "tonalRamp": [
+          "#020f04",
+          "#05300f",
+          "#155322",
+          "#31773d",
+          "#549c5e",
+          "#7ec185",
+          "#aae2af",
+          "#d1fcd5"
+        ]
+      },
+      "good-btn": {
+        "role": "tertiary",
+        "displayName": "Pass Green (fill)",
+        "canonical": "oklch(52.5% 0.125 147)",
+        "tonalRamp": [
+          "#020f03",
+          "#02300c",
+          "#0f531f",
+          "#2c7839",
+          "#509d5b",
+          "#7bc282",
+          "#a7e3ac",
+          "#d0fcd3"
+        ]
+      },
+      "good-bg": {
+        "role": "tertiary",
+        "displayName": "Pass Wash",
+        "canonical": "oklch(94.2% 0.030 136)",
+        "tonalRamp": [
+          "#090c08",
+          "#22291f",
+          "#3f483b",
+          "#5f6a59",
+          "#818e7c",
+          "#a6b2a1",
+          "#cad5c6",
+          "#e9f1e6"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Fault Red (ink)",
+        "canonical": "oklch(51.8% 0.179 31)",
+        "tonalRamp": [
+          "#1d0201",
+          "#4d0601",
+          "#830d00",
+          "#b42d1c",
+          "#e05440",
+          "#fa8a76",
+          "#fcc1b5",
+          "#ffe9e4"
+        ]
+      },
+      "bad-btn": {
+        "role": "tertiary",
+        "displayName": "Fault Red (fill)",
+        "canonical": "oklch(54.9% 0.189 31)",
+        "tonalRamp": [
+          "#1e0100",
+          "#4f0200",
+          "#821104",
+          "#b82614",
+          "#e54f3a",
+          "#fd8773",
+          "#fec0b4",
+          "#ffe9e5"
+        ]
+      },
+      "bad-bg": {
+        "role": "tertiary",
+        "displayName": "Fault Wash",
+        "canonical": "oklch(93.8% 0.026 36)",
+        "tonalRamp": [
+          "#0e0a09",
+          "#2e2421",
+          "#50413d",
+          "#74615c",
+          "#98847f",
+          "#bca9a4",
+          "#ddcdc8",
+          "#f8ebe8"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Finish Gold",
+        "canonical": "oklch(81.1% 0.161 82)",
+        "tonalRamp": [
+          "#130900",
+          "#342300",
+          "#594008",
+          "#835f07",
+          "#af8014",
+          "#dda31e",
+          "#fac96d",
+          "#ffeccb"
+        ]
+      },
+      "gold-ink": {
+        "role": "secondary",
+        "displayName": "Gold Ink",
+        "canonical": "oklch(47.5% 0.100 74)",
+        "tonalRamp": [
+          "#130900",
+          "#372100",
+          "#5e3e07",
+          "#875d18",
+          "#ad803e",
+          "#d1a56a",
+          "#f0ca99",
+          "#feebd3"
+        ]
+      },
+      "on-gold": {
+        "role": "secondary",
+        "displayName": "On Gold",
+        "canonical": "oklch(27.5% 0.046 81)",
+        "tonalRamp": [
+          "#0e0b05",
+          "#2e2516",
+          "#50432d",
+          "#736449",
+          "#97876a",
+          "#bcac90",
+          "#ddcfb8",
+          "#f8eddb"
+        ]
+      },
+      "blue": {
+        "role": "tertiary",
+        "displayName": "Water Blue",
+        "canonical": "oklch(49.9% 0.109 242)",
+        "tonalRamp": [
+          "#010c18",
+          "#012942",
+          "#004972",
+          "#206c9d",
+          "#4690c5",
+          "#72b6e8",
+          "#a9d7fc",
+          "#e1f1fe"
+        ]
+      },
+      "lock": {
+        "role": "neutral",
+        "displayName": "Unvisited Grey",
+        "canonical": "oklch(66.9% 0.017 148)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#232823",
+          "#404741",
+          "#606961",
+          "#828c83",
+          "#a7b1a8",
+          "#cbd3cc",
+          "#eaf0eb"
+        ]
+      },
+      "lock-t": {
+        "role": "neutral",
+        "displayName": "Unvisited Grey (text)",
+        "canonical": "oklch(53.2% 0.020 153)",
+        "tonalRamp": [
+          "#090c0a",
+          "#222824",
+          "#3e4841",
+          "#5e6a61",
+          "#808d84",
+          "#a6b2a8",
+          "#cad4cc",
+          "#e9f1eb"
+        ]
+      },
+      "m-ground": {
+        "role": "neutral",
+        "displayName": "Map Ground",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "m-open": {
+        "role": "tertiary",
+        "displayName": "Open Land",
+        "canonical": "oklch(89.9% 0.130 93)",
+        "tonalRamp": [
+          "#100a00",
+          "#2f2502",
+          "#534302",
+          "#796411",
+          "#a2871f",
+          "#c8ac4b",
+          "#e7d083",
+          "#feeeba"
+        ]
+      },
+      "m-veg": {
+        "role": "tertiary",
+        "displayName": "Thicket",
+        "canonical": "oklch(90.8% 0.057 126)",
+        "tonalRamp": [
+          "#090c05",
+          "#222a16",
+          "#3f4a2d",
+          "#5e6c49",
+          "#81906a",
+          "#a6b490",
+          "#cad7b8",
+          "#e9f3db"
+        ]
+      },
+      "m-veg2": {
+        "role": "tertiary",
+        "displayName": "Dense Thicket",
+        "canonical": "oklch(82.8% 0.094 129)",
+        "tonalRamp": [
+          "#080d03",
+          "#1d2c09",
+          "#384d1a",
+          "#567034",
+          "#789455",
+          "#9db97e",
+          "#c3dba8",
+          "#e3f6d0"
+        ]
+      },
+      "m-water": {
+        "role": "tertiary",
+        "displayName": "Water",
+        "canonical": "oklch(90.0% 0.039 234)",
+        "tonalRamp": [
+          "#070c0f",
+          "#1b2930",
+          "#344854",
+          "#516a78",
+          "#738e9d",
+          "#99b2c1",
+          "#bfd5e2",
+          "#e1f1fb"
+        ]
+      },
+      "m-shore": {
+        "role": "tertiary",
+        "displayName": "Shoreline",
+        "canonical": "oklch(61.9% 0.118 238)",
+        "tonalRamp": [
+          "#000d18",
+          "#022a3f",
+          "#034a6d",
+          "#146e9b",
+          "#3492c7",
+          "#66b8eb",
+          "#a2d9fe",
+          "#def2ff"
+        ]
+      },
+      "m-ctr": {
+        "role": "tertiary",
+        "displayName": "Contour Brown",
+        "canonical": "oklch(59.2% 0.122 53)",
+        "tonalRamp": [
+          "#170600",
+          "#401b00",
+          "#6b3405",
+          "#995015",
+          "#c1723c",
+          "#e69a68",
+          "#ffc29c",
+          "#ffeadd"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Forest Rail",
+        "canonical": "oklch(32.1% 0.044 157)",
+        "tonalRamp": [
+          "#070d09",
+          "#1b2b21",
+          "#344b3d",
+          "#526e5c",
+          "#74927f",
+          "#9ab6a4",
+          "#c0d8c8",
+          "#e1f4e8"
+        ]
+      },
+      "rail-2": {
+        "role": "neutral",
+        "displayName": "Forest Rail Hover",
+        "canonical": "oklch(38.5% 0.052 156)",
+        "tonalRamp": [
+          "#060d08",
+          "#192b20",
+          "#314c3b",
+          "#4e6f5a",
+          "#70937c",
+          "#96b8a2",
+          "#bdd9c6",
+          "#dff5e6"
+        ]
+      },
+      "rail-text": {
+        "role": "neutral",
+        "displayName": "Rail Text",
+        "canonical": "oklch(95.7% 0.013 135)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#252723",
+          "#424640",
+          "#636860",
+          "#868b83",
+          "#abb0a8",
+          "#ced3cc",
+          "#ecf0ea"
+        ]
+      },
+      "rail-muted": {
+        "role": "neutral",
+        "displayName": "Rail Faded Text",
+        "canonical": "oklch(78.7% 0.034 149)",
+        "tonalRamp": [
+          "#080c09",
+          "#1f2921",
+          "#3a4a3d",
+          "#596c5c",
+          "#7b8f7e",
+          "#a1b4a3",
+          "#c6d6c8",
+          "#e6f2e8"
+        ]
+      },
+      "code-bg": {
+        "role": "neutral",
+        "displayName": "Code Ground",
+        "canonical": "oklch(96.7% 0.008 122)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#262724",
+          "#444642",
+          "#656762",
+          "#888a85",
+          "#adafa9",
+          "#d0d2cd",
+          "#eeefeb"
+        ]
+      },
+      "code-comment": {
+        "role": "neutral",
+        "displayName": "Code Comment",
+        "canonical": "oklch(50.4% 0.021 150)",
+        "tonalRamp": [
+          "#090c0a",
+          "#222823",
+          "#3e4840",
+          "#5e6a60",
+          "#808d82",
+          "#a6b2a7",
+          "#cad4cb",
+          "#e9f1ea"
+        ]
+      },
+      "bg-night": {
+        "role": "neutral",
+        "displayName": "Sheet White, night",
+        "canonical": "oklch(18.8% 0.012 156)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#242825",
+          "#414743",
+          "#616863",
+          "#848b86",
+          "#a9b0ab",
+          "#ccd3ce",
+          "#ebf0ec"
+        ]
+      },
+      "panel-night": {
+        "role": "neutral",
+        "displayName": "Sheet White (box), night",
+        "canonical": "oklch(22.0% 0.017 153)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#232824",
+          "#404741",
+          "#606962",
+          "#828c84",
+          "#a7b1a9",
+          "#cbd3cd",
+          "#eaf0eb"
+        ]
+      },
+      "panel2-night": {
+        "role": "neutral",
+        "displayName": "Margin Inset, night",
+        "canonical": "oklch(26.8% 0.021 153)",
+        "tonalRamp": [
+          "#090c0a",
+          "#222823",
+          "#3e4841",
+          "#5d6a61",
+          "#808d83",
+          "#a5b2a8",
+          "#c9d4cc",
+          "#e9f1eb"
+        ]
+      },
+      "legend-night": {
+        "role": "neutral",
+        "displayName": "Margin Grey-Green, night",
+        "canonical": "oklch(20.4% 0.016 149)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#232824",
+          "#404741",
+          "#606961",
+          "#838c84",
+          "#a8b1a9",
+          "#ccd3cd",
+          "#eaf0eb"
+        ]
+      },
+      "line-night": {
+        "role": "neutral",
+        "displayName": "Hairline, night",
+        "canonical": "oklch(31.5% 0.023 153)",
+        "tonalRamp": [
+          "#090c0a",
+          "#212923",
+          "#3e4840",
+          "#5d6a60",
+          "#7f8d83",
+          "#a5b2a8",
+          "#c9d4cc",
+          "#e8f1ea"
+        ]
+      },
+      "rule-night": {
+        "role": "neutral",
+        "displayName": "Rule, night",
+        "canonical": "oklch(44.8% 0.032 152)",
+        "tonalRamp": [
+          "#080c09",
+          "#1f2922",
+          "#3b493e",
+          "#596b5d",
+          "#7c8f80",
+          "#a1b4a5",
+          "#c6d6c9",
+          "#e6f2e8"
+        ]
+      },
+      "text-night": {
+        "role": "neutral",
+        "displayName": "Map Ink, night",
+        "canonical": "oklch(94.4% 0.014 139)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#242723",
+          "#424740",
+          "#626861",
+          "#858b83",
+          "#aab0a8",
+          "#cdd3cc",
+          "#ecf0eb"
+        ]
+      },
+      "muted-night": {
+        "role": "neutral",
+        "displayName": "Faded Ink, night",
+        "canonical": "oklch(74.1% 0.027 149)",
+        "tonalRamp": [
+          "#090c09",
+          "#212922",
+          "#3d493e",
+          "#5c6a5e",
+          "#7f8e81",
+          "#a4b3a6",
+          "#c8d5ca",
+          "#e8f2e9"
+        ]
+      },
+      "pri-night": {
+        "role": "primary",
+        "displayName": "Course Purple (ink), night",
+        "canonical": "oklch(78.5% 0.120 312)",
+        "tonalRamp": [
+          "#100716",
+          "#331a40",
+          "#57326b",
+          "#7d5095",
+          "#a273bd",
+          "#c699e0",
+          "#e6c0fd",
+          "#f6e9ff"
+        ]
+      },
+      "pri-btn-night": {
+        "role": "primary",
+        "displayName": "Course Purple (fill), night",
+        "canonical": "oklch(54.8% 0.200 311)",
+        "tonalRamp": [
+          "#13031d",
+          "#3a0751",
+          "#621a85",
+          "#8938b5",
+          "#af5ddf",
+          "#d08cfc",
+          "#e5c0fe",
+          "#f5e9fe"
+        ]
+      },
+      "pri-d-night": {
+        "role": "primary",
+        "displayName": "Deep Purple, night",
+        "canonical": "oklch(47.1% 0.180 310)",
+        "tonalRamp": [
+          "#12041c",
+          "#370e4e",
+          "#5e2280",
+          "#8540af",
+          "#ab64d8",
+          "#cf8dfb",
+          "#e4c1fe",
+          "#f5e9fe"
+        ]
+      },
+      "pri-bg-night": {
+        "role": "primary",
+        "displayName": "Purple Wash, night",
+        "canonical": "oklch(25.6% 0.049 309)",
+        "tonalRamp": [
+          "#0d0910",
+          "#2b2232",
+          "#4c3f56",
+          "#6e5f7b",
+          "#9281a0",
+          "#b6a7c4",
+          "#d8cbe4",
+          "#f4eafd"
+        ]
+      },
+      "acc-night": {
+        "role": "tertiary",
+        "displayName": "Contour Rust, night",
+        "canonical": "oklch(73.5% 0.126 56)",
+        "tonalRamp": [
+          "#170600",
+          "#3e1c00",
+          "#683607",
+          "#995004",
+          "#c27333",
+          "#e69a62",
+          "#ffc298",
+          "#ffeadc"
+        ]
+      },
+      "good-night": {
+        "role": "tertiary",
+        "displayName": "Pass Green (ink), night",
+        "canonical": "oklch(80.1% 0.129 145)",
+        "tonalRamp": [
+          "#020f03",
+          "#03300a",
+          "#11531b",
+          "#2d7835",
+          "#519d57",
+          "#7bc27f",
+          "#a8e3aa",
+          "#d0fdd1"
+        ]
+      },
+      "good-bg-night": {
+        "role": "tertiary",
+        "displayName": "Pass Wash, night",
+        "canonical": "oklch(26.7% 0.040 149)",
+        "tonalRamp": [
+          "#080d09",
+          "#1e2a20",
+          "#394a3b",
+          "#576d5a",
+          "#79907d",
+          "#9fb5a2",
+          "#c4d7c7",
+          "#e4f3e6"
+        ]
+      },
+      "bad-night": {
+        "role": "tertiary",
+        "displayName": "Fault Red (ink), night",
+        "canonical": "oklch(77.7% 0.132 32)",
+        "tonalRamp": [
+          "#190503",
+          "#461209",
+          "#75281a",
+          "#a24534",
+          "#cc6854",
+          "#f1907c",
+          "#fdc0b3",
+          "#fee9e5"
+        ]
+      },
+      "bad-bg-night": {
+        "role": "tertiary",
+        "displayName": "Fault Wash, night",
+        "canonical": "oklch(26.7% 0.049 32)",
+        "tonalRamp": [
+          "#110907",
+          "#34211d",
+          "#593d37",
+          "#7f5c55",
+          "#a57f77",
+          "#c9a49c",
+          "#e9c9c2",
+          "#fee9e5"
+        ]
+      },
+      "gold-ink-night": {
+        "role": "secondary",
+        "displayName": "Gold Ink, night",
+        "canonical": "oklch(84.8% 0.136 86)",
+        "tonalRamp": [
+          "#120900",
+          "#332400",
+          "#574107",
+          "#816104",
+          "#ab8211",
+          "#d2a744",
+          "#f0cc7f",
+          "#feedc8"
+        ]
+      },
+      "blue-night": {
+        "role": "tertiary",
+        "displayName": "Water Blue, night",
+        "canonical": "oklch(78.1% 0.093 234)",
+        "tonalRamp": [
+          "#010d15",
+          "#002a3e",
+          "#064b68",
+          "#256e92",
+          "#4a92b8",
+          "#75b7dc",
+          "#a3daf9",
+          "#ddf2fe"
+        ]
+      },
+      "lock-night": {
+        "role": "neutral",
+        "displayName": "Unvisited Grey, night",
+        "canonical": "oklch(54.7% 0.025 154)",
+        "tonalRamp": [
+          "#090c0a",
+          "#212923",
+          "#3d4840",
+          "#5c6a60",
+          "#7e8e82",
+          "#a4b2a7",
+          "#c8d5cb",
+          "#e8f1ea"
+        ]
+      },
+      "lock-t-night": {
+        "role": "neutral",
+        "displayName": "Unvisited Grey (text), night",
+        "canonical": "oklch(69.9% 0.026 151)",
+        "tonalRamp": [
+          "#090c09",
+          "#212922",
+          "#3d493f",
+          "#5c6a5f",
+          "#7e8e81",
+          "#a4b3a6",
+          "#c8d5ca",
+          "#e8f2e9"
+        ]
+      },
+      "m-ground-night": {
+        "role": "neutral",
+        "displayName": "Map Ground, night",
+        "canonical": "oklch(20.7% 0.017 152)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#232824",
+          "#404741",
+          "#5f6962",
+          "#828c84",
+          "#a7b1a9",
+          "#cbd3cd",
+          "#eaf0eb"
+        ]
+      },
+      "m-open-night": {
+        "role": "tertiary",
+        "displayName": "Open Land, night",
+        "canonical": "oklch(37.0% 0.060 94)",
+        "tonalRamp": [
+          "#0e0b04",
+          "#2c2610",
+          "#4e4524",
+          "#71663e",
+          "#95895f",
+          "#b9ae86",
+          "#dbd1af",
+          "#f6efd5"
+        ]
+      },
+      "m-veg-night": {
+        "role": "tertiary",
+        "displayName": "Thicket, night",
+        "canonical": "oklch(28.7% 0.039 150)",
+        "tonalRamp": [
+          "#080d09",
+          "#1e2a20",
+          "#394a3c",
+          "#576c5b",
+          "#79907d",
+          "#9fb5a2",
+          "#c4d7c7",
+          "#e5f3e7"
+        ]
+      },
+      "m-veg2-night": {
+        "role": "tertiary",
+        "displayName": "Dense Thicket, night",
+        "canonical": "oklch(35.2% 0.054 149)",
+        "tonalRamp": [
+          "#070d08",
+          "#1b2b1d",
+          "#344c37",
+          "#516f55",
+          "#739377",
+          "#99b79d",
+          "#bfd9c2",
+          "#e1f5e3"
+        ]
+      },
+      "m-water-night": {
+        "role": "tertiary",
+        "displayName": "Water, night",
+        "canonical": "oklch(30.3% 0.046 237)",
+        "tonalRamp": [
+          "#060c10",
+          "#182933",
+          "#304858",
+          "#4d6a7d",
+          "#6f8ea2",
+          "#95b3c6",
+          "#bcd5e6",
+          "#def2ff"
+        ]
+      },
+      "m-shore-night": {
+        "role": "tertiary",
+        "displayName": "Shoreline, night",
+        "canonical": "oklch(59.5% 0.093 233)",
+        "tonalRamp": [
+          "#010d15",
+          "#022a3c",
+          "#044b68",
+          "#236e91",
+          "#4993b8",
+          "#74b8db",
+          "#a2daf8",
+          "#ddf2fe"
+        ]
+      },
+      "m-ctr-night": {
+        "role": "tertiary",
+        "displayName": "Contour Brown, night",
+        "canonical": "oklch(48.0% 0.082 58)",
+        "tonalRamp": [
+          "#130803",
+          "#391f0a",
+          "#613b1c",
+          "#885a35",
+          "#af7d56",
+          "#d3a27e",
+          "#f1c8a9",
+          "#feeadc"
+        ]
+      },
+      "rail-night": {
+        "role": "neutral",
+        "displayName": "Forest Rail, night",
+        "canonical": "oklch(16.2% 0.010 159)",
+        "tonalRamp": [
+          "#0a0c0b",
+          "#242725",
+          "#414643",
+          "#626864",
+          "#848b87",
+          "#a9b0ac",
+          "#cdd3cf",
+          "#ebf0ed"
+        ]
+      },
+      "rail-2-night": {
+        "role": "neutral",
+        "displayName": "Forest Rail Hover, night",
+        "canonical": "oklch(26.8% 0.028 155)",
+        "tonalRamp": [
+          "#090c0a",
+          "#202923",
+          "#3b4940",
+          "#5a6b5f",
+          "#7d8e82",
+          "#a2b3a7",
+          "#c7d5cb",
+          "#e7f2ea"
+        ]
+      },
+      "rail-muted-night": {
+        "role": "neutral",
+        "displayName": "Rail Faded Text, night",
+        "canonical": "oklch(70.3% 0.031 148)",
+        "tonalRamp": [
+          "#090c09",
+          "#202921",
+          "#3c493d",
+          "#5b6b5d",
+          "#7d8f7f",
+          "#a2b3a4",
+          "#c7d6c9",
+          "#e7f2e8"
+        ]
+      },
+      "code-bg-night": {
+        "role": "neutral",
+        "displayName": "Code Ground, night",
+        "canonical": "oklch(16.6% 0.010 159)",
+        "tonalRamp": [
+          "#0a0c0b",
+          "#242725",
+          "#414643",
+          "#626864",
+          "#848b87",
+          "#a9b0ac",
+          "#cdd3cf",
+          "#ebf0ed"
+        ]
+      },
+      "code-comment-night": {
+        "role": "neutral",
+        "displayName": "Code Comment, night",
+        "canonical": "oklch(67.0% 0.025 153)",
+        "tonalRamp": [
+          "#090c0a",
+          "#212923",
+          "#3d4940",
+          "#5c6a60",
+          "#7e8e82",
+          "#a3b2a7",
+          "#c8d5cb",
+          "#e8f1ea"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "One page title per screen, in the title block; 46px on first-run and lesson-finished screens."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings inside a screen."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Control numbers, unit numbers, title block figures, result tiles, league places; 20 to 44px."
+      },
+      "prompt": {
+        "displayName": "Prompt",
+        "purpose": "The exercise question."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Unit names, box headings, row titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text; tabular figures."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons and controls, sentence case."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Status text, table headers, the term above a figure."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Code and typed answers only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-sheet",
+        "value": "0 12px 32px rgba(22, 32, 26, .18)",
+        "purpose": "Dialog and toast only, day map."
+      },
+      {
+        "name": "floating-sheet-night",
+        "value": "0 12px 32px rgba(0, 0, 0, .55)",
+        "purpose": "Dialog and toast only, night variant."
+      },
+      {
+        "name": "selection-inset",
+        "value": "inset 0 0 0 1px var(--pri)",
+        "purpose": "Thickens the border of a selected item; green or red ink for correct or wrong."
+      },
+      {
+        "name": "current-control-halo",
+        "value": "0 0 0 5px color-mix(in srgb, var(--pri-btn) 24%, transparent)",
+        "purpose": "Marks the current control on the map."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Entrances, fills, the toggle knob and the finish mark."
+      },
+      {
+        "name": "press",
+        "value": "80ms",
+        "purpose": "Button and control press."
+      },
+      {
+        "name": "state",
+        "value": "120ms to 150ms",
+        "purpose": "Hover, border and colour changes."
+      },
+      {
+        "name": "enter",
+        "value": "180ms to 250ms",
+        "purpose": "Toggle knob, toast, dialog, exercise entrance, feedback footer."
+      },
+      {
+        "name": "fill",
+        "value": "400ms to 500ms",
+        "purpose": "Width of progress, scale and chart bars."
+      },
+      {
+        "name": "finish-sweep",
+        "value": "900ms, conic mask from 0 to 360deg",
+        "purpose": "The one authored moment: the finish circle draws itself around the fox."
+      },
+      {
+        "name": "no-motion",
+        "value": "animation: none; transition: none",
+        "purpose": "User setting; removes every animation and transition."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "rail-icons",
+        "value": "1180px"
+      },
+      {
+        "name": "legend-hidden",
+        "value": "1000px"
+      },
+      {
+        "name": "window-min",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one overprinted action in a view: start, check, continue.",
+      "html": "<button class=\"ds-btn-primary\">Start lesson 3</button>",
+      "css": ".ds-btn-primary { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); font-weight: 600; font-size: 15px; padding: 9px 16px; border-radius: 2px; background: var(--pri-btn); border: 1.5px solid var(--pri-btn); color: var(--on-pri); cursor: pointer; transition: background .15s, border-color .15s, transform .08s; } .ds-btn-primary:hover { background: var(--pri-d); border-color: var(--pri-d); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Ruled control for every secondary action.",
+      "html": "<button class=\"ds-btn\">Notes</button>",
+      "css": ".ds-btn { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); font-weight: 600; font-size: 15px; padding: 9px 16px; border-radius: 2px; background: var(--panel); border: 1.5px solid var(--rule); color: var(--text); cursor: pointer; transition: border-color .15s, transform .08s; } .ds-btn:hover { border-color: var(--text); } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ruled field; purple border and outline on focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Display name\">",
+      "css": ".ds-input { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); font-size: 16px; width: 190px; padding: 8px 11px; border-radius: 2px; background: var(--panel); border: 1.5px solid var(--rule); color: var(--text); transition: border-color .15s; } .ds-input:hover { border-color: var(--text); } .ds-input:focus { border-color: var(--pri); outline: 2px solid var(--pri); outline-offset: 0; } .ds-input::placeholder { color: var(--muted); }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Forest rail destinations; the current one inverts to a light block.",
+      "html": "<nav class=\"ds-rail\"><button class=\"ds-nav ds-on\">Learn</button><button class=\"ds-nav\">Practice</button><button class=\"ds-nav\">Leagues</button></nav>",
+      "css": ".ds-rail { background: var(--rail); padding: 12px; display: flex; flex-direction: column; gap: 2px; width: 192px; } .ds-nav { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); text-align: left; padding: 9px 12px; border: 0; border-radius: 2px; background: none; font-weight: 500; font-size: 15.5px; color: var(--rail-muted); cursor: pointer; transition: background .15s, color .15s; } .ds-nav:hover { background: var(--rail-2); color: var(--rail-text); } .ds-nav.ds-on { background: var(--rail-text); color: var(--rail); font-weight: 600; } .ds-nav:focus-visible { outline: 2px solid var(--rail-text); outline-offset: 2px; }"
+    },
+    {
+      "name": "Answer Option",
+      "kind": "chip",
+      "refersTo": "option",
+      "description": "Exercise answer with its number key cap; shown at rest and selected.",
+      "html": "<div class=\"ds-opts\"><button class=\"ds-opt\"><span class=\"ds-key\">1</span>print(x)</button><button class=\"ds-opt ds-sel\"><span class=\"ds-key\">2</span>echo x</button></div>",
+      "css": ".ds-opts { display: flex; flex-direction: column; gap: 8px; width: 320px; } .ds-opt { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); display: flex; align-items: center; gap: 12px; text-align: left; padding: 11px 14px; min-height: 50px; border-radius: 2px; border: 1.5px solid var(--rule); background: var(--panel); color: var(--text); font-weight: 500; font-size: 16.5px; cursor: pointer; transition: background .12s, border-color .12s; } .ds-opt:hover { border-color: var(--text); } .ds-opt:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; } .ds-key { width: 24px; height: 24px; border: 1.5px solid var(--rule); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--muted); flex: none; } .ds-opt.ds-sel { border-color: var(--pri); background: var(--pri-bg); box-shadow: inset 0 0 0 1px var(--pri); } .ds-opt.ds-sel .ds-key { border-color: var(--pri); background: var(--pri-btn); color: #fff; }"
+    },
+    {
+      "name": "Title Block",
+      "kind": "card",
+      "refersTo": "title-block",
+      "description": "The cartouche that opens every screen: title, one line, ruled figures.",
+      "html": "<div class=\"ds-tb\"><div><h1>Gold League</h1><p>Tier 3 of 6. Top 5 move up.</p></div><dl><div><dt>Ends in</dt><dd>3d 4h</dd></div><div><dt>Your XP</dt><dd>240</dd></div></dl></div>",
+      "css": ".ds-tb { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); display: flex; align-items: center; gap: 16px; border: 1px solid var(--rule); background: var(--panel); color: var(--text); padding: 14px 18px; font-variant-numeric: tabular-nums; } .ds-tb h1 { font-family: var(--cond, \"Barlow Condensed\", \"Arial Narrow\", sans-serif); font-size: 38px; line-height: 1.05; font-weight: 700; letter-spacing: .005em; margin: 0 0 2px; } .ds-tb p { margin: 0; color: var(--muted); } .ds-tb dl { display: flex; margin: 0 0 0 auto; align-self: stretch; } .ds-tb dl div { border-left: 1px solid var(--line); padding: 2px 16px; display: flex; flex-direction: column; justify-content: center; } .ds-tb dt { font-size: 13px; color: var(--muted); } .ds-tb dd { margin: 0; font-family: var(--cond, \"Barlow Condensed\", \"Arial Narrow\", sans-serif); font-weight: 700; font-size: 24px; line-height: 1.1; white-space: nowrap; }"
+    },
+    {
+      "name": "Map Scale Bar",
+      "kind": "custom",
+      "refersTo": "scale-bar",
+      "description": "Today's goal as a segmented map scale, filled in course purple.",
+      "html": "<div class=\"ds-goal\"><div class=\"ds-scale\" role=\"img\" aria-label=\"10 of 20 XP\"><i style=\"width:50%\"></i></div><div class=\"ds-scale-n\"><span>0</span><b>10 XP</b><span>20</span></div></div>",
+      "css": ".ds-goal { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); width: 280px; font-variant-numeric: tabular-nums; } .ds-scale { position: relative; height: 12px; border: 1.5px solid var(--text); background: repeating-linear-gradient(90deg, var(--text) 0 12.5%, var(--panel) 12.5% 25%); } .ds-scale i { position: absolute; inset: 0 auto 0 0; background: var(--pri-btn); transition: width .5s cubic-bezier(.16, 1, .3, 1); } .ds-scale-n { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 4px; } .ds-scale-n b { color: var(--text); font-weight: 700; }"
+    },
+    {
+      "name": "Ink Progress Bar",
+      "kind": "custom",
+      "refersTo": "progress-bar",
+      "description": "The one plain progress bar: ink fill on an inset track.",
+      "html": "<div class=\"ds-bar\"><i style=\"width:62%\"></i></div>",
+      "css": ".ds-bar { width: 280px; height: 8px; border-radius: 2px; background: var(--panel2); overflow: hidden; } .ds-bar i { display: block; height: 100%; background: var(--text); transition: width .4s cubic-bezier(.16, 1, .3, 1); }"
+    },
+    {
+      "name": "Course Controls",
+      "kind": "custom",
+      "refersTo": "control-circle",
+      "description": "Control circles as overprinted on the map: done, current, locked.",
+      "html": "<div class=\"ds-course\"><button class=\"ds-node\" aria-label=\"Lesson 5, done\"><svg viewBox=\"0 0 24 24\" width=\"1.2em\" height=\"1.2em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5 10 17.5 19 7\"/></svg><span class=\"ds-n\">5</span></button><button class=\"ds-node ds-current\" aria-label=\"Lesson 6, start\"><svg viewBox=\"0 0 24 24\" width=\"1.2em\" height=\"1.2em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8.500 5.500v13l10.500-6.500z\"/></svg><span class=\"ds-n\">6</span></button><button class=\"ds-node ds-locked\" aria-label=\"Lesson 7, locked\"><span class=\"ds-n\">7</span></button></div>",
+      "css": ".ds-course { display: flex; gap: 44px; padding: 22px 30px 14px 14px; background: var(--m-ground); } .ds-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; position: relative; border: 2.6px solid var(--pri); color: var(--pri); background: none; cursor: pointer; transition: background .15s, transform .08s; } .ds-node:hover { background: var(--pri-bg); } .ds-node:active { transform: scale(.96); } .ds-node:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; } .ds-node.ds-current { background: var(--pri-btn); border-color: var(--pri-btn); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--pri-btn) 24%, transparent); } .ds-node.ds-locked { border: 2px dashed var(--lock); color: var(--lock); } .ds-node.ds-locked:hover { background: var(--panel2); } .ds-n { position: absolute; left: calc(100% + 3px); bottom: calc(100% - 8px); font-family: var(--cond, \"Barlow Condensed\", \"Arial Narrow\", sans-serif); font-weight: 700; font-size: 23px; line-height: 1; color: var(--pri); } .ds-locked .ds-n { color: var(--lock-t); }"
+    },
+    {
+      "name": "Control Sheet",
+      "kind": "card",
+      "refersTo": "legend-box",
+      "description": "Square legend box listing a unit as ruled rows; the current row carries the purple wash.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-sheet-h\"><b>Unit 2: Variables and types</b></div><div class=\"ds-srow ds-done\"><span class=\"ds-sn\">5</span>Lesson 1<span class=\"ds-ss\">Done</span></div><div class=\"ds-srow ds-cur\"><span class=\"ds-sn\">6</span>Lesson 2<span class=\"ds-ss\">Start</span></div><div class=\"ds-srow ds-lock\"><span class=\"ds-sn\">7</span>Lesson 3<span class=\"ds-ss\">Locked</span></div></div>",
+      "css": ".ds-sheet { font-family: var(--font, \"Barlow\", \"Segoe UI\", system-ui, sans-serif); width: 300px; background: var(--panel); border: 1px solid var(--line); color: var(--text); font-variant-numeric: tabular-nums; } .ds-sheet-h { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); } .ds-sheet-h b { font-weight: 700; } .ds-srow { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; padding: 8px 16px 8px 12px; border-bottom: 1px solid var(--line); font-size: 15px; } .ds-srow:last-child { border-bottom: 0; } .ds-srow:hover { background: var(--panel2); } .ds-sn { font-family: var(--cond, \"Barlow Condensed\", \"Arial Narrow\", sans-serif); font-weight: 700; font-size: 20px; color: var(--pri); text-align: center; line-height: 1; } .ds-ss { font-size: 13.5px; color: var(--muted); } .ds-done .ds-ss { color: var(--good); } .ds-cur, .ds-cur:hover { background: var(--pri-bg); font-weight: 600; } .ds-cur .ds-ss { color: var(--pri); font-weight: 600; } .ds-lock, .ds-lock .ds-sn { color: var(--lock-t); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Course Overprint",
+    "overview": "Kodo is printed like an orienteering map. The ground is white, the terrain is drawn in map inks (brown contours, pale green thicket, yellow open land, blue water), text and paths are black ink, and the course is overprinted on top in purple: a start triangle, numbered control circles, a double finish circle, legs solid where travelled and dashed ahead. Everything around the map behaves like the sheet's margin: a title block at the top of each screen, a legend column on the right, and a deep forest-green rail on the left. A lesson is a control; finishing one punches it.\n\nThe surface is flat, ruled and dense in the way a printed legend is dense. Boxes are square with hairline rules, controls carry a small 2px corner, numerals are condensed and tabular, and colour means something each time it appears. The system rejects the look it replaced: a winding trail of chunky raised buttons under coloured unit banners. It is not childish, and the fox mascot is a companion on the map, never the decoration of a box.\n\nLight is the default theme and is called the day map; dark is the night variant: the same inks on a near-black forest ground, with ink colours lightened for text and fills kept saturated. Motion is state feedback only, with one authored moment: when a lesson is finished, the control circle draws itself around the fox. A no-motion setting removes every animation and transition.",
+    "keyCharacteristics": [
+      "White ground, hairline rules, square legend boxes, 2px controls.",
+      "Course purple reserved for the route, the current or selected item, and the primary action.",
+      "Terrain drawn in map inks; the course overprinted on it as inline SVG and positioned buttons.",
+      "Barlow for the interface, Barlow Condensed for titles and numerals, JetBrains Mono for code only.",
+      "One ink progress bar and one segmented map scale bar carry all progress.",
+      "Flat: one shadow, used only by the dialog and the toast.",
+      "Every asset bundled; no remote fonts, scripts or images."
+    ],
+    "rules": [
+      {
+        "name": "The Overprint Rule",
+        "body": "Course purple is reserved for the route, the current or selected item, and the primary action. If it is purple, it is either on the course, chosen, or the next thing to press. One primary button per view.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink and Fill Rule",
+        "body": "Every semantic colour has an ink token for lines and text and a fill token for solid buttons (`pri` and `pri-btn`, `good` and `good-btn`, `bad` and `bad-btn`, `gold-ink` and `gold`). Text on a fill is white, or `on-gold` on gold. Never set text in a fill token at night, and never fill a button with an ink token.",
+        "section": "colors"
+      },
+      {
+        "name": "The Terrain Stays on the Map Rule",
+        "body": "Terrain inks colour the drawn map and data fills. They never colour a button, a border or a line of text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Faces Rule",
+        "body": "Barlow for the interface, Barlow Condensed for titles and numerals, JetBrains Mono for code only. Mono never labels a button or a heading; the one non-code use in the build is the lesson timer.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Figures are tabular everywhere (set once on the body), so counts in the ledger, the league table and the scale bar do not shift as they change.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels are sentence case at normal tracking. The build has no uppercase tracked labels above headings and no small caps.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed Sheet Rule",
+        "body": "Surfaces are flat. A shadow means the thing is floating above the sheet, and only the dialog and the toast do.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Legend Rule",
+        "body": "Anything that holds information is square with a 1px rule. Anything pressed has 2px corners. Nothing has a soft, rounded-card corner.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Round Means Control Rule",
+        "body": "A circle on screen is a control on the course. Avatars, badges and stat chips are not circles; language badges are square.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep course purple for the route, the current or selected item, and the primary action, and nothing else.",
+      "Do frame information in square boxes with 1px rules and give pressed controls 2px corners and a 1.5px border.",
+      "Do show progress with the ink bar, or with the segmented scale bar for the daily goal and lesson progress.",
+      "Do set titles and every map-style figure in Barlow Condensed, the interface in Barlow, and code in JetBrains Mono.",
+      "Do use the ink token for lines and text and the fill token for solid buttons, so the night variant stays legible.",
+      "Do build both themes from the same tokens; the day map is the default and night changes token values only.",
+      "Do draw icons from the single stroked 24-grid set in `currentColor`.",
+      "Do bundle every font and image inside the app.",
+      "Do keep every animation behind the no-motion setting."
+    ],
+    "donts": [
+      "Don't raise buttons with a thick bottom edge or offset shadow, or lay lessons out as a winding trail of round buttons under coloured unit banners; that look is the confirmed anti-reference.",
+      "Don't put a drop shadow on anything except the dialog and the toast; the selection inset and the current control's halo are the only other uses of `box-shadow`.",
+      "Don't round a box. Corners are 0 or 2px; circles are course controls.",
+      "Don't use terrain inks for buttons, borders or text.",
+      "Don't use gold for anything that was not earned.",
+      "Don't add a third kind of progress indicator such as a ring or a stepper.",
+      "Don't set interface labels in the mono face.",
+      "Don't load a font, script or image from the network.",
+      "Don't treat the scale bar's alternating segments as decoration to be removed: the repeating stripes are the map scale and are deliberate."
+    ]
+  }
+}
