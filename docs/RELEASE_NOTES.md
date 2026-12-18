@@ -1,3 +1,13 @@
+## Kodo 1.1.1
+
+A small fix on top of 1.1.0.
+
+- Creating an account with an email address that already has one now says so, instead of waiting for a code
+  that is never sent.
+- The code screens have a **Send the code again** button.
+
+Installed copies of 1.1.0 update themselves. Everything below is what 1.1.0 brought.
+
 ## Kodo 1.1.0
 
 Optional cloud save. Create a free account in Settings to keep your progress online, pick it up on another
