@@ -8,6 +8,7 @@
 --   save_push()    writes a save only if the caller has seen the latest revision
 --   league_report() records the caller's weekly XP and returns their league board
 --   delete_account() lets a signed-in learner erase their account and everything in it
+--   friends       public profiles, friend requests, friend streaks and gem gifts (second half of this file)
 --
 -- Who can do what
 --   A signed-in learner reads and writes only their own save (row level security).
@@ -198,3 +199,350 @@ revoke all on function public.delete_account() from public, anon;
 grant execute on function public.save_push(jsonb, bigint) to authenticated;
 grant execute on function public.league_report(date, integer, integer, text, text) to authenticated;
 grant execute on function public.delete_account() to authenticated;
+
+-- =====================================================================================================
+-- Friends: public profiles, friend requests, friend streaks and gem gifts.
+--
+--   profiles     one row per learner who chose a username: what friends are allowed to see
+--   activity     the days a learner finished a lesson (last ten days only), used for friend streaks
+--   friendships  one row per pair of learners, pending or accepted, with the pair's shared streak
+--   gifts        gems sent from one friend to another, waiting to be collected
+--
+-- Nobody reads or writes these tables directly. Everything goes through the functions below, which
+-- only ever act for the signed-in caller and never return an account id.
+-- =====================================================================================================
+
+create table if not exists public.profiles (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  handle     text not null,
+  name       text not null default 'Coder',
+  outfit     text not null default 'none',
+  streak     integer not null default 0,
+  streak_day date,
+  xp         integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint profiles_handle_shape check (handle ~ '^[a-z0-9_]{3,20}$'),
+  constraint profiles_name_len check (char_length(name) between 1 and 20),
+  constraint profiles_outfit_len check (char_length(outfit) between 1 and 20),
+  constraint profiles_streak_range check (streak between 0 and 100000),
+  constraint profiles_xp_range check (xp between 0 and 100000000)
+);
+create unique index if not exists profiles_handle on public.profiles (handle);
+
+create table if not exists public.activity (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day     date not null,
+  primary key (user_id, day)
+);
+
+create table if not exists public.friendships (
+  user_a       uuid not null references auth.users (id) on delete cascade,
+  user_b       uuid not null references auth.users (id) on delete cascade,
+  requested_by uuid not null,
+  accepted     boolean not null default false,
+  streak       integer not null default 0,
+  streak_day   date,
+  created_at   timestamptz not null default now(),
+  primary key (user_a, user_b),
+  constraint friendships_ordered check (user_a < user_b),
+  constraint friendships_requester check (requested_by = user_a or requested_by = user_b)
+);
+create index if not exists friendships_b on public.friendships (user_b);
+
+create table if not exists public.gifts (
+  id         bigint generated always as identity primary key,
+  from_user  uuid not null references auth.users (id) on delete cascade,
+  to_user    uuid not null references auth.users (id) on delete cascade,
+  gems       integer not null,
+  created_at timestamptz not null default now(),
+  claimed_at timestamptz,
+  constraint gifts_gems_range check (gems between 5 and 100),
+  constraint gifts_not_self check (from_user <> to_user)
+);
+create index if not exists gifts_waiting on public.gifts (to_user) where claimed_at is null;
+create index if not exists gifts_sent on public.gifts (from_user, created_at);
+
+alter table public.profiles enable row level security;
+alter table public.activity enable row level security;
+alter table public.friendships enable row level security;
+alter table public.gifts enable row level security;
+revoke all on public.profiles, public.activity, public.friendships, public.gifts from anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.activity, public.friendships, public.gifts to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- Creates or renames the caller's public profile. Returns {"ok": true, "handle": "..."} or
+-- {"ok": false, "error": "taken"} when someone else has that username.
+create or replace function public.profile_set(p_handle text, p_name text, p_outfit text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_handle text := lower(btrim(coalesce(p_handle, '')));
+  v_name text := coalesce(left(nullif(btrim(coalesce(p_name, '')), ''), 20), 'Coder');
+  v_outfit text := coalesce(left(nullif(btrim(coalesce(p_outfit, '')), ''), 20), 'none');
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  if v_handle !~ '^[a-z0-9_]{3,20}$' then
+    raise exception 'A username is 3 to 20 letters, numbers or underscores.' using errcode = '22023';
+  end if;
+  begin
+    insert into public.profiles (user_id, handle, name, outfit) values (v_uid, v_handle, v_name, v_outfit)
+    on conflict (user_id) do update set handle = excluded.handle, name = excluded.name, outfit = excluded.outfit, updated_at = now();
+  exception when unique_violation then
+    return jsonb_build_object('ok', false, 'error', 'taken');
+  end;
+  return jsonb_build_object('ok', true, 'handle', v_handle);
+end;
+$$;
+
+-- Asks the learner with that username to be friends. If they already asked the caller, this accepts.
+-- Returns {"state": "requested"} or {"state": "friends"}.
+create or replace function public.friend_request(p_handle text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_other uuid;
+  v_a uuid;
+  v_b uuid;
+  v_by uuid;
+  v_acc boolean;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  if not exists (select 1 from public.profiles p where p.user_id = v_uid) then
+    raise exception 'Choose a username first.' using errcode = '22023';
+  end if;
+  select p.user_id into v_other from public.profiles p where p.handle = lower(btrim(coalesce(p_handle, '')));
+  if v_other is null then
+    raise exception 'No learner has that username.' using errcode = '22023';
+  end if;
+  if v_other = v_uid then
+    raise exception 'That is your own username.' using errcode = '22023';
+  end if;
+  v_a := least(v_uid, v_other); v_b := greatest(v_uid, v_other);
+
+  select f.requested_by, f.accepted into v_by, v_acc from public.friendships f where f.user_a = v_a and f.user_b = v_b for update;
+  if found then
+    if not v_acc and v_by = v_other then
+      update public.friendships set accepted = true where user_a = v_a and user_b = v_b;
+      return jsonb_build_object('state', 'friends');
+    end if;
+    return jsonb_build_object('state', case when v_acc then 'friends' else 'requested' end);
+  end if;
+
+  if (select count(*) from public.friendships f where f.user_a = v_uid or f.user_b = v_uid) >= 100 then
+    raise exception 'You have reached the limit of 100 friends and requests.' using errcode = '22023';
+  end if;
+  insert into public.friendships (user_a, user_b, requested_by) values (v_a, v_b, v_uid)
+  on conflict (user_a, user_b) do nothing;
+  return jsonb_build_object('state', 'requested');
+end;
+$$;
+
+-- Accepts or declines a request that the learner with that username sent to the caller.
+create or replace function public.friend_respond(p_handle text, p_accept boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_other uuid;
+  v_n integer;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  select p.user_id into v_other from public.profiles p where p.handle = lower(btrim(coalesce(p_handle, '')));
+  if v_other is null then
+    raise exception 'No learner has that username.' using errcode = '22023';
+  end if;
+  if coalesce(p_accept, false) then
+    update public.friendships set accepted = true
+    where user_a = least(v_uid, v_other) and user_b = greatest(v_uid, v_other) and requested_by = v_other and not accepted;
+  else
+    delete from public.friendships
+    where user_a = least(v_uid, v_other) and user_b = greatest(v_uid, v_other) and requested_by = v_other and not accepted;
+  end if;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then
+    raise exception 'That request is no longer there.' using errcode = '22023';
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- Removes a friend, or withdraws a request the caller sent.
+create or replace function public.friend_remove(p_handle text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_other uuid;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  select p.user_id into v_other from public.profiles p where p.handle = lower(btrim(coalesce(p_handle, '')));
+  if v_other is not null and v_other <> v_uid then
+    delete from public.friendships where user_a = least(v_uid, v_other) and user_b = greatest(v_uid, v_other);
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- Sends gems to a friend: 5 to 100 gems a gift, five gifts in any 24 hours. The app takes the gems
+-- from the sender; the friend collects them the next time their app syncs.
+create or replace function public.gift_send(p_handle text, p_gems integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_other uuid;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  if p_gems is null or p_gems < 5 or p_gems > 100 then
+    raise exception 'A gift is between 5 and 100 gems.' using errcode = '22023';
+  end if;
+  select p.user_id into v_other from public.profiles p where p.handle = lower(btrim(coalesce(p_handle, '')));
+  if v_other is null or v_other = v_uid or not exists (
+    select 1 from public.friendships f
+    where f.user_a = least(v_uid, v_other) and f.user_b = greatest(v_uid, v_other) and f.accepted) then
+    raise exception 'You can only send gifts to friends.' using errcode = '22023';
+  end if;
+  -- one sender at a time, so two quick clicks cannot both slip under the daily limit
+  perform 1 from public.profiles p where p.user_id = v_uid for update;
+  if (select count(*) from public.gifts g where g.from_user = v_uid and g.created_at > now() - interval '24 hours') >= 5 then
+    raise exception 'You can send five gifts a day. Try again tomorrow.' using errcode = '22023';
+  end if;
+  insert into public.gifts (from_user, to_user, gems) values (v_uid, v_other, p_gems);
+  return jsonb_build_object('ok', true, 'gems', p_gems);
+end;
+$$;
+
+-- One call that keeps the caller's social state current and returns all of it:
+--   updates the caller's public profile (name, outfit, streak, XP)
+--   records today as active when p_active is true, and moves friend streaks on
+--   hands over any gifts that are waiting (each gift is handed over exactly once)
+--   returns the profile, friends, requests in both directions and the gifts just collected
+-- p_day is the learner's own calendar day, so it may be a day either side of the server's date.
+create or replace function public.social_sync(p_day date, p_active boolean, p_streak integer, p_xp integer, p_name text, p_outfit text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_today date := (now() at time zone 'utc')::date;
+  v_name text := coalesce(left(nullif(btrim(coalesce(p_name, '')), ''), 20), 'Coder');
+  v_outfit text := coalesce(left(nullif(btrim(coalesce(p_outfit, '')), ''), 20), 'none');
+  v_profile jsonb;
+  v_friends jsonb;
+  v_in jsonb;
+  v_out jsonb;
+  v_gifts jsonb;
+  v_left integer;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  if p_day is null or p_day > v_today + 1 or p_day < v_today - 1 then
+    raise exception 'not a current day' using errcode = '22023';
+  end if;
+
+  update public.profiles
+  set name = v_name, outfit = v_outfit,
+      streak = greatest(0, least(coalesce(p_streak, 0), 100000)),
+      streak_day = case when coalesce(p_active, false) then p_day else streak_day end,
+      xp = greatest(0, least(coalesce(p_xp, 0), 100000000)),
+      updated_at = now()
+  where user_id = v_uid;
+  if not found then
+    return jsonb_build_object('profile', null);
+  end if;
+
+  if coalesce(p_active, false) then
+    insert into public.activity (user_id, day) values (v_uid, p_day) on conflict do nothing;
+    delete from public.activity where user_id = v_uid and day < p_day - 10;
+    -- a friend streak moves on the first time both friends have been active on the same day
+    update public.friendships f
+    set streak = case when f.streak_day = p_day - 1 then f.streak + 1 else 1 end, streak_day = p_day
+    where f.accepted and (f.user_a = v_uid or f.user_b = v_uid) and f.streak_day is distinct from p_day
+      and exists (select 1 from public.activity a
+                  where a.user_id = case when f.user_a = v_uid then f.user_b else f.user_a end and a.day = p_day);
+  end if;
+
+  with got as (
+    update public.gifts g set claimed_at = now() where g.to_user = v_uid and g.claimed_at is null
+    returning g.from_user, g.gems, g.created_at
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('handle', p.handle, 'name', p.name, 'gems', got.gems) order by got.created_at), '[]'::jsonb)
+  into v_gifts
+  from got join public.profiles p on p.user_id = got.from_user;
+
+  select jsonb_build_object('handle', p.handle, 'name', p.name) into v_profile from public.profiles p where p.user_id = v_uid;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'handle', p.handle, 'name', p.name, 'outfit', p.outfit, 'xp', p.xp,
+           'streak', case when p.streak_day >= p_day - 1 then p.streak else 0 end,
+           'today', exists (select 1 from public.activity a where a.user_id = p.user_id and a.day = p_day),
+           'together', case when f.streak_day >= p_day - 1 then f.streak else 0 end,
+           'together_today', f.streak_day is not distinct from p_day) order by p.name, p.handle), '[]'::jsonb)
+  into v_friends
+  from public.friendships f
+  join public.profiles p on p.user_id = case when f.user_a = v_uid then f.user_b else f.user_a end
+  where f.accepted and (f.user_a = v_uid or f.user_b = v_uid);
+
+  select coalesce(jsonb_agg(jsonb_build_object('handle', p.handle, 'name', p.name, 'outfit', p.outfit) order by f.created_at), '[]'::jsonb)
+  into v_in
+  from public.friendships f
+  join public.profiles p on p.user_id = f.requested_by
+  where not f.accepted and (f.user_a = v_uid or f.user_b = v_uid) and f.requested_by <> v_uid;
+
+  select coalesce(jsonb_agg(jsonb_build_object('handle', p.handle, 'name', p.name, 'outfit', p.outfit) order by f.created_at), '[]'::jsonb)
+  into v_out
+  from public.friendships f
+  join public.profiles p on p.user_id = case when f.user_a = v_uid then f.user_b else f.user_a end
+  where not f.accepted and f.requested_by = v_uid;
+
+  select greatest(0, 5 - count(*))::integer into v_left
+  from public.gifts g where g.from_user = v_uid and g.created_at > now() - interval '24 hours';
+
+  return jsonb_build_object('profile', v_profile, 'friends', v_friends, 'requests', v_in, 'sent', v_out,
+                            'gifts', v_gifts, 'gifts_left', v_left);
+end;
+$$;
+
+revoke all on function public.profile_set(text, text, text) from public, anon;
+revoke all on function public.friend_request(text) from public, anon;
+revoke all on function public.friend_respond(text, boolean) from public, anon;
+revoke all on function public.friend_remove(text) from public, anon;
+revoke all on function public.gift_send(text, integer) from public, anon;
+revoke all on function public.social_sync(date, boolean, integer, integer, text, text) from public, anon;
+grant execute on function public.profile_set(text, text, text) to authenticated;
+grant execute on function public.friend_request(text) to authenticated;
+grant execute on function public.friend_respond(text, boolean) to authenticated;
+grant execute on function public.friend_remove(text) to authenticated;
+grant execute on function public.gift_send(text, integer) to authenticated;
+grant execute on function public.social_sync(date, boolean, integer, integer, text, text) to authenticated;

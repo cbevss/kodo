@@ -67,6 +67,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .main-in { max-width: 700px; margin: 0 auto; }
 .rail { background: var(--legend); border-left: 1px solid var(--line); padding: 18px 18px 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 
+/* friends */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.soc-form { display: flex; align-items: center; gap: 8px; margin-top: 10px; } .soc-form .at { font-weight: 600; color: var(--muted); } .soc-form .input { flex: 1; min-width: 0; width: auto; }
+.soc-add p, .profile-new p.small { margin: 8px 0 0; min-height: 1.3em; } .profile-new h2 { margin-top: 0; } .profile-new { padding: 20px 22px; }
+.tb-meta .handle { font-family: var(--font); font-size: 17px; font-weight: 600; }
+.card.set .who .kodo { vertical-align: -10px; }
+.friends td { vertical-align: middle; } .friends .today .ic { color: var(--good); } .friends td.lit { color: var(--pri); }
+.friends .acts { text-align: right; white-space: nowrap; } .friends .acts .link { margin-left: 12px; font-weight: 500; }
+.gift-row { display: flex; gap: 8px; justify-content: center; margin: 16px 0 10px; } .gift-row .btn:disabled { opacity: .45; }
+#gift-msg { min-height: 1.3em; }
+.srow .ic-wrap { color: var(--pri); display: inline-flex; } .gifts-in { padding-top: 0; } .gifts-in .sheet-rows { border-top: 0; } .gifts-in .srow:last-child { border-bottom: 0; }
+
 /* generic */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 0; padding: 14px 16px; }
 .card-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; } .card-h b { font-weight: 700; }

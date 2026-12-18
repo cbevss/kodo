@@ -6,7 +6,7 @@
   let L = null; let timer = null;
   const el = () => document.getElementById('lesson');
 
-  const usesHearts = (m) => m === 'lesson';
+  const usesHearts = (m) => m === 'lesson' && !K.unlimitedHearts();
   const usesLives = (m) => m === 'legend' || m === 'jump';
 
   K.startLesson = (opts) => {
@@ -61,6 +61,7 @@
   const heartsHtml = () => {
     const m = L.o.mode;
     if (usesHearts(m)) return '<div class="l-hearts">' + K.icon('heart') + '<b>' + K.S.hearts + '</b></div>';
+    if (m === 'lesson') return '<div class="l-hearts" title="Unlimited hearts">' + K.icon('heart') + '<b>&infin;</b></div>';
     if (usesLives(m)) return '<div class="l-hearts gold">' + K.icon('heart') + '<b>' + L.lives + '</b></div>';
     if (m === 'speed') return '<div class="l-hearts time">' + K.icon('clock') + '<b id="l-time">' + K.dur(L.end - K.now()) + '</b></div>';
     return '<div class="l-hearts free">' + K.icon('dumbbell') + '<b>Practice</b></div>';
@@ -261,7 +262,7 @@
     /* the finished control: its circle draws itself around Kodo, numbered as on the course */
     const ctl = (o.mode === 'lesson' || o.mode === 'legend') && o.unit != null && o.lesson != null ? '<b>' + (o.unit * K.LESSONS_PER_UNIT + o.lesson + 1) + '</b>' : '';
     let extra = '';
-    if (o.mode === 'practice' || o.mode === 'mistakes') extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
+    if ((o.mode === 'practice' || o.mode === 'mistakes') && !K.unlimitedHearts()) extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
     if (gems) extra += '<p class="note">' + K.icon('gem') + ' +' + gems + ' gems for going legendary.</p>';
     if (K.boostOn() && xp > 0) extra += '<p class="note">' + K.icon('bolt') + ' Double XP boost applied.</p>';
     newAch.forEach((n) => { extra += '<p class="note gold">' + K.icon(n.a.icon) + ' Achievement: ' + K.h(n.a.name) + ' level ' + n.lv + ' (+20 gems)</p>'; });

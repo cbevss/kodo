@@ -71,7 +71,7 @@
   const dh = (ms) => { const h = Math.floor(ms / 3600000); return h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h ' + Math.floor((ms % 3600000) / 60000) + 'm'; };
 
   /* ---------- shell ---------- */
-  const NAV = [['learn', 'map', 'Learn'], ['practice', 'dumbbell', 'Practice'], ['courses', 'swap', 'Languages'], ['leagues', 'shield', 'Leagues'], ['quests', 'target', 'Quests'], ['shop', 'shop', 'Shop'], ['profile', 'user', 'Profile'], ['settings', 'gear', 'Settings']];
+  const NAV = [['learn', 'map', 'Learn'], ['practice', 'dumbbell', 'Practice'], ['courses', 'swap', 'Languages'], ['leagues', 'shield', 'Leagues'], ['quests', 'target', 'Quests'], ['friends', 'users', 'Friends'], ['shop', 'shop', 'Shop'], ['profile', 'user', 'Profile'], ['settings', 'gear', 'Settings']];
 
   V.shell = (route) => {
     const S = K.S;
@@ -81,7 +81,7 @@
     const next = K.nextHeartMs();
     const led = (cls, to, icon, label, val, title) => '<button class="stat ' + cls + '" data-act="go" data-to="' + to + '" title="' + title + '">' + K.icon(icon) + '<span>' + label + '</span><b>' + val + '</b></button>';
     const ledger = '<div class="ledger">' + led('flame' + (K.streakDoneToday() ? ' lit' : ''), 'profile', 'flame', 'Streak', S.streak, 'Day streak') +
-      led('gem', 'shop', 'gem', 'Gems', K.fmt(S.gems), 'Gems') + led('heart', 'shop', 'heart', 'Hearts', S.hearts, next ? 'Next heart in ' + hm(next) : 'Hearts are full') + '</div>';
+      led('gem', 'shop', 'gem', 'Gems', K.fmt(S.gems), 'Gems') + (K.unlimitedHearts() ? led('heart', 'learn', 'heart', 'Hearts', '&infin;', 'Unlimited hearts') : led('heart', 'shop', 'heart', 'Hearts', S.hearts, next ? 'Next heart in ' + hm(next) : 'Hearts are full')) + '</div>';
     return '<nav class="side" aria-label="Main"><div class="logo">' + K.mascot('idle', 42, 'none') + '<b>kodo</b></div>' + nav + ledger + '</nav>' +
       '<main class="main" id="main"><div class="main-in">' + V.updateBar() + view + '</div></main>' +
       '<aside class="rail" aria-label="Legend">' + V.rail() + '</aside>';
@@ -221,9 +221,10 @@
   V.practice = () => {
     const S = K.S; const c = K.courses[S.course]; const n = S.mistakes.filter((m) => K.courses[m.cid]).length; const pos = K.position(S.course);
     const row = (icon, color, title, text, mode, label, off) => '<div class="card item"><div class="pc-ic" style="--pc:' + color + '">' + K.icon(icon) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm' + (off ? '' : ' primary') + '" data-act="start" data-mode="' + mode + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
-    let h = '<div class="titleblock"><div><h1>Practice</h1><p>Sharpen what you already know. Practice never costs hearts.</p></div></div>';
-    h += row('target', 'var(--bad)', 'Mistakes review', n ? n + ' exercise' + (n > 1 ? 's' : '') + ' you got wrong, waiting for a rematch. Earns a heart.' : 'Nothing to review. Exercises you get wrong are kept here.', 'mistakes', 'Review', !n);
-    h += row('dumbbell', 'var(--good)', 'Unit rewind', 'Ten mixed exercises from the ' + K.h(c.name) + ' units you have opened. Earns a heart.', 'practice', 'Practise');
+    const earns = K.unlimitedHearts() ? '' : ' Earns a heart.';
+    let h = '<div class="titleblock"><div><h1>Practice</h1><p>Sharpen what you already know.' + (K.unlimitedHearts() ? '' : ' Practice never costs hearts.') + '</p></div></div>';
+    h += row('target', 'var(--bad)', 'Mistakes review', n ? n + ' exercise' + (n > 1 ? 's' : '') + ' you got wrong, waiting for a rematch.' + earns : 'Nothing to review. Exercises you get wrong are kept here.', 'mistakes', 'Review', !n);
+    h += row('dumbbell', 'var(--good)', 'Unit rewind', 'Ten mixed exercises from the ' + K.h(c.name) + ' units you have opened.' + earns, 'practice', 'Practise');
     h += row('clock', 'var(--blue)', 'Speed round', 'Sixty seconds. Two XP per correct answer, up to 30.', 'speed', 'Start the clock');
     h += '<h2>Unit notes</h2><p class="muted">Re-read the notes for any unit you have reached.</p><div class="stack tight">';
     c.units.forEach((u, ui) => { if (ui <= pos.u) h += '<button class="btn" style="justify-content:flex-start" data-act="guide" data-u="' + ui + '">' + K.icon('book') + ' Unit ' + (ui + 1) + ': ' + K.h(u.t) + '</button>'; });
@@ -276,7 +277,7 @@
     const item = (icon, color, title, text, act, label, disabled) => '<div class="card item"><div class="pc-ic" style="--pc:' + color + '">' + K.icon(icon) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm ' + (disabled ? '' : 'primary') + '" data-act="buy" data-what="' + act + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button></div>';
     const price = (n) => K.icon('gem') + ' ' + n;
     let h = '<div class="titleblock"><div><h1>Shop</h1><p>Earn gems from quests, chests, achievements and leagues.</p></div><dl class="tb-meta"><div><dt>Your gems</dt><dd>' + K.fmt(S.gems) + '</dd></div></dl></div><h2 style="margin-top:0">Power-ups</h2>';
-    h += item('heart', 'var(--bad)', 'Heart refill', 'Back to five full hearts so you can keep learning.', 'refill', S.hearts >= K.MAX_HEARTS ? 'Full' : price(P.refill), S.hearts >= K.MAX_HEARTS);
+    if (!K.unlimitedHearts()) h += item('heart', 'var(--bad)', 'Heart refill', 'Back to five full hearts so you can keep learning.', 'refill', S.hearts >= K.MAX_HEARTS ? 'Full' : price(P.refill), S.hearts >= K.MAX_HEARTS);
     h += item('snow', 'var(--blue)', 'Streak freeze', 'Protects your streak for one missed day. You hold ' + S.freezes + ' of 2.', 'freeze', S.freezes >= 2 ? 'Equipped' : price(P.freeze), S.freezes >= 2);
     h += item('bolt', 'var(--gold-ink)', 'Double XP boost', 'Every session is worth twice the XP for 15 minutes.', 'boost', K.boostOn() ? 'Active' : price(P.boost), K.boostOn());
     h += '<h2>Outfits for Kodo</h2><div class="grid outfits">';
@@ -320,6 +321,53 @@
     const state = C.busy ? 'Syncing…' : C.error ? C.error : C.lastSync ? 'Saved online ' + since(C.lastSync) + '.' : 'Waiting to sync.';
     return '<h2>Cloud save</h2><div class="card set"><div class="grow"><b>' + K.h(u.email) + '</b><p class="muted small' + (C.error && !C.busy ? ' warn' : '') + '">' + K.h(state) + '</p></div><button class="btn sm" data-act="acc-sync">Sync now</button><button class="btn sm" data-act="acc-out">Sign out</button></div>' +
       '<div class="card set"><div class="grow"><b>Delete account</b><p class="muted small">Erase your account, its online save and your league scores. Progress on this computer stays.</p></div><button class="btn sm danger" data-act="acc-delete">Delete</button></div>';
+  };
+  /* ---------- friends ---------- */
+  V.friends = () => {
+    const C = K.cloud; const S = K.S;
+    const head = (sub, meta) => '<div class="titleblock"><div><h1>Friends</h1><p>' + sub + '</p></div>' + (meta || '') + '</div>';
+    if (!C || !C.on) return head('Friends need Kodo\'s online service, which this build does not include.');
+    if (!C.user()) return head('Add friends, keep a streak together and send each other gems.') +
+      '<div class="card set">' + K.mascot('think', 56) + '<div class="grow"><b>Friends need an account</b><p class="muted small">Sign in or create a free account, then choose a username your friends can find you by.</p></div><button class="btn sm" data-act="acc-open" data-mode="in">Sign in</button><button class="btn sm primary" data-act="acc-open" data-mode="up">Create account</button></div>';
+    const F = C.social;
+    if (F.off) return head('Friends are not switched on for this server yet.');
+    const who = (p, size) => K.mascot('idle', size || 26, p.outfit) + '<b>' + K.h(p.name) + '</b> <em>@' + K.h(p.handle) + '</em>';
+    if (!F.profile) return head('Add friends, keep a streak together and send each other gems.') +
+      '<div class="card profile-new"><h2>Create your profile</h2><p class="muted">Choose a username. Friends add you with it, and it is shown next to your name, your fox and your streak. Your email address is never shown.</p>' +
+      '<div class="soc-form"><span class="at">@</span><input class="input" id="soc-handle" maxlength="20" autocomplete="off" spellcheck="false" placeholder="username" aria-label="Username" value="' + K.h((S.name || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)) + '"><button class="btn primary" data-act="soc-profile">Create profile</button></div>' +
+      '<p class="muted small" id="soc-msg" role="status">3 to 20 letters, numbers or underscores.</p></div>';
+    let h = head('Keep a streak together and send each other gems.', '<dl class="tb-meta"><div><dt>You</dt><dd class="handle">@' + K.h(F.profile.handle) + '</dd></div><div><dt>Friends</dt><dd>' + F.friends.length + '</dd></div></dl>');
+    h += '<div class="card soc-add"><label for="soc-add-in"><b>Add a friend</b></label><div class="soc-form"><span class="at">@</span><input class="input" id="soc-add-in" maxlength="21" autocomplete="off" spellcheck="false" placeholder="their username"><button class="btn primary" data-act="soc-add">Send request</button></div><p class="muted small" id="soc-msg" role="status"></p></div>';
+    if (C.news.length) {
+      h += '<h2>Gifts received</h2><div class="card gifts-in"><div class="sheet-rows">';
+      C.news.forEach((g) => { h += '<div class="srow"><span class="ic-wrap">' + K.icon('gift') + '</span><span class="grow"><b>' + K.h(g.name) + '</b> sent you ' + g.gems + ' gems</span><span class="muted small">' + since(g.at) + '</span></div>'; });
+      h += '</div></div>';
+    }
+    if (F.requests.length) {
+      h += '<h2>Requests</h2>';
+      F.requests.forEach((p) => { h += '<div class="card set"><div class="grow who">' + who(p, 34) + '</div><button class="btn sm" data-act="soc-respond" data-h="' + K.h(p.handle) + '" data-ok="0">Decline</button><button class="btn sm primary" data-act="soc-respond" data-h="' + K.h(p.handle) + '" data-ok="1">Accept</button></div>'; });
+    }
+    h += '<h2>Your friends</h2>';
+    if (!F.friends.length) h += '<p class="muted">Nobody yet. Send a request above, or give a friend your username: <b>@' + K.h(F.profile.handle) + '</b>.</p>';
+    else {
+      h += '<table class="board friends"><thead><tr><th>Learner</th><th class="num">Streak</th><th class="num">Together</th><th>Today</th><th><span class="vh">Actions</span></th></tr></thead><tbody>';
+      F.friends.forEach((p) => {
+        h += '<tr class="brow"><td class="who">' + who(p) + '</td><td class="num">' + p.streak + '</td><td class="num' + (p.togetherToday ? ' lit' : '') + '">' + p.together + '</td><td class="today">' + (p.today ? K.icon('check') + ' Done' : '<span class="muted">Not yet</span>') + '</td>' +
+          '<td class="acts"><button class="btn sm" data-act="soc-gift-open" data-h="' + K.h(p.handle) + '" title="Send gems to ' + K.h(p.name) + '">' + K.icon('gift') + ' Gift</button><button class="link" data-act="soc-remove" data-h="' + K.h(p.handle) + '" data-n="' + K.h(p.name) + '">Remove</button></td></tr>';
+      });
+      h += '</tbody></table><p class="muted small" style="margin-top:12px"><b>Streak</b> is their own day streak. <b>Together</b> counts the days in a row that you both finished a lesson; it moves on once you have both played today.</p>';
+    }
+    if (F.sent.length) {
+      h += '<h2>Waiting for an answer</h2>';
+      F.sent.forEach((p) => { h += '<div class="card set"><div class="grow who">' + who(p, 34) + '</div><button class="btn sm" data-act="soc-remove" data-h="' + K.h(p.handle) + '" data-n="' + K.h(p.name) + '" data-sent="1">Withdraw</button></div>'; });
+    }
+    return h;
+  };
+  V.giftModal = (hd) => {
+    const C = K.cloud; const p = C.social.friends.find((x) => x.handle === hd); if (!p) return '';
+    let h = '<div class="center">' + K.mascot('happy', 96, p.outfit) + '<h2>Send gems to ' + K.h(p.name) + '</h2><p class="muted">You have <b>' + K.fmt(K.S.gems) + '</b> gems. ' + (C.social.giftsLeft ? C.social.giftsLeft + ' of 5 gifts left today.' : 'You have sent all five gifts for today.') + '</p><div class="gift-row">';
+    C.GIFTS.forEach((n) => { h += '<button class="btn' + (n === 25 ? ' primary' : '') + '" data-act="soc-gift" data-h="' + K.h(p.handle) + '" data-n="' + n + '"' + (K.S.gems < n || !C.social.giftsLeft ? ' disabled' : '') + '>' + K.icon('gem') + ' ' + n + '</button>'; });
+    return h + '</div><p class="muted small" id="gift-msg" role="status"></p><button class="btn ghost" data-act="close-modal">Not now</button></div>';
   };
   V.account = (mode, email) => {
     const T = {

@@ -125,3 +125,18 @@ restored, because a row needs its account to exist.
   different account on the same computer never mixes the two.
 - League XP is reported with a server-side speed limit. That stops casual cheating; it is not tamper-proof,
   because lessons are checked on the learner's computer.
+
+## Friends
+
+The second half of `supabase/schema.sql` adds public profiles, friend requests, friend streaks and gem gifts.
+If your project was set up before that was added, paste the whole file into the SQL Editor and run it again;
+it is safe to run twice. Until then the Friends screen says friends are not switched on, and everything
+else keeps working.
+
+- A learner picks a username. Friends see that, their display name, fox outfit, XP and streak. Never the email.
+- Adding a friend needs their exact username; there is no search or directory.
+- A friend streak counts the days in a row on which both friends finished a lesson.
+- A gift is 10, 25, 50 or 100 gems, five gifts a day. Gems live in each learner's own save, so the server
+  cannot check the sender's balance; the limits keep that from mattering much.
+- Nobody can read the four tables directly. The app only uses the functions, and they never return account ids.
+- The Discord backup covers `saves` and `league_scores`. The friends tables are not in it yet.

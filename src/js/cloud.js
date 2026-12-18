@@ -54,9 +54,10 @@
     const old = ses && ses.uid === d.user.id ? ses : null;
     ses = {
       access: d.access_token, refresh: d.refresh_token, exp: K.now() + (Number(d.expires_in) || 3600) * 1000,
-      uid: String(d.user.id), email: clean(d.user.email, 254), rev: old ? old.rev : 0, rivals: old ? old.rivals : null
+      uid: String(d.user.id), email: clean(d.user.email, 254), rev: old ? old.rev : 0, rivals: old ? old.rivals : null, social: old ? old.social : null
     };
     keep();
+    if (!old) { C.social = noSocial(); C.news = []; }
     return true;
   };
 
@@ -66,7 +67,7 @@
       const r = await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: ses.refresh });
       if (r.ok && adopt(r.data)) return true;
       if (r.status === 400 || r.status === 401 || r.status === 403) {
-        ses = null; keep(); K.rivals = null;
+        ses = null; keep(); K.rivals = null; C.social = noSocial(); C.news = [];
         C.error = 'You were signed out. Sign in again to keep syncing.';
       }
       return false;
@@ -95,6 +96,76 @@
     if (!r.ok || !r.data) return;
     const rivals = cleanRivals({ week: L.week, tier: r.data.tier, rows: r.data.rows });
     if (rivals && ses) { K.rivals = rivals; ses.rivals = rivals; keep(); }
+  };
+
+  /* ---------- friends: public profile, requests, friend streaks, gem gifts ---------- */
+  const noSocial = () => ({ profile: null, friends: [], requests: [], sent: [], giftsLeft: 0, at: 0, off: false });
+  C.social = noSocial(); C.news = [];
+  const int = (v, max) => K.clamp(Math.floor(Number(v) || 0), 0, max);
+  const person = (x) => {
+    const outfits = K.OUTFITS.map((o) => o.id);
+    return {
+      handle: clean(x && x.handle, 20).toLowerCase().replace(/[^a-z0-9_]/g, ''), name: clean(x && x.name, 20).trim() || 'Coder',
+      outfit: x && outfits.includes(x.outfit) ? x.outfit : 'none', xp: int(x && x.xp, 100000000), streak: int(x && x.streak, 100000),
+      today: !!(x && x.today), together: int(x && x.together, 100000), togetherToday: !!(x && x.together_today)
+    };
+  };
+  const people = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(person).filter((p) => p.handle);
+  const cleanSocial = (d) => {
+    const s = noSocial();
+    if (!d || typeof d !== 'object') return s;
+    if (d.profile && d.profile.handle) s.profile = { handle: person(d.profile).handle, name: person(d.profile).name };
+    s.friends = people(d.friends, 100); s.requests = people(d.requests, 100); s.sent = people(d.sent, 100);
+    s.giftsLeft = int(d.gifts_left !== undefined ? d.gifts_left : d.giftsLeft, 5); s.at = Number(d.at) || 0; s.off = !!d.off;
+    return s;
+  };
+  /* Reports today's activity, collects waiting gifts and refreshes the friends list. Returns true when gems arrived. */
+  const socialSync = async () => {
+    const S = K.S;
+    if (!ses || !S.onboarded) return false;
+    const r = await authed('/rest/v1/rpc/social_sync', { p_day: K.today(), p_active: K.streakDoneToday(), p_streak: S.streak, p_xp: S.xp, p_name: S.name || 'Coder', p_outfit: S.outfit || 'none' });
+    if (!ses) return false;
+    if (r.status === 404) { C.social = noSocial(); C.social.off = true; return false; }
+    if (!r.ok || !r.data) return false;
+    const next = cleanSocial(r.data); next.at = K.now();
+    C.social = next; ses.social = next; keep();
+    let gems = 0;
+    (Array.isArray(r.data.gifts) ? r.data.gifts : []).slice(0, 50).forEach((g) => {
+      const n = int(g && g.gems, 100); if (!n) return;
+      gems += n; C.news.unshift({ name: person(g).name, handle: person(g).handle, gems: n, at: K.now() });
+    });
+    C.news = C.news.slice(0, 20);
+    if (gems) {
+      K.S.gems += gems; K.save(true);
+      if (K.ui && K.ui.toast) K.ui.toast(C.news[0].name + ' sent you ' + (gems === C.news[0].gems ? gems : 'gifts worth ' + gems) + ' gems');
+    }
+    return gems > 0;
+  };
+  const social = (fn, body, after) => guard(async () => {
+    if (!ses) return { error: 'Sign in first.' };
+    const r = await authed('/rest/v1/rpc/' + fn, body);
+    if (r.status === 404) return { error: 'Friends are not switched on for this server yet.' };
+    if (!r.ok) return { error: message(r) };
+    const out = after ? after(r.data || {}) : { ok: true };
+    if (out.ok) await socialSync();
+    return out;
+  });
+  const handle = (v) => String(v || '').trim().replace(/^@/, '').toLowerCase();
+  C.refreshSocial = () => guard(async () => { await socialSync(); return { ok: true }; });
+  C.setProfile = (name) => {
+    const h = handle(name);
+    if (!/^[a-z0-9_]{3,20}$/.test(h)) return Promise.resolve({ error: 'A username is 3 to 20 letters, numbers or underscores.' });
+    return social('profile_set', { p_handle: h, p_name: K.S.name || 'Coder', p_outfit: K.S.outfit || 'none' }, (d) => (d.ok === false ? { error: 'That username is taken. Try another.' } : { ok: true }));
+  };
+  C.friendAdd = (name) => social('friend_request', { p_handle: handle(name) }, (d) => ({ ok: true, state: d.state === 'friends' ? 'friends' : 'requested' }));
+  C.friendRespond = (name, accept) => social('friend_respond', { p_handle: handle(name), p_accept: !!accept });
+  C.friendRemove = (name) => social('friend_remove', { p_handle: handle(name) });
+  C.GIFTS = [10, 25, 50, 100];
+  C.gift = (name, gems) => {
+    const n = Math.floor(Number(gems) || 0);
+    if (!C.GIFTS.includes(n)) return Promise.resolve({ error: 'Pick a gift size.' });
+    if (K.S.gems < n) return Promise.resolve({ error: 'You do not have that many gems.' });
+    return social('gift_send', { p_handle: handle(name), p_gems: n }, () => { K.S.gems = Math.max(0, K.S.gems - n); K.save(true); return { ok: true }; });
   };
 
   /* Brings this computer and the account in line. Returns true when the local save changed. */
@@ -143,6 +214,7 @@
       }
       keep();
       await reportLeague();
+      if (await socialSync()) changed = true;
       C.lastSync = K.now(); C.error = '';
     } catch (e) {
       C.error = (e && e.name === 'TypeError') ? 'Offline. Kodo will sync when you are back online.' : clean((e && e.message) || 'Sync failed.', 200);
@@ -197,14 +269,14 @@
     if (!ses) return { ok: true };
     await C.sync();
     const token = ses && ses.access;
-    ses = null; keep(); K.rivals = null; clearTimeout(timer);
+    ses = null; keep(); K.rivals = null; C.social = noSocial(); C.news = []; clearTimeout(timer);
     if (token) { try { await call('/auth/v1/logout?scope=local', undefined, token); } catch (e) { /* already signed out here */ } }
     return { ok: true };
   });
   C.deleteAccount = () => guard(async () => {
     const r = await authed('/rest/v1/rpc/delete_account', {});
     if (!r.ok) return { error: message(r) };
-    ses = null; keep(); K.rivals = null; clearTimeout(timer);
+    ses = null; keep(); K.rivals = null; C.social = noSocial(); C.news = []; clearTimeout(timer);
     K.S.cloudUid = null; K.save(false, true);
     return { ok: true };
   });
@@ -215,7 +287,7 @@
     if (typeof window !== 'undefined') window.addEventListener('online', () => { if (ses) C.sync(); });
     try { ses = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { ses = null; }
     if (!ses || !ses.access || !ses.refresh || !ses.uid) { ses = null; return; }
-    K.rivals = cleanRivals(ses.rivals);
+    K.rivals = cleanRivals(ses.rivals); C.social = cleanSocial(ses.social);
     setTimeout(() => { C.sync(); }, 800);
   };
 })(typeof window !== 'undefined' ? window.K : globalThis.K);

@@ -103,6 +103,28 @@ app.whenReady().then(async () => {
     await click('[data-act="go"][data-to="learn"]');
     await shot('10-dark-theme');
 
+    /* friends screens, drawn from sample data (no network is used) */
+    await js(`(function(){ K.S.settings.theme=${JSON.stringify(process.env.KODO_THEME || 'light')}; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="friends"]').click(); })()`);
+    await wait(300);
+    await shot('13-friends-signed-out');
+    await js(`(function(){ K.cloud.user = function(){ return { email: 'ada@example.test', uid: 'x' }; }; K.render(); })()`);
+    await wait(300);
+    await shot('13-friends-new-profile');
+    await js(`(function(){
+      var f = function(h, n, o, s, t, d, tt){ return { handle: h, name: n, outfit: o, xp: 900, streak: s, today: d, together: t, togetherToday: tt }; };
+      K.cloud.social = { profile: { handle: 'ada_codes', name: 'Ada' }, giftsLeft: 4, at: K.now(), off: false,
+        friends: [f('grace_h', 'Grace', 'cap', 21, 12, true, true), f('linus', 'Linus', 'headphones', 4, 3, false, false), f('margaret', 'Margaret', 'none', 0, 0, false, false)],
+        requests: [f('dennis_r', 'Dennis', 'wizard', 0, 0, false, false)], sent: [f('barbara', 'Barbara', 'none', 0, 0, false, false)] };
+      K.cloud.news = [{ name: 'Grace', handle: 'grace_h', gems: 25, at: K.now() - 120000 }];
+      K.render();
+    })()`);
+    await wait(300);
+    await shot('13-friends');
+    await js(`(function(){ document.querySelector('[data-act="soc-gift-open"]').click(); if(!document.querySelector('.gift-row')) throw new Error('gift dialog did not open'); })()`);
+    await wait(300);
+    await shot('14-gift');
+    await js(`(function(){ document.querySelector('[data-act="close-modal"]').click(); K.cloud.user = function(){ return null; }; })()`);
+
     /* cloud save screens, shown the way a configured build shows them (no network is used) */
     await js(`(function(){ K.S.settings.theme=${JSON.stringify(process.env.KODO_THEME || 'light')}; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="settings"]').click(); })()`);
     await wait(300);

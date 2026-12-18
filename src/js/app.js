@@ -46,7 +46,11 @@
 
   /* ---------- actions ---------- */
   const A = {
-    go: (d) => go(d.to),
+    go: (d) => {
+      go(d.to);
+      /* the friends list is fetched fresh each time the screen opens */
+      if (d.to === 'friends' && K.cloud && K.cloud.on && K.cloud.user()) K.cloud.refreshSocial().then(() => { if (route === 'friends' && !document.querySelector('.modal') && (!document.activeElement || document.activeElement.tagName !== 'INPUT')) K.render(); });
+    },
     'close-modal': () => ui.closeModal(),
     'modal-bg': (d, ev) => { if (ev.target.classList.contains('modal')) ui.closeModal(); },
     'confirm-yes': () => { const cb = confirmCb; ui.closeModal(); if (cb) cb(); },
@@ -106,6 +110,38 @@
       if (!r || !r.ok) { if (r && r.error) ui.toast('Import failed: ' + r.error); return; }
       try { K.importText(r.text); ui.toast('Progress imported.'); route = 'learn'; K.render(); }
       catch (e) { ui.toast('That file is not a valid Kodo save.'); }
+    },
+    'soc-profile': async () => {
+      const say = (m) => { const el = $('soc-msg'); if (el) el.textContent = m; };
+      say('One moment…');
+      const r = await K.cloud.setProfile($('soc-handle').value);
+      if (r.error) { say(r.error); return; }
+      ui.toast('Profile created.'); K.render();
+    },
+    'soc-add': async () => {
+      const say = (m) => { const el = $('soc-msg'); if (el) el.textContent = m; };
+      const v = $('soc-add-in').value.trim(); if (!v) { say('Type a username first.'); return; }
+      say('One moment…');
+      const r = await K.cloud.friendAdd(v);
+      if (r.error) { say(r.error); return; }
+      ui.toast(r.state === 'friends' ? 'You are now friends.' : 'Request sent.'); K.render();
+    },
+    'soc-respond': async (d) => {
+      const r = await K.cloud.friendRespond(d.h, d.ok === '1');
+      ui.toast(r.error || (d.ok === '1' ? 'You are now friends.' : 'Request declined.')); K.render();
+    },
+    'soc-remove': (d) => {
+      const run = async () => { const r = await K.cloud.friendRemove(d.h); ui.toast(r.error || (d.sent ? 'Request withdrawn.' : 'Friend removed.')); K.render(); };
+      if (d.sent) run(); else ui.confirm('Remove ' + (d.n || 'this friend') + '?', 'Your streak together ends. You can add each other again later.', 'Remove friend', run);
+    },
+    'soc-gift-open': (d) => { const h = K.views.giftModal(d.h); if (h) ui.modal(h); },
+    'soc-gift': async (d) => {
+      const say = (m) => { const el = $('gift-msg'); if (el) el.textContent = m; };
+      document.querySelectorAll('[data-act="soc-gift"]').forEach((b) => { b.disabled = true; });
+      say('Sending…');
+      const r = await K.cloud.gift(d.h, Number(d.n));
+      if (r.error) { say(r.error); if ($('gift-msg')) ui.modal(K.views.giftModal(d.h)), say(r.error); return; }
+      ui.closeModal(); K.sfx('buy'); ui.toast(d.n + ' gems sent.'); K.render();
     },
     'acc-open': (d) => { ui.modal(K.views.account(d.mode, d.email || '')); const f = $('acc-email') || $('acc-code'); if (f) f.focus(); },
     'acc-submit': async (d) => {

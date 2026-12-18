@@ -9,7 +9,7 @@
    See docs/CLOUD.md for the full setup. */
 (function (K) {
   K.CLOUD = {
-    url: '',
-    key: ''
+    url: 'https://ixlvhyzraoynxlquanpy.supabase.co',
+    key: 'sb_publishable_qig68MtZnb-R6jNqmu3T0w_OuTPTBpQ'
   };
 })(typeof window !== 'undefined' ? window.K : globalThis.K);

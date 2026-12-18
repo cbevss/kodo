@@ -94,10 +94,105 @@ const SETUP = `
   rows = (await as('service_role', '', () => db.query('select user_id from public.league_scores'))).rows;
   check('the service role (backups) reads league_scores', rows.length === 2, rows);
 
+  /* ---- friends ---- */
+  const C3 = '33333333-3333-3333-3333-333333333333';
+  await db.query("insert into auth.users (id, email) values ($1, 'c@example.test')", [C3]);
+  const rpc = (uid, text, params) => as('authenticated', uid, async () => (await one('select ' + text + ' as r', params)).r);
+  const today = (await one("select ((now() at time zone 'utc')::date)::text as d")).d;
+  const yday = (await one("select ((now() at time zone 'utc')::date - 1)::text as d")).d;
+  const sync = (uid, day, active, streak) => rpc(uid, 'public.social_sync($1::date, $2, $3, $4, $5, $6)', [day, active, streak, 500, 'N' + uid.slice(0, 1), 'cap']);
+
+  r = await sync(A, today, false, 3);
+  check('social sync without a profile returns none', r.profile === null, r);
+  r = await rpc(A, 'public.profile_set($1, $2, $3)', ['  Ada_1 ', 'Ada', 'cap']);
+  check('a profile is created with a tidy username', r.ok === true && r.handle === 'ada_1', r);
+  r = await rpc(B, 'public.profile_set($1, $2, $3)', ['ADA_1', 'Bo', 'none']);
+  check('a taken username is refused', r.ok === false && r.error === 'taken', r);
+  check('a bad username is refused', await fails_(() => rpc(B, 'public.profile_set($1, $2, $3)', ['a b', 'Bo', 'none'])));
+  await rpc(B, 'public.profile_set($1, $2, $3)', ['bob', 'Bo', 'none']);
+  await rpc(C3, 'public.profile_set($1, $2, $3)', ['cyd', 'Cy', 'none']);
+  r = await rpc(A, 'public.profile_set($1, $2, $3)', ['ada', 'Ada', 'cap']);
+  check('a learner can rename their profile', r.ok === true && r.handle === 'ada', r);
+
+  check('a request to an unknown username fails', await fails_(() => rpc(A, 'public.friend_request($1)', ['nobody'])));
+  check('a request to yourself fails', await fails_(() => rpc(A, 'public.friend_request($1)', ['ada'])));
+  r = await rpc(A, 'public.friend_request($1)', ['Bob']);
+  check('a friend request is recorded', r.state === 'requested', r);
+  r = await rpc(A, 'public.friend_request($1)', ['bob']);
+  check('asking twice changes nothing', r.state === 'requested', r);
+  r = await sync(B, today, false, 0);
+  check('the other learner sees the request', r.requests.length === 1 && r.requests[0].handle === 'ada' && r.friends.length === 0 && r.sent.length === 0, r);
+  r = await sync(A, today, false, 3);
+  check('the sender sees it as sent', r.sent.length === 1 && r.sent[0].handle === 'bob' && r.requests.length === 0, r);
+  check('the sender cannot accept their own request', await fails_(() => rpc(A, 'public.friend_respond($1, true)', ['bob'])));
+  check('gifts need an accepted friendship', await fails_(() => rpc(A, 'public.gift_send($1, 10)', ['bob'])));
+  r = await rpc(B, 'public.friend_respond($1, true)', ['ada']);
+  check('the request is accepted', r.ok === true, r);
+  r = await rpc(C3, 'public.friend_request($1)', ['ada']);
+  r = await rpc(A, 'public.friend_request($1)', ['cyd']);
+  check('asking someone who already asked you makes you friends', r.state === 'friends', r);
+  await rpc(C3, 'public.friend_request($1)', ['bob']);
+  r = await rpc(B, 'public.friend_respond($1, false)', ['cyd']);
+  r = await sync(B, today, false, 0);
+  check('a declined request disappears', r.requests.length === 0 && r.friends.length === 1 && r.friends[0].handle === 'ada', r);
+
+  /* friend streaks */
+  await db.query("update public.friendships set streak = 4, streak_day = $1::date where user_a = least($2::uuid, $3::uuid) and user_b = greatest($2::uuid, $3::uuid)", [yday, A, B]);
+  r = await sync(A, today, true, 5);
+  let fb = r.friends.find((x) => x.handle === 'bob');
+  check('one active friend does not move the friend streak', fb.together === 4 && fb.together_today === false && fb.today === false, fb);
+  r = await sync(B, today, true, 2);
+  fb = r.friends.find((x) => x.handle === 'ada');
+  check('both active on one day extends the friend streak', fb.together === 5 && fb.together_today === true && fb.today === true && fb.streak === 5, fb);
+  r = await sync(B, today, true, 2);
+  check('syncing again the same day does not count twice', r.friends.find((x) => x.handle === 'ada').together === 5, r.friends);
+  r = await sync(A, today, true, 5);
+  check('a friend who did nothing has no shared streak', r.friends.find((x) => x.handle === 'cyd').together === 0, r.friends);
+  await db.query("update public.friendships set streak = 9, streak_day = $1::date - 3 where user_a = least($2::uuid, $3::uuid) and user_b = greatest($2::uuid, $3::uuid)", [today, A, C3]);
+  r = await sync(A, today, true, 5);
+  check('a friend streak with a missed day reads zero', r.friends.find((x) => x.handle === 'cyd').together === 0, r.friends);
+  r = await sync(C3, today, true, 1);
+  check('and starts again at one', r.friends.find((x) => x.handle === 'ada').together === 1, r.friends);
+  await db.query("update public.profiles set streak = 30, streak_day = $1::date - 4 where user_id = $2", [today, C3]);
+  r = await sync(A, today, false, 5);
+  check('a stale personal streak is shown as zero', r.friends.find((x) => x.handle === 'cyd').streak === 0, r.friends);
+  check('a day far from today is refused', await fails_(async () => sync(A, (await one("select ($1::date - 5)::text as d", [today])).d, true, 1)));
+
+  /* gifts */
+  check('a gift below the minimum is refused', await fails_(() => rpc(A, 'public.gift_send($1, 1)', ['bob'])));
+  check('a gift above the maximum is refused', await fails_(() => rpc(A, 'public.gift_send($1, 101)', ['bob'])));
+  r = await rpc(A, 'public.gift_send($1, 25)', ['bob']);
+  check('a gift to a friend is sent', r.ok === true && r.gems === 25, r);
+  r = await sync(A, today, true, 5);
+  check('the sender has four gifts left today', r.gifts_left === 4 && r.gifts.length === 0, r);
+  r = await sync(B, today, true, 2);
+  check('the friend collects the gift', r.gifts.length === 1 && r.gifts[0].gems === 25 && r.gifts[0].handle === 'ada', r.gifts);
+  r = await sync(B, today, true, 2);
+  check('a gift is collected only once', r.gifts.length === 0, r.gifts);
+  for (let i = 0; i < 4; i++) await rpc(A, 'public.gift_send($1, 5)', ['bob']);
+  check('the sixth gift in a day is refused', await fails_(() => rpc(A, 'public.gift_send($1, 5)', ['bob'])));
+  check('social answers never expose account ids', ![A, B, C3].some((id) => JSON.stringify(r).includes(id)));
+
+  /* access */
+  for (const t of ['profiles', 'activity', 'friendships', 'gifts']) {
+    check('learners cannot read ' + t + ' directly', await fails_(() => as('authenticated', A, () => db.query('select * from public.' + t))));
+    check('anon cannot read ' + t, await fails_(() => as('anon', '', () => db.query('select * from public.' + t))));
+  }
+  check('learners cannot write gifts directly', await fails_(() => as('authenticated', A, () => db.query('insert into public.gifts (from_user, to_user, gems) values ($1, $2, 100)', [B, A]))));
+  check('anon cannot call social_sync', await fails_(() => as('anon', '', () => db.query('select public.social_sync($1::date, true, 1, 1, $2, $3)', [today, 'x', 'none']))));
+  check('anon cannot call gift_send', await fails_(() => as('anon', '', () => db.query('select public.gift_send($1, 10)', ['bob']))));
+  check('social sync without sign-in fails', await fails_(() => as('authenticated', '', () => db.query('select public.social_sync($1::date, true, 1, 1, $2, $3)', [today, 'x', 'none']))));
+  rows = (await as('service_role', '', () => db.query('select handle from public.profiles'))).rows;
+  check('the service role (backups) reads profiles', rows.length === 3, rows);
+  r = await rpc(A, 'public.friend_remove($1)', ['cyd']);
+  r = await sync(A, today, false, 5);
+  check('a removed friend is gone for both', r.friends.length === 1 && (await sync(C3, today, false, 1)).friends.length === 0, r.friends);
+
   /* ---- delete_account ---- */
   await as('authenticated', B, () => db.query('select public.delete_account()'));
-  r = await one('select (select count(*) from auth.users)::int as u, (select count(*) from public.saves)::int as s, (select count(*) from public.league_scores)::int as l');
-  check('deleting an account removes its save and scores, and nothing else', r.u === 1 && r.s === 1 && r.l === 1, r);
+  r = await one('select (select count(*) from auth.users)::int as u, (select count(*) from public.saves)::int as s, (select count(*) from public.league_scores)::int as l, (select count(*) from public.profiles)::int as p, (select count(*) from public.friendships)::int as f, (select count(*) from public.gifts)::int as g');
+  check('deleting an account removes its save and scores, and nothing else', r.u === 2 && r.s === 1 && r.l === 1, r);
+  check('and its profile, friendships and gifts', r.p === 2 && r.f === 0 && r.g === 0, r);
   check('anon cannot delete accounts', await fails_(() => as('anon', '', () => db.query('select public.delete_account()'))));
 
   await db.close();

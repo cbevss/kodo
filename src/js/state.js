@@ -137,8 +137,13 @@
   };
 
   /* ---------- hearts ---------- */
+  /* Hearts are unlimited for everyone for now. Turn this off to bring the five-heart limit back
+     (a paid tier would then return true from K.unlimitedHearts for its members only). */
+  K.FREE_UNLIMITED_HEARTS = true;
+  K.unlimitedHearts = () => !!K.FREE_UNLIMITED_HEARTS;
   K.tickHearts = () => {
     const S = K.S;
+    if (K.unlimitedHearts()) { S.hearts = K.MAX_HEARTS; S.heartsAt = K.now(); return; }
     if (S.hearts >= K.MAX_HEARTS) { S.heartsAt = K.now(); return; }
     const n = Math.floor((K.now() - S.heartsAt) / K.HEART_MS);
     if (n > 0) {
@@ -146,9 +151,10 @@
       S.heartsAt = S.hearts >= K.MAX_HEARTS ? K.now() : S.heartsAt + n * K.HEART_MS;
     }
   };
-  K.nextHeartMs = () => (K.S.hearts >= K.MAX_HEARTS ? 0 : Math.max(0, K.S.heartsAt + K.HEART_MS - K.now()));
+  K.nextHeartMs = () => (K.unlimitedHearts() || K.S.hearts >= K.MAX_HEARTS ? 0 : Math.max(0, K.S.heartsAt + K.HEART_MS - K.now()));
   K.loseHeart = () => {
     const S = K.S;
+    if (K.unlimitedHearts()) return;
     if (S.hearts >= K.MAX_HEARTS) S.heartsAt = K.now();
     S.hearts = Math.max(0, S.hearts - 1);
   };
@@ -303,7 +309,7 @@
   K.buy = (what) => {
     const S = K.S;
     const pay = (n) => { if (S.gems < n) return false; S.gems -= n; S.stats.spent += n; return true; };
-    if (what === 'refill') { if (S.hearts >= K.MAX_HEARTS) return 'Hearts are already full'; if (!pay(K.PRICES.refill)) return 'Not enough gems'; S.hearts = K.MAX_HEARTS; return ''; }
+    if (what === 'refill') { if (K.unlimitedHearts()) return 'Hearts are unlimited'; if (S.hearts >= K.MAX_HEARTS) return 'Hearts are already full'; if (!pay(K.PRICES.refill)) return 'Not enough gems'; S.hearts = K.MAX_HEARTS; return ''; }
     if (what === 'freeze') { if (S.freezes >= 2) return 'You can hold 2 freezes at most'; if (!pay(K.PRICES.freeze)) return 'Not enough gems'; S.freezes += 1; return ''; }
     if (what === 'boost') { if (K.boostOn()) return 'A boost is already running'; if (!pay(K.PRICES.boost)) return 'Not enough gems'; S.boostUntil = K.now() + 15 * 60000; return ''; }
     const o = K.OUTFITS.find((x) => x.id === what);

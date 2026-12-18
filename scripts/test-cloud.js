@@ -10,7 +10,7 @@ let pass = 0; const fails = [];
 const check = (name, cond, extra) => { if (cond) pass++; else fails.push(name + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra))); };
 
 /* ---------- the fake server ---------- */
-const server = { users: {}, tokens: {}, saves: {}, league: {}, confirm: false, down: false, calls: [], next: 1 };
+const server = { profiles: {}, friends: [], gifts: [], social: true, users: {}, tokens: {}, saves: {}, league: {}, confirm: false, down: false, calls: [], next: 1 };
 const reply = (status, data) => ({ ok: status >= 200 && status < 300, status: status, json: async () => data });
 const session = (u) => {
   const access = 'acc-' + (server.next++); const refresh = 'ref-' + (server.next++);
@@ -63,6 +63,55 @@ const fakeFetch = async (url, opts) => {
     const rows = Object.keys(server.league[k]).map((id) => Object.assign({ me: id === uid }, server.league[k][id])).sort((a, b) => b.xp - a.xp);
     return reply(200, { week: body.p_week, tier: body.p_tier, xp: server.league[k][uid].xp, rows: rows });
   }
+  if (p.indexOf('/rest/v1/rpc/') === 0 && /profile_set|friend_|gift_send|social_sync/.test(p)) {
+    if (!server.social) return reply(404, { code: 'PGRST202', message: 'Could not find the function' });
+    const fn = p.slice('/rest/v1/rpc/'.length); const P = server.profiles; const me = P[uid];
+    const other = Object.keys(P).find((id) => P[id].handle === String(body.p_handle || '').toLowerCase());
+    const pair = (x) => server.friends.find((f) => (f.a === uid && f.b === x) || (f.a === x && f.b === uid));
+    const bad = (m) => reply(400, { code: '22023', message: m });
+    if (fn === 'profile_set') {
+      if (other && other !== uid) return reply(200, { ok: false, error: 'taken' });
+      P[uid] = { handle: body.p_handle, name: body.p_name, outfit: body.p_outfit, streak: 0, days: {} };
+      return reply(200, { ok: true, handle: body.p_handle });
+    }
+    if (fn === 'friend_request') {
+      if (!other) return bad('No learner has that username.');
+      const f = pair(other);
+      if (f) { if (!f.accepted && f.by === other) f.accepted = true; return reply(200, { state: f.accepted ? 'friends' : 'requested' }); }
+      server.friends.push({ a: uid, b: other, by: uid, accepted: false, streak: 0, day: null });
+      return reply(200, { state: 'requested' });
+    }
+    if (fn === 'friend_respond') {
+      const f = pair(other); if (!f || f.accepted || f.by !== other) return bad('That request is no longer there.');
+      if (body.p_accept) f.accepted = true; else server.friends.splice(server.friends.indexOf(f), 1);
+      return reply(200, { ok: true });
+    }
+    if (fn === 'friend_remove') { const f = pair(other); if (f) server.friends.splice(server.friends.indexOf(f), 1); return reply(200, { ok: true }); }
+    if (fn === 'gift_send') {
+      const f = pair(other); if (!f || !f.accepted) return bad('You can only send gifts to friends.');
+      if (server.gifts.filter((g) => g.from === uid).length >= 5) return bad('You can send five gifts a day. Try again tomorrow.');
+      server.gifts.push({ from: uid, to: other, gems: body.p_gems, claimed: false });
+      return reply(200, { ok: true, gems: body.p_gems });
+    }
+    if (fn === 'social_sync') {
+      if (!me) return reply(200, { profile: null });
+      me.name = body.p_name; me.outfit = body.p_outfit; me.streak = body.p_streak; me.xp = body.p_xp;
+      const day = body.p_day;
+      if (body.p_active) {
+        me.days[day] = 1;
+        server.friends.forEach((f) => { const o = f.a === uid ? f.b : f.a; if (f.accepted && (f.a === uid || f.b === uid) && f.day !== day && P[o].days[day]) { f.streak += 1; f.day = day; } });
+      }
+      const mine = server.friends.filter((f) => f.a === uid || f.b === uid);
+      const view = (f) => { const o = P[f.a === uid ? f.b : f.a]; return { handle: o.handle, name: o.name, outfit: o.outfit, xp: o.xp || 0, streak: o.streak, today: !!o.days[day], together: f.streak, together_today: f.day === day, user_id: 'leak' }; };
+      const gifts = server.gifts.filter((g) => g.to === uid && !g.claimed);
+      gifts.forEach((g) => { g.claimed = true; });
+      return reply(200, {
+        profile: { handle: me.handle, name: me.name }, friends: mine.filter((f) => f.accepted).map(view),
+        requests: mine.filter((f) => !f.accepted && f.by !== uid).map(view), sent: mine.filter((f) => !f.accepted && f.by === uid).map(view),
+        gifts: gifts.map((g) => ({ handle: P[g.from].handle, name: P[g.from].name, gems: g.gems })), gifts_left: 5 - server.gifts.filter((g) => g.from === uid).length
+      });
+    }
+  }
   if (p === '/rest/v1/rpc/delete_account') {
     delete server.saves[uid];
     for (const e of Object.keys(server.users)) if (server.users[e].id === uid) delete server.users[e];
@@ -83,7 +132,8 @@ const device = (configured) => {
   require(path.join(src, 'state.js'));
   require(path.join(src, 'config.js'));
   const K = globalThis.K;
-  if (configured !== false) K.CLOUD = { url: URL0, key: KEY0 };
+  /* never the shipped project: the test server when configured, empty otherwise */
+  K.CLOUD = configured !== false ? { url: URL0, key: KEY0 } : { url: '', key: '' };
   require(path.join(src, 'cloud.js'));
   K.load();
   return { K: K, mem: mem, use: () => { globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } }; globalThis.K = K; } };
@@ -204,6 +254,65 @@ const play = (K, course, lessonKey, xp) => {
   play(Cc.K, 'c', '0.0', 9); await Cc.K.cloud.sync();
   r = await Cc.K.cloud.deleteAccount();
   check('delete account removes the online copy and keeps local progress', r.ok === true && !server.saves[uidL] && !server.users['linus@example.test'] && Cc.K.S.xp === 9 && Cc.K.S.cloudUid === null && Cc.K.cloud.user() === null, r);
+
+  /* ---- friends, friend streaks and gifts ---- */
+  server.confirm = false;
+  const P1 = device(); P1.use();
+  play(P1.K, 'python', '0.0', 20); P1.K.S.name = 'Pia'; P1.K.S.gems = 300; P1.K.save(true);
+  await P1.K.cloud.signUp('pia.friend@example.test', 'correct-horse');
+  check('a new account has no public profile', P1.K.cloud.social.profile === null && P1.K.cloud.social.friends.length === 0, P1.K.cloud.social);
+  r = await P1.K.cloud.setProfile('x');
+  check('a bad username is refused before any request', !!r.error && !server.calls.slice(-1)[0].includes('profile_set'), r);
+  r = await P1.K.cloud.setProfile('@Pia_Codes');
+  check('a profile is created', r.ok === true && P1.K.cloud.social.profile.handle === 'pia_codes', P1.K.cloud.social.profile);
+  const Q1 = device(); Q1.use();
+  Q1.K.S.onboarded = true; Q1.K.S.course = 'python'; Q1.K.S.name = 'Quin'; Q1.K.S.gems = 40; Q1.K.save(true);
+  await Q1.K.cloud.signUp('quin.friend@example.test', 'correct-horse');
+  r = await Q1.K.cloud.friendAdd('pia_codes');
+  check('adding a friend needs a profile first or is refused by the server', r.ok === true || !!r.error);
+  r = await Q1.K.cloud.setProfile('pia_codes');
+  check('a taken username is reported', r.error === 'That username is taken. Try another.', r);
+  await Q1.K.cloud.setProfile('quin');
+  r = await Q1.K.cloud.friendAdd('nobody_here');
+  check('an unknown username is reported', r.error === 'No learner has that username.', r);
+  server.friends.length = 0;
+  r = await Q1.K.cloud.friendAdd('@pia_codes');
+  check('a request is sent and listed', r.ok === true && r.state === 'requested' && Q1.K.cloud.social.sent.length === 1 && Q1.K.cloud.social.sent[0].handle === 'pia_codes', Q1.K.cloud.social);
+  P1.use(); await P1.K.cloud.refreshSocial();
+  check('the other learner sees the request', P1.K.cloud.social.requests.length === 1 && P1.K.cloud.social.requests[0].name === 'Quin', P1.K.cloud.social.requests);
+  r = await P1.K.cloud.gift('quin', 25);
+  check('a gift before the request is accepted is refused and costs nothing', !!r.error && P1.K.S.gems === 300, r);
+  r = await P1.K.cloud.friendRespond('quin', true);
+  check('accepting makes them friends', r.ok === true && P1.K.cloud.social.friends.length === 1 && P1.K.cloud.social.requests.length === 0, P1.K.cloud.social);
+  let fr = P1.K.cloud.social.friends[0];
+  check('one friend active is not yet a shared streak', fr.together === 0 && fr.today === false && !('user_id' in fr), fr);
+  Q1.use(); play(Q1.K, 'python', '0.0', 10); await Q1.K.cloud.sync();
+  fr = Q1.K.cloud.social.friends[0];
+  check('both active today starts the friend streak', fr.together === 1 && fr.togetherToday === true && fr.today === true && fr.streak === 1 && fr.name === 'Pia', fr);
+  r = await Q1.K.cloud.gift('pia_codes', 50);
+  check('a gift you cannot afford is refused locally', r.error === 'You do not have that many gems.' && server.gifts.length === 0, r);
+  r = await Q1.K.cloud.gift('pia_codes', 7);
+  check('an odd gift size is refused locally', !!r.error && server.gifts.length === 0, r);
+  const qGems = Q1.K.S.gems;
+  r = await Q1.K.cloud.gift('pia_codes', 25);
+  check('a gift takes the gems from the sender', r.ok === true && Q1.K.S.gems === qGems - 25 && Q1.K.cloud.social.giftsLeft === 4, [Q1.K.S.gems, Q1.K.cloud.social.giftsLeft]);
+  P1.use(); await P1.K.cloud.sync();
+  check('the friend receives the gems once', P1.K.S.gems === 325 && P1.K.cloud.news.length === 1 && P1.K.cloud.news[0].name === 'Quin' && P1.K.cloud.news[0].gems === 25, [P1.K.S.gems, P1.K.cloud.news]);
+  await P1.K.cloud.sync(); await P1.K.cloud.sync();
+  check('syncing again does not pay the gift twice', P1.K.S.gems === 325, P1.K.S.gems);
+  check('received gems reach the online save', server.saves[P1.K.cloud.user().uid].data.gems === 325, server.saves[P1.K.cloud.user().uid].data.gems);
+  const P2 = device(); Object.assign(P2.mem, JSON.parse(JSON.stringify(P1.mem))); P2.use(); P2.K.load(); P2.K.cloud.start();
+  check('the friends list is remembered between runs', P2.K.cloud.social.friends.length === 1 && P2.K.cloud.social.profile.handle === 'pia_codes', P2.K.cloud.social);
+  P1.use();
+  r = await P1.K.cloud.friendRemove('quin');
+  check('removing a friend empties the list', r.ok === true && P1.K.cloud.social.friends.length === 0);
+  server.social = false; await P1.K.cloud.sync();
+  check('a server without the friends functions is reported, and saving still works', P1.K.cloud.social.off === true && P1.K.cloud.error === '', P1.K.cloud.error);
+  r = await P1.K.cloud.friendAdd('quin');
+  check('and friend actions say so', r.error === 'Friends are not switched on for this server yet.', r);
+  server.social = true;
+  await P1.K.cloud.signOut();
+  check('signing out forgets the friends list', P1.K.cloud.social.profile === null && P1.K.cloud.news.length === 0);
 
   /* ---- merge rules on their own ---- */
   const M = device(false).K;

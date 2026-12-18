@@ -10,6 +10,10 @@ computer and see real learners in your league. Kodo still works fully offline, a
 - **New look**: the learning path is now a map. Each unit is a sheet with a course of numbered controls, and
   the whole app uses one set of map colours, bundled fonts and icons. Light is the default theme for new installs;
   your existing theme choice is kept.
+- **Friends**: choose a username, add friends, see their streaks, keep a streak together on the days you both
+  finish a lesson, and send each other gems. Needs a free account.
+- **Unlimited hearts**: wrong answers no longer cost hearts, so a lesson can never lock you out. The heart
+  refill is gone from the shop. Legendary attempts and unit tests keep their three lives.
 - **Auto update**: from this version on, Kodo downloads new releases by itself and installs them when you restart.
   Coming from 1.0.0, install this one by hand; it is the last time. Switch it off in Settings → Updates.
 

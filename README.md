@@ -54,11 +54,12 @@ That is 96 units, 384 lessons and roughly 1,600 exercises.
 **Everything that keeps you coming back**
 
 - **Learning path** drawn as a map: each unit is a sheet with a course of numbered controls, unit notes, and a chest at the finish
-- **Hearts** that you lose on mistakes and earn back over time or by practising
+- **Unlimited hearts**: a wrong answer never locks you out of a lesson
 - **XP, levels and a daily goal** with a progress ring
 - **Streaks** with streak freezes for the days life gets in the way
-- **Gems** and a **shop**: heart refills, streak freezes, double-XP boosts, and outfits for Kodo
+- **Gems** and a **shop**: streak freezes, double-XP boosts, and outfits for Kodo
 - **Daily quests** plus a **monthly challenge**
+- **Friends** (with a free account): add friends by username, keep a streak together, and send each other gems
 - **Weekly leagues** across ten tiers, from Bit to Yottabyte, with promotion and demotion
 - **Achievements** with multiple levels each
 - **Legendary lessons**: a harder, typed, three-strikes rerun of any lesson you have finished
