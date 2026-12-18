@@ -43,6 +43,9 @@
     if (last && !last.seen && !document.querySelector('.modal')) { last.seen = true; K.save(); ui.modal(K.views.leagueResult(last)); }
   };
   const go = (to) => { route = to; ui.closeModal(); K.render(); };
+  /* the map is drawn differently on a phone-width window, so redraw when the window crosses that width */
+  let wasNarrow = K.views.narrow();
+  window.addEventListener('resize', () => { const n = K.views.narrow(); if (n !== wasNarrow) { wasNarrow = n; if (route === 'learn' && !K.inLesson() && !document.querySelector('.modal')) K.render(); } });
 
   /* ---------- actions ---------- */
   const A = {
@@ -59,22 +62,28 @@
     start: (d) => { ui.closeModal(); K.startLesson({ course: K.S.course, unit: Number(d.u || 0), lesson: Number(d.l || 0), mode: d.mode }); },
     jump: (d) => {
       const u = Number(d.u);
-      ui.modal('<div class="center">' + K.mascot('think', 120) + '<h2>Jump to unit ' + (u + 1) + '?</h2><p class="muted">Pass a 12-question test on everything before it. Three mistakes and the test ends. No hearts are used.</p><div class="row center"><button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="start" data-mode="jump" data-u="' + u + '">Start the test</button></div></div>');
+      ui.modal('<div class="center">' + K.mascot('think', 120) + '<h2>Jump to unit ' + (u + 1) + '?</h2><p class="muted">Pass a short test on the units you would skip. Three mistakes and the test ends. No hearts are used.</p><div class="row center"><button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="start" data-mode="jump" data-u="' + u + '">Start the test</button></div></div>');
     },
     chest: (d) => {
       const u = Number(d.u); const st = K.cs();
-      if (st.chests[u]) { ui.toast('You already opened this chest.'); return; }
+      if (st.chests['u' + u]) { ui.toast('You already opened this chest.'); return; }
       if (!K.unitDone(K.S.course, u)) { ui.toast('Finish every lesson in this unit to open the chest.'); return; }
       const gems = 20 + Math.floor(Math.random() * 31);
-      st.chests[u] = 1; K.S.gems += gems; K.S.stats.chests++; K.checkAch(); K.save(true); K.sfx('chest');
+      st.chests['u' + u] = 1; K.S.gems += gems; K.S.stats.chests++; K.checkAch(); K.save(true); K.sfx('chest');
       ui.modal('<div class="center"><div class="chest-big">' + K.icon('chest') + '</div><h2>Unit complete!</h2><p>You found <b>' + gems + ' gems</b> in the chest.</p><button class="btn primary" data-act="close-modal">Collect</button></div>');
       K.render();
     },
-    'pick-course': (d) => { K.S.course = d.id; K.cs(d.id); K.save(true); go('learn'); },
+    'pick-course': (d) => { if (!K.courses[d.id]) return; K.S.course = d.id; K.cs(d.id); K.save(true); go('learn'); },
+    sec: (d) => { K.views.sec = { cid: K.S.course, i: Number(d.i) }; K.render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; },
+    place: (d) => {
+      const s = Number(d.s); const cid = K.S.course;
+      if (!s) { K.place(cid, 0); K.save(true); K.views.sec = null; K.render(); return; }
+      K.startLesson({ course: cid, mode: 'place', section: s, unit: 0, lesson: 0 });
+    },
     claim: (d) => { const g = K.claimQuest(Number(d.i)); if (g) { K.checkAch(); K.save(true); K.sfx('chest'); ui.toast('+' + g + ' gems'); K.render(); } },
     'claim-month': () => {
       const m = K.S.month; if (m.claimed || m.done < K.MONTH_TARGET) return;
-      m.claimed = true; K.S.gems += 300; K.save(true); K.sfx('chest'); ui.toast('Monthly badge earned! +300 gems'); K.render();
+      m.claimed = true; K.S.gems += 300; K.S.stats.months = (K.S.stats.months || 0) + 1; K.checkAch(); K.save(true); K.sfx('chest'); ui.toast('Monthly badge earned! +300 gems'); K.render();
     },
     buy: (d) => {
       const err = K.buy(d.what);
@@ -134,6 +143,7 @@
       const run = async () => { const r = await K.cloud.friendRemove(d.h); ui.toast(r.error || (d.sent ? 'Request withdrawn.' : 'Friend removed.')); K.render(); };
       if (d.sent) run(); else ui.confirm('Remove ' + (d.n || 'this friend') + '?', 'Your streak together ends. You can add each other again later.', 'Remove friend', run);
     },
+    'soc-view': (d) => { const h = K.views.friendModal(d.h); if (h) ui.modal(h, 'wide'); },
     'soc-gift-open': (d) => { const h = K.views.giftModal(d.h); if (h) ui.modal(h); },
     'soc-gift': async (d) => {
       const say = (m) => { const el = $('gift-msg'); if (el) el.textContent = m; };
@@ -177,9 +187,12 @@
       const r = await K.cloud.deleteAccount();
       ui.toast(r.error ? 'Could not delete the account: ' + r.error : 'Account deleted.'); K.render();
     }),
-    reset: () => ui.confirm('Reset all progress?', 'This erases your streak, XP, gems and every lesson on this computer' + (K.cloud && K.cloud.user() ? ' and in your online save' : '') + '. It cannot be undone.', 'Erase everything', () => {
-      K.resetAll(); ob = { step: 0, data: { name: '', course: null, goal: 20 } }; route = 'learn'; K.render();
-    }),
+    reset: () => {
+      const cid = K.S.course; const name = K.courses[cid].name;
+      ui.confirm('Reset ' + name + ' progress?', 'This erases your ' + name + ' lessons, chests and legendary marks on this computer' + (K.cloud && K.cloud.user() ? ' and in your online save' : '') + '. Your other languages, XP, streak, gems and badges are kept. It cannot be undone.', 'Reset ' + name, () => {
+        K.resetCourse(cid); K.views.sec = null; route = 'learn'; K.render(); ui.toast(name + ' is back at the start.');
+      });
+    },
     'ob-next': () => { ob.step++; K.render(); },
     'ob-name': () => { const v = $('ob-name').value.trim(); if (!v) { ui.toast('Kodo needs something to call you.'); return; } ob.data.name = v.slice(0, 20); ob.step++; K.render(); },
     'ob-course': (d) => { ob.data.course = d.id; K.sfx('tap'); K.render(); },

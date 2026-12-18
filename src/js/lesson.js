@@ -13,13 +13,14 @@
     K.tickHearts();
     if (usesHearts(opts.mode) && K.S.hearts <= 0) { K.ui.noHearts(); return; }
     const st = K.cs(opts.course);
-    const key = opts.unit + '.' + opts.lesson;
+    const key = K.lessonKey(opts.unit, opts.lesson);
     opts.attempt = opts.mode === 'lesson' ? (st.done[key] || 0) : Math.floor(Math.random() * 1e6);
     const queue = K.buildLesson(opts);
-    if (!queue.length) { K.ui.toast('Nothing to practise here yet. Finish a lesson first!'); return; }
+    if (!queue.length) { K.ui.toast('Nothing to practise here yet. Finish a lesson first.'); return; }
     L = {
       o: opts, queue: queue, total: queue.length, i: 0, done: 0, mistakes: 0, combo: 0, bestCombo: 0, correct: 0,
-      lives: 3, start: K.now(), phase: 'answer', sel: null, view: null, end: opts.mode === 'speed' ? K.now() + 60000 : 0
+      lives: 3, start: K.now(), phase: 'answer', sel: null, view: null, end: opts.mode === 'speed' ? K.now() + 60000 : 0,
+      marks: [], cards: 0, seen: [], wrongBy: {}
     };
     el().hidden = false; document.body.classList.add('in-lesson');
     prepare(); render();
@@ -35,7 +36,7 @@
   const cur = () => L.queue[L.i];
 
   function prepare() {
-    const e = cur(); L.sel = null; L.phase = 'answer';
+    const e = cur(); L.sel = null; L.phase = e.type === 'card' ? 'card' : 'answer';
     const v = L.view = {};
     if (e.options) v.options = e.type === 'tf' ? e.options.slice() : K.shuffle(e.options);
     if (e.type === 'arrange') {
@@ -52,6 +53,7 @@
 
   const hasAnswer = () => {
     const e = cur(); const v = L.view;
+    if (e.type === 'card') return true;
     if (e.type === 'arrange') return v.picked.length > 0;
     if (e.type === 'type') return v.text.trim().length > 0;
     if (e.type === 'match') return false;
@@ -64,6 +66,7 @@
     if (m === 'lesson') return '<div class="l-hearts" title="Unlimited hearts">' + K.icon('heart') + '<b>&infin;</b></div>';
     if (usesLives(m)) return '<div class="l-hearts gold">' + K.icon('heart') + '<b>' + L.lives + '</b></div>';
     if (m === 'speed') return '<div class="l-hearts time">' + K.icon('clock') + '<b id="l-time">' + K.dur(L.end - K.now()) + '</b></div>';
+    if (m === 'place') return '<div class="l-hearts free">' + K.icon('arrow') + '<b>Placement</b></div>';
     return '<div class="l-hearts free">' + K.icon('dumbbell') + '<b>Practice</b></div>';
   };
   function paintTimer() { const t = document.getElementById('l-time'); if (t) t.textContent = K.dur(L.end - K.now()); }
@@ -71,8 +74,18 @@
   const TITLES = { mcq: 'Choose the right answer', output: 'Read the code', blank: 'Complete the code', arrange: 'Build the code', match: 'Tap the matching pairs', tf: 'True or false?', bug: 'Find the bug', type: 'Type the code' };
   const looksLikeCode = (s) => s.length < 48 && /[(){}\[\];=<>_.:$#\/\\"']|^\S+$/.test(s) && !/^[A-Z][a-z]+ [a-z]+ [a-z]+/.test(s);
 
+  /* what a course calls the result of running an example */
+  const showsLabel = (cid) => { const a = (K.courses[cid] || {}).ask || ''; return /produce/.test(a) ? 'On the page' : /return/.test(a) ? 'Result' : 'Output'; };
+  function cardHtml(e, small) {
+    let h = '<div class="teach' + (small ? ' small' : '') + '"><h2 class="teach-h">' + K.h(e.title) + '</h2>';
+    (e.text || []).forEach((p) => { h += '<p>' + K.h(p) + '</p>'; });
+    if (e.code) h += '<div class="demo">' + K.codeBlock(e.code, e.style || (K.courses[e.cid] || {}).cm) + (e.shows ? '<div class="demo-out"><span>' + showsLabel(e.cid) + '</span><pre>' + K.h(e.shows) + '</pre></div>' : '') + '</div>';
+    return h + '</div>';
+  }
+
   function body() {
     const e = cur(); const v = L.view; const lock = L.phase === 'feedback';
+    if (e.type === 'card') return cardHtml(e, false);
     let h = '<h2 class="ex-prompt">' + K.h(e.prompt) + '</h2>';
     h += '<p class="ex-how">' + (L.o.mode === 'legend' ? K.icon('crown') + ' Legendary &middot; ' : '') + '<span id="ex-kind">' + TITLES[e.type] + '</span></p>';
     if (e.type === 'mcq' || e.type === 'output' || e.type === 'tf') {
@@ -123,6 +136,7 @@
 
   function footer() {
     const e = cur();
+    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="muted">Read this, then carry on. Questions about it come next.</span><span class="grow"></span><button class="btn primary" id="l-next" data-act="l-next">Continue</button></div></div>';
     if (L.phase === 'answer') {
       const skip = e.type === 'match' ? '' : '<button class="btn ghost" data-act="l-skip">Skip</button>';
       return '<div class="l-foot"><div class="l-foot-in">' + skip + '<span class="grow"></span>' +
@@ -145,45 +159,57 @@
       '<span class="grow"></span><button class="btn ' + (ok ? 'success' : 'danger') + '" id="l-next" data-act="l-next">Continue</button></div></div>';
   }
 
-  /* where on the course this session sits: the control number is the one printed on the map */
-  function where() {
-    const o = L.o; const c = K.courses[o.course];
-    if ((o.mode === 'lesson' || o.mode === 'legend') && c && c.units[o.unit]) return 'Control ' + (o.unit * K.LESSONS_PER_UNIT + o.lesson + 1) + ' &middot; ' + K.h(c.units[o.unit].t) + (o.mode === 'legend' ? ' &middot; Legendary' : '');
-    return ({ jump: 'Skip test', practice: 'Unit rewind', mistakes: 'Mistakes review', speed: 'Speed round' }[o.mode] || 'Practice') + (c ? ' &middot; ' + K.h(c.name) : '');
+  const MODE_NAMES = { jump: 'Skip test', practice: 'Unit rewind', mistakes: 'Mistakes review', speed: 'Speed round', place: 'Placement check' };
+  const inCourse = () => { const o = L.o; const c = K.courses[o.course]; return (o.mode === 'lesson' || o.mode === 'legend') && c && c.units[o.unit]; };
+
+  /* The control card: one box per step, punched as the learner goes. A box with a line in it is a teaching card. */
+  function punchCard() {
+    let h = '<div class="punch" role="img" aria-label="Step ' + Math.min(L.i + 1, L.queue.length) + ' of ' + L.queue.length + '">';
+    L.queue.forEach((e, i) => {
+      const m = L.marks[i]; const cls = i === L.i && L.phase !== 'done' ? ' now' : m === 'ok' ? ' ok' : m === 'bad' ? ' bad' : m === 'read' ? ' read' : '';
+      h += '<i class="pb' + (e.type === 'card' ? ' card' : '') + cls + '"></i>';
+    });
+    return h + '</div>';
   }
 
   function render() {
     if (!L) return;
-    const pct = Math.round(100 * L.done / Math.max(1, L.total));
+    const o = L.o; const c = K.courses[o.course]; const e = cur();
+    const n = inCourse() ? K.lessonNo(o.course, o.unit, o.lesson) : 0;
+    const title = inCourse() ? K.lessonTitle(o.course, o.unit, o.lesson) : MODE_NAMES[o.mode] || 'Practice';
+    const sub = inCourse() ? 'Unit ' + (o.unit + 1) + ' &middot; ' + K.h(c.units[o.unit].t) + (o.mode === 'legend' ? ' &middot; Legendary' : '') : (c ? K.h(c.name) : '');
+    const tip = L.phase === 'card' ? 'New idea. Take your time.' : L.seen.length ? 'Not sure? The cards from this lesson are one click away.' : o.mode === 'place' ? 'Answer what you can. Skip what you have not met.' : 'Number keys pick an answer. Enter checks it.';
     el().innerHTML =
-      '<div class="l-top"><button class="iconbtn" data-act="l-quit" title="Quit">' + K.icon('x') + '</button>' +
-      '<div class="l-mid"><div class="l-meta"><span>' + where() + '</span><span>' + (L.combo >= 3 ? '<b class="l-combo">' + L.combo + ' in a row</b>' : '') +
-      (L.o.mode === 'speed' ? '' : Math.min(L.done + 1, L.total) + ' of ' + L.total) + '</span></div>' +
-      '<div class="l-bar"><i style="width:' + pct + '%"></i></div></div>' + heartsHtml() + '</div>' +
-      '<div class="l-body"><div class="l-card">' + body() + '</div></div>' + footer();
+      '<aside class="l-rail"><button class="l-quit" data-act="l-quit">' + K.icon('x') + '<span>Leave</span></button>' +
+      '<div class="l-id">' + (n ? '<b class="l-no">' + n + '</b>' : '') + '<div><h1>' + K.h(title) + '</h1><p>' + sub + '</p></div></div>' +
+      (o.mode === 'speed' ? '' : '<div class="l-steps"><div class="l-steps-h"><span>Control card</span><span>' + Math.min(L.i + 1, L.queue.length) + ' of ' + L.queue.length + '</span></div>' + punchCard() + '</div>') +
+      '<div class="l-state">' + heartsHtml() + (L.combo >= 3 ? '<b class="l-combo">' + L.combo + ' in a row</b>' : '') + '</div>' +
+      '<div class="l-help">' + K.mascot(L.phase === 'card' ? 'think' : 'idle', 64) + '<div><p>' + tip + '</p>' + (L.seen.length && L.phase !== 'card' ? '<button class="link" data-act="l-recap">Show the cards again</button>' : '') + '</div></div></aside>' +
+      '<div class="l-main"><div class="l-body"><div class="l-card' + (e.type === 'card' ? ' is-card' : '') + '">' + body() + '</div></div>' + footer() + '</div>';
     const t = document.getElementById('type-in');
     if (t && L.phase === 'answer') { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
   }
 
   function grade(ok, skipped) {
     const e = cur();
-    L.phase = 'feedback';
+    L.phase = 'feedback'; L.marks[L.i] = ok ? 'ok' : 'bad';
     if (ok) {
       L.correct++; L.combo++; L.bestCombo = Math.max(L.bestCombo, L.combo); L.done++;
       K.S.stats.correct++; K.questEvent('correct', 1); K.questEvent('combo', L.combo);
       K.S.stats.bestCombo = Math.max(K.S.stats.bestCombo, L.combo);
-      if (L.o.mode === 'mistakes') K.S.mistakes = K.S.mistakes.filter((m) => m.id !== e.id);
+      if (L.o.mode === 'mistakes') { K.S.mistakes = K.S.mistakes.filter((m) => m.id !== e.id); K.S.stats.fixed = (K.S.stats.fixed || 0) + 1; }
       L.last = { ok: true, msg: K.pick(PRAISE) };
       K.sfx('correct');
     } else {
       L.mistakes++; L.combo = 0; K.S.stats.wrong++;
-      if (e.type !== 'match' && !K.S.mistakes.some((m) => m.id === e.id)) {
+      if (L.o.mode === 'place') L.wrongBy[e.sec] = (L.wrongBy[e.sec] || 0) + 1;
+      else if (e.type !== 'match' && !K.S.mistakes.some((m) => m.id === e.id)) {
         const copy = Object.assign({}, e); delete copy.style;
         K.S.mistakes.unshift(copy); K.S.mistakes = K.S.mistakes.slice(0, 60);
       }
       if (usesHearts(L.o.mode)) K.loseHeart();
       if (usesLives(L.o.mode)) L.lives--;
-      if (L.o.mode === 'speed' || L.o.mode === 'mistakes') L.done++; else L.requeue = true;
+      if (L.o.mode === 'speed' || L.o.mode === 'mistakes' || L.o.mode === 'place') L.done++; else L.requeue = true;
       L.last = { ok: false, msg: skipped ? 'Skipped.' : K.pick(OOPS) };
       K.sfx('wrong');
     }
@@ -201,8 +227,9 @@
   }
 
   function next() {
-    if (!L || L.phase !== 'feedback') return;
+    if (!L || (L.phase !== 'feedback' && L.phase !== 'card')) return;
     const e = cur();
+    if (L.phase === 'card') { L.marks[L.i] = 'read'; L.cards++; L.done++; L.seen.push(e); L.i++; if (L.i >= L.queue.length) { finish(); return; } prepare(); render(); return; }
     if (usesHearts(L.o.mode) && K.S.hearts <= 0 && !L.last.ok) { fail('hearts'); return; }
     if (usesLives(L.o.mode) && L.lives <= 0) { fail('lives'); return; }
     if (L.requeue) { L.requeue = false; L.queue.push(Object.assign({}, e)); }
@@ -242,30 +269,48 @@
     else if (o.mode === 'speed') xp = Math.min(30, L.correct * 2);
     else if (o.mode === 'mistakes') xp = 5 + Math.min(10, L.correct);
 
-    const key = o.unit + '.' + o.lesson;
-    if (o.mode === 'lesson') { const first = !st.done[key]; st.done[key] = (st.done[key] || 0) + 1; if (!first) xp = Math.max(5, Math.round(xp / 2)); }
+    const key = K.lessonKey(o.unit, o.lesson); const review = o.mode === 'lesson' && o.lesson >= K.written(o.course, o.unit); let first = false;
+    if (review) xp += 5;
+    if (o.mode === 'place') xp = 0;
+    if (o.mode === 'lesson') { first = !st.done[key]; st.done[key] = (st.done[key] || 0) + 1; st.placed = 1; if (!first) xp = Math.max(5, Math.round(xp / 2)); }
     if (xp > 0 && K.boostOn()) xp *= 2;
     if (o.mode === 'legend' && !st.legend[key]) { st.legend[key] = 1; S.stats.legend++; gems += 20; }
-    if (o.mode === 'jump') K.markJump(o.course, o.unit);
+    if (o.mode === 'jump') { K.markJump(o.course, o.unit); st.placed = 1; }
+    let placedAt = -1;
+    if (o.mode === 'place') { placedAt = K.placementResult(o.section, L.wrongBy); K.place(o.course, placedAt); }
     if (o.mode === 'practice' || o.mode === 'mistakes') K.gainHeart(1);
 
     const streakUp = xp > 0 ? K.bumpStreak() : false;
     if (xp > 0) K.addXp(xp, o.course);
     S.gems += gems;
-    S.stats.lessons++; S.stats.ms += ms;
+    if (o.mode !== 'place') S.stats.lessons++;
+    S.stats.ms += ms;
+    if (o.mode !== 'place') K.track({ mode: o.mode, review: review, first: first, ms: ms, perfect: perfect, answered: answered, correct: L.correct, cards: L.cards });
     if (perfect && answered > 0) { S.stats.perfect++; K.questEvent('perfect', 1); }
-    K.questEvent('lessons', 1); K.questEvent('time', ms / 60000);
+    if (o.mode !== 'place') K.questEvent('lessons', 1);
+    K.questEvent('time', ms / 60000);
+    const had = Object.assign({}, S.badges);
     const newAch = K.checkAch();
+    const newBadges = K.allBadges().filter((b) => S.badges[b.id] && !had[b.id]);
     K.save(true); K.sfx('done');
 
-    const titles = { lesson: perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
+    const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
     /* the finished control: its circle draws itself around Kodo, numbered as on the course */
-    const ctl = (o.mode === 'lesson' || o.mode === 'legend') && o.unit != null && o.lesson != null ? '<b>' + (o.unit * K.LESSONS_PER_UNIT + o.lesson + 1) + '</b>' : '';
+    const ctl = (o.mode === 'lesson' || o.mode === 'legend') && o.unit != null && o.lesson != null ? '<b>' + K.lessonNo(o.course, o.unit, o.lesson) + '</b>' : '';
     let extra = '';
     if ((o.mode === 'practice' || o.mode === 'mistakes') && !K.unlimitedHearts()) extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
     if (gems) extra += '<p class="note">' + K.icon('gem') + ' +' + gems + ' gems for going legendary.</p>';
     if (K.boostOn() && xp > 0) extra += '<p class="note">' + K.icon('bolt') + ' Double XP boost applied.</p>';
     newAch.forEach((n) => { extra += '<p class="note gold">' + K.icon(n.a.icon) + ' Achievement: ' + K.h(n.a.name) + ' level ' + n.lv + ' (+20 gems)</p>'; });
+    if (newBadges.length) extra += '<div class="newbadges">' + newBadges.slice(0, 4).map((b) => K.views.badgeTile(b, true)).join('') + '</div><p class="note">New badge' + (newBadges.length > 1 ? 's' : '') + ' on your profile' + (newBadges.length > 4 ? ', and ' + (newBadges.length - 4) + ' more' : '') + '.</p>';
+    if (o.mode === 'place') {
+      const c = K.courses[o.course]; const sec = c.sections[placedAt];
+      L.phase = 'done'; L.after = { streakUp: false };
+      el().innerHTML = '<div class="l-end">' + K.mascot(placedAt > 0 ? 'cheer' : 'happy', 150) + '<h1>' + (placedAt > 0 ? 'You start at section ' + (placedAt + 1) : 'You start at the beginning') + '</h1><p class="muted">' +
+        (placedAt > 0 ? 'Everything before <b>' + K.h(sec.t) + '</b> is marked as done. You can still open any earlier lesson to practise it.' : 'A few of the early questions were new to you, so the course starts from lesson 1. Nothing is skipped, and nothing is assumed.') + '</p>' + extra +
+        '<div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Go to the map</button></div></div>';
+      return;
+    }
 
     L.phase = 'done'; L.after = { streakUp: streakUp };
     el().innerHTML = '<div class="l-end"><div class="endmark">' + K.mascot('cheer', 150) + ctl + '</div><h1>' + titles[o.mode] + '</h1>' +
@@ -293,6 +338,7 @@
     else if (act === 'l-skip') { if (L.phase === 'answer') grade(false, true); }
     else if (act === 'l-quit') K.ui.confirm('Quit this session?', 'You will lose the progress you made in it.', 'Quit', () => close(), 'Keep learning');
     else if (act === 'l-close') close();
+    else if (act === 'l-recap') { if (L.seen.length) K.ui.modal('<div class="recap">' + L.seen.map((c) => cardHtml(c, true)).join('') + '</div><div class="row end"><button class="btn primary" data-act="close-modal">Back to the question</button></div>', 'wide'); }
     else if (act === 'l-after') { if (L.after && L.after.streakUp) { L.after.streakUp = false; streakScreen(); } else close(); }
     else if (act === 'l-refill') {
       const err = K.buy('refill');
@@ -347,6 +393,7 @@
     }
     return false;
   };
+  K.cardHtml = cardHtml;
   K.inLesson = () => !!L;
   K.lessonPeek = () => (L && L.phase === 'answer' ? cur() : null);
 })(window.K);

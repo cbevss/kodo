@@ -273,6 +273,38 @@ grant usage, select on all sequences in schema public to service_role;
 
 -- Creates or renames the caller's public profile. Returns {"ok": true, "handle": "..."} or
 -- {"ok": false, "error": "taken"} when someone else has that username.
+-- What a profile shows friends: the languages being learned (with percent done) and how many badges are held.
+alter table public.profiles add column if not exists courses jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists badges integer not null default 0;
+
+create or replace function public.profile_share(p_courses jsonb, p_badges integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_courses jsonb;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  -- rebuild the list from scratch so nothing but short ids and whole percentages is stored
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'p', x.p)), '[]'::jsonb) into v_courses
+  from (
+    select left(e ->> 'id', 20) as id,
+           greatest(0, least(100, case when (e ->> 'p') ~ '^[0-9]{1,3}$' then (e ->> 'p')::integer else 0 end)) as p
+    from jsonb_array_elements(case when jsonb_typeof(p_courses) = 'array' then p_courses else '[]'::jsonb end) e
+    where jsonb_typeof(e) = 'object' and (e ->> 'id') ~ '^[a-z0-9]{1,20}$'
+    limit 40
+  ) x;
+  update public.profiles set courses = v_courses, badges = greatest(0, least(coalesce(p_badges, 0), 10000)), updated_at = now()
+  where user_id = v_uid;
+  return jsonb_build_object('ok', found);
+end;
+$$;
+
 create or replace function public.profile_set(p_handle text, p_name text, p_outfit text)
 returns jsonb
 language plpgsql
@@ -504,7 +536,7 @@ begin
   select jsonb_build_object('handle', p.handle, 'name', p.name) into v_profile from public.profiles p where p.user_id = v_uid;
 
   select coalesce(jsonb_agg(jsonb_build_object(
-           'handle', p.handle, 'name', p.name, 'outfit', p.outfit, 'xp', p.xp,
+           'handle', p.handle, 'name', p.name, 'outfit', p.outfit, 'xp', p.xp, 'courses', p.courses, 'badges', p.badges,
            'streak', case when p.streak_day >= p_day - 1 then p.streak else 0 end,
            'today', exists (select 1 from public.activity a where a.user_id = p.user_id and a.day = p_day),
            'together', case when f.streak_day >= p_day - 1 then f.streak else 0 end,
@@ -535,12 +567,14 @@ end;
 $$;
 
 revoke all on function public.profile_set(text, text, text) from public, anon;
+revoke all on function public.profile_share(jsonb, integer) from public, anon;
 revoke all on function public.friend_request(text) from public, anon;
 revoke all on function public.friend_respond(text, boolean) from public, anon;
 revoke all on function public.friend_remove(text) from public, anon;
 revoke all on function public.gift_send(text, integer) from public, anon;
 revoke all on function public.social_sync(date, boolean, integer, integer, text, text) from public, anon;
 grant execute on function public.profile_set(text, text, text) to authenticated;
+grant execute on function public.profile_share(jsonb, integer) to authenticated;
 grant execute on function public.friend_request(text) to authenticated;
 grant execute on function public.friend_respond(text, boolean) to authenticated;
 grant execute on function public.friend_remove(text) to authenticated;

@@ -5,14 +5,38 @@
 
   /* ---------- the map ----------
      Each unit is one map sheet, 640 by 230. The terrain is drawn from a seed so a unit always looks the same;
-     the course (start triangle, four controls, finish) is overprinted on top, as on an orienteering map. */
-  const MW = 640; const MH = 230;
+     the course (start triangle, five controls, finish) is overprinted on top, as on an orienteering map. */
+  /* the sheet is 640 wide on a desktop and 360 on a phone, where the course zigzags straight down the map, one control to a step */
+  let MW = 640; const MH0 = 230; const ROW = 190; const NW = 360; const NSTEP = 88; const NPAD = 56;
+  V.narrow = () => typeof window !== 'undefined' && window.innerWidth <= 700;
   const ROUTES = [
-    [[58, 172], [170, 92], [290, 148], [404, 84], [506, 148], [588, 86]],
-    [[58, 66], [162, 148], [284, 84], [386, 150], [496, 92], [588, 150]],
-    [[54, 120], [152, 84], [264, 138], [366, 84], [476, 150], [588, 88]],
-    [[58, 178], [178, 150], [262, 84], [386, 124], [488, 84], [584, 142]]
+    [[48, 172], [136, 96], [232, 150], [326, 84], [420, 146], [512, 86], [592, 146]],
+    [[48, 66], [134, 148], [230, 86], [324, 150], [420, 90], [512, 150], [592, 92]],
+    [[46, 120], [128, 84], [224, 140], [318, 84], [414, 148], [508, 96], [592, 150]],
+    [[48, 178], [140, 150], [222, 84], [320, 128], [412, 82], [506, 140], [590, 90]]
   ];
+  /* A unit with more lessons than one row holds gets a taller sheet, and its course runs down the map in rows,
+     left to right and then back again. n is the number of lessons on the map, review included. */
+  const sheetH = (n, nar) => (nar ? NPAD * 2 + (n + 1) * NSTEP : MH0 + (rowsFor(n) - 1) * ROW);
+  const rowsFor = (n, nar) => (nar ? Math.max(1, Math.round((NPAD * 2 + (n + 1) * NSTEP) / 330)) : n + 2 <= 7 ? 1 : Math.ceil((n + 2) / 6));
+  const route = (ui, n, nar) => {
+    const M = n + 2; const rows = rowsFor(n, nar); const pts = [];
+    if (nar) {
+      const r = K.rng('route:n:' + ui + ':' + n);
+      const flip = ui % 2;
+      for (let i = 0; i < M; i++) pts.push([Math.round(((i + flip) % 2 ? NW - 96 : 96) + (r() - .5) * 36), Math.round(NPAD + i * NSTEP + (r() - .5) * 10)]);
+      return pts;
+    }
+    if (rows === 1 && M === 7) return ROUTES[ui % ROUTES.length];
+    const r = K.rng('route:' + ui + ':' + n); const per = Math.ceil(M / rows);
+    for (let i = 0; i < M; i++) {
+      const row = Math.floor(i / per); const col = i % per; const back = row % 2 === 1;
+      const t = per > 1 ? col / (per - 1) : 0; const x = 52 + (back ? 1 - t : t) * (MW - 104);
+      const high = (col + row + ui) % 2 === 0; const y = row * ROW + (high ? 84 : 150) + (r() - .5) * 16;
+      pts.push([Math.round(x), Math.round(y)]);
+    }
+    return pts;
+  };
   const f1 = (n) => n.toFixed(1);
   const loop = (pts) => {
     const n = pts.length; const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -26,7 +50,8 @@
     for (let i = 0; i < 26; i++) { const t = i / 26 * 6.2832; const R = rad * (1 + wob * Math.sin(sh.n1 * t + sh.p1) + wob * .55 * Math.sin(sh.n2 * t + sh.p2)); pts.push([cx + R * Math.cos(t) * sh.sx, cy + R * Math.sin(t)]); }
     return loop(pts);
   };
-  const terrain = (seed, P) => {
+  const terrain = (seed, P, H, nrows) => {
+    const MH = H || MH0; const rows = nrows || 1; const band = MH / rows;
     const r = K.rng('map:' + seed); let h = '';
     /* of eight candidate spots take the one farthest from every control, so no pond sits under a circle */
     const at = () => {
@@ -39,15 +64,17 @@
       return best;
     };
     let p = at(); h += '<path class="m-open" d="' + blob(shape(r), p[0], p[1], 34 + r() * 22, .22) + '"/>';
-    for (let i = 0; i < 3; i++) { p = at(); h += '<path class="' + (i ? 'm-veg' : 'm-veg2') + '" d="' + blob(shape(r), p[0], p[1], 30 + r() * 34, .26) + '"/>'; }
+    for (let i = 0; i < 3 * rows; i++) { p = at(); h += '<path class="' + (i % 3 ? 'm-veg' : 'm-veg2') + '" d="' + blob(shape(r), p[0], p[1], 30 + r() * 34, .26) + '"/>'; }
     p = at(); h += '<path class="m-water" d="' + blob(shape(r), p[0], p[1], 16 + r() * 16, .2) + '"/>';
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 3 * rows; k++) {
       p = at(); const sh = shape(r); const rings = 4 + Math.floor(r() * 3); const step = 15 + r() * 7;
       for (let i = 1; i <= rings; i++) h += '<path class="m-ctr' + (i % 4 === 0 ? ' idx' : '') + '" d="' + blob(sh, p[0], p[1], i * step, .16) + '"/>';
     }
-    let d = ''; const y0 = 30 + r() * (MH - 60); const a = 14 + r() * 18; const ph = r() * 6.28;
-    for (let x = -10; x <= MW + 10; x += 20) d += (d ? 'L' : 'M') + x + ' ' + f1(y0 + a * Math.sin(x / 70 + ph) + a * .4 * Math.sin(x / 23 + ph * 2));
-    h += '<path class="m-path" d="' + d + '"/>';
+    for (let k = 0; k < rows; k++) {
+      let d = ''; const y0 = k * band + 30 + r() * Math.max(20, band - 60); const a = 14 + r() * 18; const ph = r() * 6.28;
+      for (let x = -10; x <= MW + 10; x += 20) d += (d ? 'L' : 'M') + x + ' ' + f1(y0 + a * Math.sin(x / 70 + ph) + a * .4 * Math.sin(x / 23 + ph * 2));
+      h += '<path class="m-path" d="' + d + '"/>';
+    }
     for (let x = 70; x < MW; x += 150) h += '<path class="m-north" d="M' + x + ' 0V' + MH + '"/>';
     return h;
   };
@@ -109,63 +136,106 @@
   /* The control sheet: the current unit's lessons as rows, the same controls as on the map. */
   V.controlSheet = () => {
     const cid = K.S.course; const c = K.courses[cid]; const st = K.cs(cid); const pos = K.position(cid);
+    if (K.needsPlacement(cid)) return '';
     const ui = Math.min(pos.u, c.units.length - 1); const u = c.units[ui];
     let h = '<div class="card"><div class="card-h"><b>Unit ' + (ui + 1) + ': ' + K.h(u.t) + '</b><button class="link" data-act="guide" data-u="' + ui + '">Notes</button></div><div class="sheet-rows">';
-    for (let l = 0; l < K.LESSONS_PER_UNIT; l++) {
-      const done = K.lessonDone(cid, ui, l); const legend = st.legend[ui + '.' + l]; const current = pos.u === ui && pos.l === l;
+    for (let l = 0; l < K.unitLen(cid, ui); l++) {
+      const done = K.lessonDone(cid, ui, l); const legend = st.legend[K.lessonKey(ui, l)]; const current = pos.u === ui && pos.l === l;
       const cls = legend ? 'legend' : done ? 'done' : current ? 'current' : 'locked';
-      const state = legend ? K.icon('crown') + ' Legendary' : done ? K.icon('check') + ' Done' : current ? 'Start' : K.icon('lock') + ' Locked';
-      h += '<button class="srow ' + cls + '" data-act="node" data-u="' + ui + '" data-l="' + l + '"><span class="n">' + (ui * K.LESSONS_PER_UNIT + l + 1) + '</span><span>Lesson ' + (l + 1) + '</span><span class="s">' + state + '</span></button>';
+      const state = legend ? K.icon('crown') : done ? K.icon('check') : current ? 'Start' : K.icon('lock');
+      h += '<button class="srow ' + cls + '" data-act="node" data-u="' + ui + '" data-l="' + l + '"><span class="n">' + K.lessonNo(cid, ui, l) + '</span><span class="t">' + K.h(K.lessonTitle(cid, ui, l)) + '</span><span class="s">' + state + '</span></button>';
     }
-    const open = st.chests[ui]; const ready = K.unitDone(cid, ui) && !open;
-    h += '<button class="srow ' + (open ? 'done' : ready ? 'current' : 'locked') + '" data-act="chest" data-u="' + ui + '"><span class="n">' + K.icon('chest') + '</span><span>Unit chest</span><span class="s">' + (open ? K.icon('check') + ' Opened' : ready ? 'Open it' : K.icon('lock') + ' Finish the unit') + '</span></button>';
+    const open = st.chests['u' + ui]; const ready = K.unitDone(cid, ui) && !open;
+    h += '<button class="srow ' + (open ? 'done' : ready ? 'current' : 'locked') + '" data-act="chest" data-u="' + ui + '"><span class="n">' + K.icon('chest') + '</span><span class="t">Unit chest</span><span class="s">' + (open ? K.icon('check') : ready ? 'Open' : K.icon('lock')) + '</span></button>';
     return h + '</div></div>';
   };
 
+  /* the languages this learner has started, one click apart */
+  V.courseStrip = () => {
+    const S = K.S; const mine = K.order.filter((id) => S.courses[id] || id === S.course);
+    let h = '<div class="cstrip" role="group" aria-label="Your languages">';
+    mine.forEach((id) => {
+      const c = K.courses[id]; const on = id === S.course; const p = Math.round(K.courseProgress(id) * 100);
+      h += '<button class="cchip' + (on ? ' on' : '') + '" data-act="pick-course" data-id="' + id + '"' + (on ? ' aria-current="true"' : '') + '>' + K.badge(c, 26) + '<b>' + K.h(c.name) + '</b><span>' + (K.courseDone(id) ? 'Done' : p + '%') + '</span></button>';
+    });
+    return h + '<button class="cchip add" data-act="go" data-to="courses">' + K.icon('swap') + '<b>Add a language</b></button></div>';
+  };
+
+  /* "How well do you know it?" The answer decides where the course starts. */
+  V.placement = () => {
+    const cid = K.S.course; const c = K.courses[cid];
+    const row = (s, title, text) => '<button class="prow" data-act="place" data-s="' + s + '"><span class="n">' + (s ? s + 1 : 1) + '</span><span class="grow"><b>' + title + '</b><span>' + text + '</span></span><span class="s">' + (s ? 'Take the check' : 'Start') + '</span></button>';
+    let h = V.courseStrip() + '<div class="titleblock">' + K.badge(c, 48) + '<div><h1>How well do you know ' + K.h(c.name) + '?</h1><p>Kodo uses your answer to choose where the course starts. Every answer is fine.</p></div></div><div class="prows">' +
+      row(0, 'I am new to it', 'Start at lesson 1. Nothing is assumed, and every idea is shown before you are asked about it.') +
+      row(1, 'I know a little', 'A 5-question check on section 1. Pass it and you start at section 2, ' + K.h(c.sections[1].t) + '.') +
+      row(2, 'I can write small programs', 'A 10-question check on sections 1 and 2. Pass it and you start at section 3, ' + K.h(c.sections[2].t) + '.') +
+      row(3, 'I use it comfortably', 'A 15-question check on sections 1 to 3. Pass it and you start at section 4, ' + K.h(c.sections[3].t) + '.') + '</div>' +
+      '<p class="muted small">In a check there are no hearts and nothing to lose. Kodo starts you at the first section where more than one answer was wrong.</p><h2>What the course covers</h2><div class="outline">';
+    c.sections.forEach((sec, si) => {
+      h += '<div class="card"><div class="card-h"><b>Section ' + (si + 1) + ': ' + K.h(sec.t) + '</b></div><p class="muted small">' + K.h(sec.d) + '</p><ol start="' + (sec.first + 1) + '">' + sec.units.map((u) => '<li>' + K.h(u.t) + '</li>').join('') + '</ol></div>';
+    });
+    return h + '</div>';
+  };
+
   V.learn = () => {
-    const S = K.S; const cid = S.course; const c = K.courses[cid]; const st = K.cs(cid); const pos = K.position(cid);
-    const N = K.LESSONS_PER_UNIT; const total = c.units.length * N; let doneN = 0;
-    c.units.forEach((u, ui) => { for (let l = 0; l < N; l++) if (K.lessonDone(cid, ui, l)) doneN++; });
-    let h = '<div class="titleblock">' + K.badge(c, 48) + '<div><h1>' + K.h(c.name) + '</h1><p>' + K.h(c.blurb) + '</p></div>' +
-      '<dl class="tb-meta"><div><dt>Lessons done</dt><dd>' + doneN + ' / ' + total + '</dd></div></dl>' +
-      '<button class="btn sm" data-act="go" data-to="courses">' + K.icon('swap') + ' Languages</button></div>';
-    c.units.forEach((u, ui) => {
-      const locked = ui > pos.u; const P = ROUTES[ui % ROUTES.length]; const unitDone = K.unitDone(cid, ui);
+    const S = K.S; const cid = S.course; const c = K.courses[cid];
+    if (K.needsPlacement(cid)) return V.placement();
+    const st = K.cs(cid); const pos = K.position(cid);
+    const nar = V.narrow(); MW = nar ? NW : 640;
+    const total = K.courseLessons(cid); const doneN = K.lessonsDone(cid);
+    const curSec = K.sectionOf(cid, pos.u);
+    if (!V.sec || V.sec.cid !== cid) V.sec = { cid: cid, i: curSec };
+    const si = K.clamp(V.sec.i, 0, c.sections.length - 1); const sec = c.sections[si];
+    let h = V.courseStrip() + '<div class="titleblock">' + K.badge(c, 48) + '<div><h1>' + K.h(c.name) + '</h1><p>' + K.h(c.blurb) + '</p></div>' +
+      '<dl class="tb-meta"><div><dt>Lessons done</dt><dd>' + doneN + ' / ' + total + '</dd></div></dl></div>';
+    h += '<div class="sectabs" role="tablist" aria-label="Sections">';
+    c.sections.forEach((s2, i) => {
+      const done = K.sectionDone(cid, i); let n = 0; let of = 0;
+      s2.units.forEach((u, k) => { const len = K.unitLen(cid, s2.first + k); of += len; for (let l = 0; l < len; l++) if (K.lessonDone(cid, s2.first + k, l)) n++; });
+      h += '<button class="sectab' + (i === si ? ' on' : '') + (done ? ' done' : '') + (i > curSec ? ' ahead' : '') + '" role="tab" aria-selected="' + (i === si) + '" data-act="sec" data-i="' + i + '"><span class="sn">Section ' + (i + 1) + '</span><b>' + K.h(s2.t) + '</b>' + bar(n / of) + '<small>' + (done ? 'Complete' : i > curSec ? 'Not reached' : n + ' of ' + of + ' lessons') + '</small></button>';
+    });
+    h += '</div><div class="sechead"><p>' + K.h(sec.d) + '</p>' + (sec.first > pos.u ? '<button class="btn sm" data-act="jump" data-u="' + sec.first + '">' + K.icon('arrow') + ' Test into this section</button>' : '') + '</div>';
+    sec.units.forEach((u, k) => {
+      const ui = sec.first + k;
+      const locked = ui > pos.u; const N = K.unitLen(cid, ui); const P = route(ui, N, nar); const MH = sheetH(N, nar); const unitDone = K.unitDone(cid, ui);
       const reached = (l) => !locked && (K.lessonDone(cid, ui, l) || (pos.u === ui && pos.l === l));
       let course = startMark(P[0], P[1], locked);
       for (let i = 0; i <= N; i++) course += leg(P[i], P[i + 1], i === 0 ? 17 : 23, i === N ? 31 : 23, i === N ? !unitDone : !reached(i));
       h += '<section class="unit' + (locked ? ' locked' : '') + '"><div class="unit-head"><span class="uno" aria-hidden="true">' + (ui + 1) + '</span><div><h3><span hidden>Unit ' + (ui + 1) + ': </span>' + K.h(u.t) + '</h3><p>' + K.h(u.d) + '</p></div>' +
-        '<div class="unit-btns">' + (locked ? '<button class="btn sm" data-act="jump" data-u="' + ui + '">' + K.icon('arrow') + ' Skip test</button>' : '') +
+        '<div class="unit-btns">' + (locked && ui !== sec.first ? '<button class="btn sm" data-act="jump" data-u="' + ui + '">' + K.icon('arrow') + ' Skip test</button>' : '') +
         '<button class="btn sm" data-act="guide" data-u="' + ui + '">' + K.icon('book') + ' Notes</button></div></div>' +
-        '<div class="sheet"><svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" aria-hidden="true">' + terrain(cid + ':' + ui, P) + course + '</svg>';
+        '<div class="sheet"' + (MH !== MH0 || nar ? ' style="aspect-ratio:' + MW + '/' + MH + '"' : '') + '><svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" aria-hidden="true">' + terrain(cid + ':' + ui, P, MH, rowsFor(N, nar)) + course + '</svg>';
       const place = (pt) => ' style="--x:' + f1(pt[0] / MW * 100) + '%;--y:' + f1(pt[1] / MH * 100) + '%"';
       /* a tag goes above or below, on the side away from the neighbouring controls and inside the sheet */
-      const up = (i) => { const y = P[i][1]; if (y > 152) return true; if (y < 86) return false; const a = P[i - 1]; const b = P[i + 1] || a; return (a[1] + b[1]) / 2 > y; };
+      const up = (i) => { const y = P[i][1]; if (y > MH - 78) return true; if (y < 86) return false; const a = P[i - 1]; const b = P[i + 1] || a; return (a[1] + b[1]) / 2 > y; };
       /* a control number takes the corner farthest from both legs; `not` keeps it off the tag's side */
       const corner = (i, not) => {
         const p = P[i]; const dirs = [P[i - 1], P[i + 1]].filter(Boolean).map((q) => { const dx = q[0] - p[0]; const dy = q[1] - p[1]; const d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; });
         let best = 'ne'; let bs = 9;
-        [['ne', .7, -.7], ['nw', -.7, -.7], ['se', .7, .7], ['sw', -.7, .7]].forEach((k) => {
-          if (not && k[0][0] === not) return;
-          const sc = Math.max.apply(null, dirs.map((v) => v[0] * k[1] + v[1] * k[2]));
-          if (sc < bs) { bs = sc; best = k[0]; }
+        [['ne', .7, -.7], ['nw', -.7, -.7], ['se', .7, .7], ['sw', -.7, .7]].forEach((q) => {
+          if (not && q[0][0] === not) return;
+          const sc = Math.max.apply(null, dirs.map((v) => v[0] * q[1] + v[1] * q[2]));
+          if (sc < bs) { bs = sc; best = q[0]; }
         });
         return best;
       };
       for (let l = 0; l < N; l++) {
-        const pt = P[l + 1]; const done = K.lessonDone(cid, ui, l); const legend = st.legend[ui + '.' + l]; const current = pos.u === ui && pos.l === l;
-        const cls = legend ? ' legend' : done ? ' done' : current ? ' current' : ' locked'; const tagUp = up(l + 1);
+        const pt = P[l + 1]; const done = K.lessonDone(cid, ui, l); const legend = st.legend[K.lessonKey(ui, l)]; const current = pos.u === ui && pos.l === l;
+        const cls = (legend ? ' legend' : done ? ' done' : current ? ' current' : ' locked') + (l >= N - 1 ? ' review' : ''); const tagUp = up(l + 1);
+        const name = K.lessonTitle(cid, ui, l);
         h += '<div class="node-row"' + place(pt) + '>' +
-          '<button class="node' + cls + '" data-act="node" data-u="' + ui + '" data-l="' + l + '" aria-label="Unit ' + (ui + 1) + ' lesson ' + (l + 1) + (legend ? ', legendary' : done ? ', done' : current ? ', start' : ', locked') + '">' +
+          '<button class="node' + cls + '" data-act="node" data-u="' + ui + '" data-l="' + l + '" title="' + K.h(name) + '" aria-label="Unit ' + (ui + 1) + ', ' + K.h(name) + (legend ? ', legendary' : done ? ', done' : current ? ', start' : ', locked') + '">' +
           (legend ? K.icon('crown') : done ? K.icon('check') : current ? K.icon('play') : '') +
-          '<span class="ctl-n ' + corner(l + 1, current ? (tagUp ? 'n' : 's') : '') + '">' + (ui * N + l + 1) + '</span>' +
-          (current ? '<span class="ctl-tag' + (tagUp ? ' up' : '') + '"><span class="tag-fox">' + K.mascot('happy', 46, undefined, 'bob') + '</span>Start lesson ' + (l + 1) + '</span>' : '') + '</button></div>';
+          '<span class="ctl-n ' + corner(l + 1, current ? (tagUp ? 'n' : 's') : '') + '">' + K.lessonNo(cid, ui, l) + '</span>' +
+          (current ? '<span class="ctl-tag' + (nar ? (pt[0] < MW / 2 ? ' side-r' : ' side-l') : tagUp ? ' up' : '') + '"><span class="tag-fox">' + K.mascot('happy', 46, undefined, 'bob') + '</span>' + K.h(name) + '</span>' : '') + '</button></div>';
       }
-      const open = st.chests[ui]; const ready = unitDone && !open;
+      const open = st.chests['u' + ui]; const ready = unitDone && !open;
       h += '<div class="node-row"' + place(P[N + 1]) + '><button class="node chest' + (open ? ' opened' : ready ? ' ready' : ' locked') + '" data-act="chest" data-u="' + ui + '" aria-label="Unit ' + (ui + 1) + ' chest' + (open ? ', opened' : ready ? ', ready to open' : ', locked') + '">' + K.icon(open ? 'check' : 'chest') +
-        (ready ? '<span class="ctl-tag end' + (up(N + 1) ? ' up' : '') + '">Open the chest</span>' : '') + '</button></div></div></section>';
+        (ready ? '<span class="ctl-tag' + (nar ? (P[N + 1][0] < MW / 2 ? ' side-r' : ' side-l') : ' end' + (up(N + 1) ? ' up' : '')) + '">Open the chest</span>' : '') + '</button></div></div></section>';
     });
+    if (si < c.sections.length - 1) h += '<div class="secnext"><button class="btn" data-act="sec" data-i="' + (si + 1) + '">Section ' + (si + 2) + ': ' + K.h(c.sections[si + 1].t) + ' ' + K.icon('arrow') + '</button></div>';
     if (pos.u >= c.units.length) h += '<div class="card finish">' + K.mascot('cheer', 110) + '<div><h3>You finished ' + K.h(c.name) + '</h3><p class="muted">Go legendary on any lesson, keep your streak alive in Practice, or pick up another language.</p></div></div>';
+    MW = 640;
     return h;
   };
 
@@ -175,44 +245,82 @@
     for (let i = 0; i < P.length - 1; i++) course += leg(P[i], P[i + 1], i === 0 ? 17 : 21, i === P.length - 2 ? 27 : 21, false);
     for (let i = 1; i < P.length - 1; i++) course += '<circle class="c-ctl" cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="18"/><text class="c-num" x="' + (P[i][0] + 22) + '" y="' + (P[i][1] - 14) + '">' + i + '</text>';
     const e = P[P.length - 1]; course += '<circle class="c-ctl" cx="' + e[0] + '" cy="' + e[1] + '" r="15"/><circle class="c-ctl" cx="' + e[0] + '" cy="' + e[1] + '" r="23"/>';
-    return '<div class="sheet"><svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" aria-hidden="true">' + terrain('welcome', P) + course + '</svg>' +
-      '<div class="ob-fox" style="--x:' + f1(P[0][0] / MW * 100) + '%;--y:' + f1(P[0][1] / MH * 100) + '%">' + K.mascot('happy', 84, 'none', 'bob') + '</div></div>';
+    return '<div class="sheet"><svg viewBox="0 0 ' + MW + ' ' + MH0 + '" preserveAspectRatio="none" aria-hidden="true">' + terrain('welcome', P) + course + '</svg>' +
+      '<div class="ob-fox" style="--x:' + f1(P[0][0] / MW * 100) + '%;--y:' + f1(P[0][1] / MH0 * 100) + '%">' + K.mascot('happy', 84, 'none', 'bob') + '</div></div>';
   };
 
   V.nodeModal = (ui, l) => {
     const cid = K.S.course; const c = K.courses[cid]; const st = K.cs(cid); const pos = K.position(cid);
-    const done = K.lessonDone(cid, ui, l); const current = pos.u === ui && pos.l === l; const legend = st.legend[ui + '.' + l];
-    let h = '<h2>' + K.h(c.units[ui].t) + '</h2><p class="muted">Unit ' + (ui + 1) + ' &middot; Lesson ' + (l + 1) + ' of ' + K.LESSONS_PER_UNIT + '</p>';
+    const done = K.lessonDone(cid, ui, l); const current = pos.u === ui && pos.l === l; const legend = st.legend[K.lessonKey(ui, l)];
+    const W = K.written(cid, ui); const review = l >= W;
+    let h = '<h2>' + K.h(K.lessonTitle(cid, ui, l)) + '</h2><p class="muted">Unit ' + (ui + 1) + ', ' + K.h(c.units[ui].t) + ' &middot; Lesson ' + (l + 1) + ' of ' + (W + 1) + '</p>';
     if (!done && !current) return h + '<div class="center">' + K.mascot('think', 110) + '</div><p>Finish the lessons before this one to unlock it, or use <b>Skip test</b> on the unit to test out.</p><div class="row end"><button class="btn" data-act="close-modal">Got it</button></div>';
-    h += '<div class="stack">';
-    if (current) h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">Start &middot; +10 XP</button>';
+    if (review) h += '<p>' + W * 3 + ' questions drawn from the ' + W + ' lessons of this unit. Nothing new is introduced.</p>';
     else {
-      h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">Practise again &middot; +5 XP</button>';
+      const cards = K.unitPool(cid, ui).cards.filter((e) => e.li === l);
+      h += '<h4>In this lesson</h4><ul class="covers">' + cards.map((e) => '<li>' + K.h(e.title) + '</li>').join('') + '</ul>';
+    }
+    h += '<div class="stack">';
+    if (current) h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">Start &middot; +' + (review ? 15 : 10) + ' XP</button>';
+    else {
+      h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">' + (review ? 'Review again' : 'Do it again') + ' &middot; +5 XP</button>';
       h += legend ? '<p class="note gold">' + K.icon('crown') + ' This lesson is legendary.</p>'
-        : '<button class="btn gold big" data-act="start" data-mode="legend" data-u="' + ui + '" data-l="' + l + '">' + K.icon('crown') + ' Go legendary &middot; +40 XP</button><p class="muted small">Harder questions, typed answers, only three mistakes allowed. No hearts used.</p>';
+        : '<button class="btn gold big" data-act="start" data-mode="legend" data-u="' + ui + '" data-l="' + l + '">' + K.icon('crown') + ' Go legendary &middot; +40 XP</button><p class="muted small">The same material with typed answers and no teaching cards. Three mistakes ends the run.</p>';
     }
     return h + '</div>';
   };
 
+  /* Notes for a unit: every teaching card, lesson by lesson. */
   V.guide = (ui) => {
-    const c = K.courses[K.S.course]; const u = c.units[ui];
-    let h = '<div class="guide-h">' + K.mascot('think', 84) + '<div><h2>' + K.h(u.t) + '</h2><p>Notes for unit ' + (ui + 1) + '</p></div></div><div class="guide">';
-    (u.tip || []).forEach((t) => { h += t.indexOf('> ') === 0 ? K.codeBlock(t.slice(2).replace(/\n> /g, '\n'), c.cm) : '<p>' + K.h(t) + '</p>'; });
-    if (u.pairs && u.pairs.length) {
-      h += '<h4>Key terms</h4><table class="terms">';
-      u.pairs.forEach((p) => { h += '<tr><td class="mono">' + K.h(p[0]) + '</td><td>' + K.h(p[1]) + '</td></tr>'; });
-      h += '</table>';
-    }
+    const cid = K.S.course; const c = K.courses[cid]; const u = c.units[ui]; const P = K.unitPool(cid, ui);
+    let h = '<div class="guide-h">' + K.mascot('think', 84) + '<div><h2>' + K.h(u.t) + '</h2><p>Notes for unit ' + (ui + 1) + '. Every card from its lessons.</p></div></div><div class="guide">';
+    u.lessons.forEach((L, li) => {
+      h += '<h4>Lesson ' + (li + 1) + ': ' + K.h(L.t) + '</h4>';
+      P.cards.filter((e) => e.li === li).forEach((e) => { h += K.cardHtml(Object.assign({ style: c.cm }, e), true); });
+    });
     return h + '</div><div class="row end"><button class="btn primary" data-act="close-modal">Got it</button></div>';
   };
 
+  /* ---------- badges ---------- */
+  V.badgeTile = (b, earned) => {
+    const c = b.cid ? K.courses[b.cid] : null; const when = K.S.badges && K.S.badges[b.id];
+    const mark = c ? K.badge(c, 34) + '<i class="bmark">' + (b.mark === 'star' ? K.icon('star') : b.mark) + '</i>' : K.icon(b.icon);
+    return '<div class="btile' + (earned ? ' has' : '') + (c ? ' lang' : '') + '" title="' + K.h(b.d) + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b><small>' + K.h(b.d) + '</small></div>';
+  };
+  V.badges = () => {
+    const S = K.S; const all = K.allBadges(); const have = all.filter((b) => S.badges[b.id]).length;
+    let h = '<h2>Badges</h2><p class="muted">' + have + ' of ' + all.length + ' earned. Hover over a badge to see how to earn it.</p>';
+    const groups = []; all.forEach((b) => { if (!groups.includes(b.group)) groups.push(b.group); });
+    groups.forEach((g) => {
+      let list = all.filter((b) => b.group === g);
+      /* language badges: only for languages this learner has opened, so the wall is not mostly locked */
+      if (g === 'Languages') list = list.filter((b) => S.courses[b.cid]);
+      if (!list.length) return;
+      const n = list.filter((b) => S.badges[b.id]).length;
+      list = list.filter((b) => S.badges[b.id]).concat(list.filter((b) => !S.badges[b.id]));
+      h += '<h3 class="bgroup">' + g + ' <span>' + n + ' / ' + list.length + '</span></h3><div class="bgrid">' + list.map((b) => V.badgeTile(b, !!S.badges[b.id])).join('') + '</div>';
+    });
+    const rest = K.order.filter((id) => !S.courses[id]).length;
+    if (rest) h += '<p class="muted small">' + rest * 5 + ' more language badges appear as you start other languages.</p>';
+    return h;
+  };
+  /* the courses a learner is taking or has finished, as shown on a profile */
+  V.courseList = (list) => {
+    if (!list.length) return '<p class="muted">No language started yet.</p>';
+    const row = (x) => { const c = K.courses[x.id]; return c ? '<div class="pcourse">' + K.badge(c, 36) + '<div class="grow"><b>' + K.h(c.name) + '</b>' + bar(x.p / 100) + '</div><span>' + (x.p >= 100 ? K.icon('check') + ' Finished' : x.p + '%') + '</span></div>' : ''; };
+    const done = list.filter((x) => x.p >= 100); const going = list.filter((x) => x.p < 100);
+    return (going.length ? '<h4>Learning</h4>' + going.map(row).join('') : '') + (done.length ? '<h4>Finished</h4>' + done.map(row).join('') : '');
+  };
+  K.myCourses = () => K.order.filter((id) => K.S.courses[id] && (K.S.courses[id].xp > 0 || Object.keys(K.S.courses[id].done).length)).map((id) => ({ id: id, p: Math.round(K.courseProgress(id) * 100) }));
+
   /* ---------- courses ---------- */
   V.courses = () => {
-    let h = '<div class="titleblock"><div><h1>Languages</h1><p>Switch any time. Progress is kept per language.</p></div><dl class="tb-meta"><div><dt>Courses</dt><dd>' + K.order.length + '</dd></div><div><dt>Units each</dt><dd>' + K.courses[K.order[0]].units.length + '</dd></div></dl></div><div class="grid courses">';
+    const c0 = K.courses[K.order[0]];
+    let h = '<div class="titleblock"><div><h1>Languages</h1><p>Switch whenever you like. Each language keeps its own progress.</p></div><dl class="tb-meta"><div><dt>Languages</dt><dd>' + K.order.length + '</dd></div><div><dt>Lessons</dt><dd>' + K.order.reduce((n, id) => n + K.courseLessons(id), 0).toLocaleString('en') + '</dd></div></dl></div><div class="grid courses">';
     K.order.forEach((id) => {
-      const c = K.courses[id]; const p = K.courseProgress(id); const on = K.S.course === id;
+      const c = K.courses[id]; const p = K.courseProgress(id); const on = K.S.course === id; const begun = K.S.courses[id] && !K.needsPlacement(id);
       h += '<button class="course' + (on ? ' on' : '') + '" data-act="pick-course" data-id="' + id + '">' + K.badge(c, 54) + '<b>' + K.h(c.name) + '</b><span>' + K.h(c.blurb) + '</span>' +
-        (K.S.courses[id] ? bar(p) + '<small>' + Math.round(p * 100) + '% complete</small>' : '<small>Not started</small>') + '</button>';
+        (begun ? bar(p) + '<small>' + (K.courseDone(id) ? 'Finished' : Math.round(p * 100) + '% complete') + '</small>' : '<small>Not started</small>') + '</button>';
     });
     return h + '</div>';
   };
@@ -224,10 +332,11 @@
     const earns = K.unlimitedHearts() ? '' : ' Earns a heart.';
     let h = '<div class="titleblock"><div><h1>Practice</h1><p>Sharpen what you already know.' + (K.unlimitedHearts() ? '' : ' Practice never costs hearts.') + '</p></div></div>';
     h += row('target', 'var(--bad)', 'Mistakes review', n ? n + ' exercise' + (n > 1 ? 's' : '') + ' you got wrong, waiting for a rematch.' + earns : 'Nothing to review. Exercises you get wrong are kept here.', 'mistakes', 'Review', !n);
-    h += row('dumbbell', 'var(--good)', 'Unit rewind', 'Ten mixed exercises from the ' + K.h(c.name) + ' units you have opened.' + earns, 'practice', 'Practise');
-    h += row('clock', 'var(--blue)', 'Speed round', 'Sixty seconds. Two XP per correct answer, up to 30.', 'speed', 'Start the clock');
+    const known = K.learnedCount(S.course);
+    h += row('dumbbell', 'var(--good)', 'Unit rewind', known ? 'Ten mixed exercises from the ' + K.h(c.name) + ' lessons you have finished.' + earns : 'Finish a ' + K.h(c.name) + ' lesson first. Practice only uses what you have been taught.', 'practice', 'Practise', !known);
+    h += row('clock', 'var(--blue)', 'Speed round', 'Sixty seconds on what you have learned. Two XP per correct answer, up to 30.', 'speed', 'Start the clock', !known);
     h += '<h2>Unit notes</h2><p class="muted">Re-read the notes for any unit you have reached.</p><div class="stack tight">';
-    c.units.forEach((u, ui) => { if (ui <= pos.u) h += '<button class="btn" style="justify-content:flex-start" data-act="guide" data-u="' + ui + '">' + K.icon('book') + ' Unit ' + (ui + 1) + ': ' + K.h(u.t) + '</button>'; });
+    c.units.forEach((u, ui) => { if (ui <= pos.u && !K.needsPlacement(S.course)) h += '<button class="btn" style="justify-content:flex-start" data-act="guide" data-u="' + ui + '">' + K.icon('book') + ' Unit ' + (ui + 1) + ': ' + K.h(u.t) + '</button>'; });
     return h + '</div>';
   };
 
@@ -301,14 +410,12 @@
     for (let i = 0; i < 7; i++) { const d = K.addDays(week, i); const v = S.dayXp[d] || 0; max = Math.max(max, v); days.push([d, v]); }
     h += '<h2>This week</h2><div class="card chart">';
     days.forEach((d, i) => { h += '<div class="col' + (d[0] === K.today() ? ' today' : '') + '"><small>' + d[1] + '</small><div class="colbar"><i style="height:' + Math.round(100 * d[1] / max) + '%"></i></div><span>' + 'MTWTFSS'[i] + '</span></div>'; });
-    h += '</div><h2>Achievements</h2><div class="grid two">';
+    h += '</div><h2>Languages</h2><div class="card pcourses">' + V.courseList(K.myCourses()) + '</div>' + V.badges() + '<h2>Achievements</h2><p class="muted">' + K.ACH.reduce((n, a) => n + K.achLevel(a), 0) + ' of ' + K.ACH.reduce((n, a) => n + a.tiers.length, 0) + ' levels reached. Each level pays 20 gems.</p><div class="grid two">';
     K.ACH.forEach((a) => {
       const lv = K.achLevel(a); const maxed = lv >= a.tiers.length; const goal = a.tiers[Math.min(lv, a.tiers.length - 1)]; const v = a.v(S);
       h += '<div class="card ach' + (lv ? ' has' : '') + '"><div class="ach-ic">' + K.icon(a.icon) + '<em>' + (maxed ? 'Max' : 'Lv ' + lv) + '</em></div><div class="grow"><b>' + a.name + '</b><p class="muted small">' + (maxed ? 'Fully completed.' : a.d(goal)) + '</p>' + bar(maxed ? 1 : v / goal) + '<small class="muted">' + K.fmt(Math.min(v, goal)) + ' / ' + K.fmt(goal) + '</small></div></div>';
     });
-    h += '</div><h2>Languages</h2>';
-    const mine = K.order.filter((id) => S.courses[id]);
-    mine.forEach((id) => { const c = K.courses[id]; h += '<div class="card quest">' + K.badge(c, 44) + '<div class="grow"><b>' + K.h(c.name) + '</b>' + bar(K.courseProgress(id), c.color) + '<small class="muted">' + K.fmt(S.courses[id].xp) + ' XP</small></div><button class="btn sm" data-act="pick-course" data-id="' + id + '">' + (S.course === id ? 'Current' : 'Switch') + '</button></div>'; });
+    h += '</div>';
     return h;
   };
 
@@ -352,7 +459,7 @@
     else {
       h += '<table class="board friends"><thead><tr><th>Learner</th><th class="num">Streak</th><th class="num">Together</th><th>Today</th><th><span class="vh">Actions</span></th></tr></thead><tbody>';
       F.friends.forEach((p) => {
-        h += '<tr class="brow"><td class="who">' + who(p) + '</td><td class="num">' + p.streak + '</td><td class="num' + (p.togetherToday ? ' lit' : '') + '">' + p.together + '</td><td class="today">' + (p.today ? K.icon('check') + ' Done' : '<span class="muted">Not yet</span>') + '</td>' +
+        h += '<tr class="brow"><td class="who"><button class="who-btn" data-act="soc-view" data-h="' + K.h(p.handle) + '" title="See ' + K.h(p.name) + '\'s profile">' + who(p) + '</button></td><td class="num">' + p.streak + '</td><td class="num' + (p.togetherToday ? ' lit' : '') + '">' + p.together + '</td><td class="today">' + (p.today ? K.icon('check') + ' Done' : '<span class="muted">Not yet</span>') + '</td>' +
           '<td class="acts"><button class="btn sm" data-act="soc-gift-open" data-h="' + K.h(p.handle) + '" title="Send gems to ' + K.h(p.name) + '">' + K.icon('gift') + ' Gift</button><button class="link" data-act="soc-remove" data-h="' + K.h(p.handle) + '" data-n="' + K.h(p.name) + '">Remove</button></td></tr>';
       });
       h += '</tbody></table><p class="muted small" style="margin-top:12px"><b>Streak</b> is their own day streak. <b>Together</b> counts the days in a row that you both finished a lesson; it moves on once you have both played today.</p>';
@@ -362,6 +469,14 @@
       F.sent.forEach((p) => { h += '<div class="card set"><div class="grow who">' + who(p, 34) + '</div><button class="btn sm" data-act="soc-remove" data-h="' + K.h(p.handle) + '" data-n="' + K.h(p.name) + '" data-sent="1">Withdraw</button></div>'; });
     }
     return h;
+  };
+  /* a friend's profile: what they are learning and how many badges they hold */
+  V.friendModal = (handle) => {
+    const p = (K.cloud.social.friends || []).find((f) => f.handle === handle); if (!p) return '';
+    return '<div class="guide-h">' + K.mascot('happy', 76, p.outfit) + '<div><h2>' + K.h(p.name) + '</h2><p>@' + K.h(p.handle) + '</p></div></div>' +
+      '<div class="tiles fr"><div class="tile"><span>Day streak</span><b>' + p.streak + '</b></div><div class="tile"><span>Total XP</span><b>' + K.fmt(p.xp) + '</b></div><div class="tile"><span>Badges</span><b>' + p.badges + '</b></div><div class="tile"><span>Together</span><b>' + p.together + '</b></div></div>' +
+      '<h4>Languages</h4><div class="pcourses">' + V.courseList(p.courses || []) + '</div>' +
+      '<div class="row end"><button class="btn" data-act="close-modal">Close</button><button class="btn primary" data-act="soc-gift-open" data-h="' + K.h(p.handle) + '">' + K.icon('gift') + ' Send gems</button></div>';
   };
   V.giftModal = (hd) => {
     const C = K.cloud; const p = C.social.friends.find((x) => x.handle === hd); if (!p) return '';
@@ -432,7 +547,7 @@
       '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Light is the day map. Dark is the night course.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
       tog('motion', 'Animations', 'Transitions, the fox bobbing and other motion.') + tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.') + updateCards() +
       '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">' + (K.cloud && K.cloud.user() ? 'Your progress is saved online too. Export a copy as a file if you want one.' : 'Progress is stored on this computer only. Export it to move to another machine.') + '</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
-      '<div class="card set"><div class="grow"><b>Reset progress</b><p class="muted small">Erase everything and start from scratch.</p></div><button class="btn sm danger" data-act="reset">Reset</button></div>' +
+      '<div class="card set"><div class="grow"><b>Reset ' + K.h(K.courses[S.course].name) + ' progress</b><p class="muted small">Start ' + K.h(K.courses[S.course].name) + ' again from the placement question. Your other languages, XP, streak, gems and badges are kept.</p></div><button class="btn sm danger" data-act="reset">Reset ' + K.h(K.courses[S.course].name) + '</button></div>' +
       '<h2>About</h2><div class="card set">' + K.mascot('idle', 64) + '<div class="grow"><b>Kodo <span id="ver"></span></b><p class="muted small">Free and open source under the MIT license. ' + K.order.length + ' languages, no ads, no tracking' + (K.cloud && K.cloud.on ? ', and an account only if you want one.' : ', no account.') + '</p></div><a class="btn sm" href="https://github.com/cbevss/kodo" target="_blank" rel="noreferrer">GitHub</a></div>' +
       '<p class="muted small">Shortcuts: number keys pick an answer, Enter checks and continues.</p>';
   };
@@ -440,7 +555,7 @@
   /* ---------- onboarding ---------- */
   V.onboard = (step, data) => {
     let h = '<div class="ob"><div class="ob-card">';
-    if (step === 0) h += V.welcomeSheet() + '<div class="titleblock ob-tb"><div><h1>Learn to code in five-minute lessons</h1><p>' + K.order.length + ' languages. Each course is a route across a map: finish a lesson, reach the next control.</p></div><button class="btn primary big" data-act="ob-next">Get started</button></div>' + (K.cloud && K.cloud.on ? '<button class="link" data-act="acc-open" data-mode="in">I already have an account</button>' : '');
+    if (step === 0) h += V.welcomeSheet() + '<div class="titleblock ob-tb"><div><h1>Learn to code in five-minute lessons</h1><p>' + K.order.length + ' languages, 100 or more lessons each. Every lesson shows you an idea first, then lets you try it.</p></div><button class="btn primary big" data-act="ob-next">Get started</button></div>' + (K.cloud && K.cloud.on ? '<button class="link" data-act="acc-open" data-mode="in">I already have an account</button>' : '');
     else if (step === 1) h += K.mascot('think', 120, 'none') + '<h1>What is your name?</h1><p class="muted">Shown on your profile and in the weekly league.</p><input id="ob-name" class="input big" maxlength="20" placeholder="Your name" value="' + K.h(data.name || '') + '" autofocus><button class="btn primary big" data-act="ob-name">Continue</button>';
     else if (step === 2) {
       h += '<h1>What do you want to learn first?</h1><p class="muted">You can add more languages later.</p><div class="grid courses ob-grid">';

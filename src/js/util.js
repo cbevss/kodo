@@ -93,7 +93,13 @@
   };
   K.icon = (name, cls) => '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
 
-  K.course = (def) => { K.courses[def.id] = def; K.order.push(def.id); };
+  K.course = (def) => { def.sections = []; def.units = []; K.courses[def.id] = def; K.order.push(def.id); };
+  /* A section is a run of units. Units are numbered through the whole course; each remembers its section. */
+  K.section = (id, sec) => {
+    const c = K.courses[id]; if (!c) return;
+    sec.first = c.units.length; c.sections.push(sec);
+    sec.units.forEach((u) => { u.sec = c.sections.length - 1; c.units.push(u); });
+  };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = K;
 })(typeof window !== 'undefined' ? window : globalThis);

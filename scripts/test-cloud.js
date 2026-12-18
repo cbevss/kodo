@@ -64,7 +64,7 @@ const fakeFetch = async (url, opts) => {
     const rows = Object.keys(server.league[k]).map((id) => Object.assign({ me: id === uid }, server.league[k][id])).sort((a, b) => b.xp - a.xp);
     return reply(200, { week: body.p_week, tier: body.p_tier, xp: server.league[k][uid].xp, rows: rows });
   }
-  if (p.indexOf('/rest/v1/rpc/') === 0 && /profile_set|friend_|gift_send|social_sync/.test(p)) {
+  if (p.indexOf('/rest/v1/rpc/') === 0 && /profile_set|profile_share|friend_|gift_send|social_sync/.test(p)) {
     if (!server.social) return reply(404, { code: 'PGRST202', message: 'Could not find the function' });
     const fn = p.slice('/rest/v1/rpc/'.length); const P = server.profiles; const me = P[uid];
     const other = Object.keys(P).find((id) => P[id].handle === String(body.p_handle || '').toLowerCase());
@@ -94,6 +94,7 @@ const fakeFetch = async (url, opts) => {
       server.gifts.push({ from: uid, to: other, gems: body.p_gems, claimed: false });
       return reply(200, { ok: true, gems: body.p_gems });
     }
+    if (fn === 'profile_share') { if (!me) return reply(200, { ok: false }); me.courses = body.p_courses; me.badges = body.p_badges; return reply(200, { ok: true }); }
     if (fn === 'social_sync') {
       if (!me) return reply(200, { profile: null });
       me.name = body.p_name; me.outfit = body.p_outfit; me.streak = body.p_streak; me.xp = body.p_xp;
@@ -103,7 +104,7 @@ const fakeFetch = async (url, opts) => {
         server.friends.forEach((f) => { const o = f.a === uid ? f.b : f.a; if (f.accepted && (f.a === uid || f.b === uid) && f.day !== day && P[o].days[day]) { f.streak += 1; f.day = day; } });
       }
       const mine = server.friends.filter((f) => f.a === uid || f.b === uid);
-      const view = (f) => { const o = P[f.a === uid ? f.b : f.a]; return { handle: o.handle, name: o.name, outfit: o.outfit, xp: o.xp || 0, streak: o.streak, today: !!o.days[day], together: f.streak, together_today: f.day === day, user_id: 'leak' }; };
+      const view = (f) => { const o = P[f.a === uid ? f.b : f.a]; return { handle: o.handle, name: o.name, outfit: o.outfit, xp: o.xp || 0, streak: o.streak, today: !!o.days[day], together: f.streak, together_today: f.day === day, courses: o.courses || [], badges: o.badges || 0, user_id: 'leak' }; };
       const gifts = server.gifts.filter((g) => g.to === uid && !g.claimed);
       gifts.forEach((g) => { g.claimed = true; });
       return reply(200, {
@@ -157,7 +158,7 @@ const play = (K, course, lessonKey, xp) => {
   /* ---- sign up on device A with existing guest progress ---- */
   const A = device(); A.use();
   check('cloud is on with config', A.K.cloud.on === true);
-  play(A.K, 'python', '0.0', 20); play(A.K, 'python', '0.1', 15);
+  play(A.K, 'python', '0:0', 20); play(A.K, 'python', '0:1', 15);
   A.K.S.gems = 640;
   r = await A.K.cloud.signUp('ada@example.test', 'correct-horse');
   const uidA = A.K.cloud.user() && A.K.cloud.user().uid;
@@ -177,27 +178,27 @@ const play = (K, course, lessonKey, xp) => {
   const B = device(); B.use();
   r = await B.K.cloud.signIn('ada@example.test', 'correct-horse');
   check('second device signs in', r.ok === true, r);
-  check('progress arrives on a new computer', B.K.S.xp === 35 && B.K.S.onboarded === true && B.K.S.course === 'python' && B.K.S.name === 'Ada' && B.K.cs('python').done['0.1'] === 1, B.K.S);
+  check('progress arrives on a new computer', B.K.S.xp === 35 && B.K.S.onboarded === true && B.K.S.course === 'python' && B.K.S.name === 'Ada' && B.K.cs('python').done['0:1'] === 1, B.K.S);
   check('gems arrive too', B.K.S.gems === 640, B.K.S.gems);
   check('the streak arrives', B.K.S.streak === 1 && B.K.S.lastDay === B.K.today());
 
   /* ---- both devices play; neither loses anything ---- */
-  B.use(); play(B.K, 'python', '0.2', 30); B.K.S.gems -= 200; B.K.S.stats.spent += 200; B.K.save(true); await B.K.cloud.sync();
-  A.use(); play(A.K, 'rust', '0.0', 12);
+  B.use(); play(B.K, 'python', '0:2', 30); B.K.S.gems -= 200; B.K.S.stats.spent += 200; B.K.save(true); await B.K.cloud.sync();
+  A.use(); play(A.K, 'rust', '0:0', 12);
   A.K.S.at = B.K.S.at - 5000; A.K.save(false, true);          /* A's last action was before B's */
   A.K.cloud.dirty = true; await A.K.cloud.sync();
-  check('offline progress on two devices is combined', A.K.cs('python').done['0.2'] === 1 && A.K.cs('rust').done['0.0'] === 1, A.K.S.courses);
+  check('offline progress on two devices is combined', A.K.cs('python').done['0:2'] === 1 && A.K.cs('rust').done['0:0'] === 1, A.K.S.courses);
   check('XP keeps the higher total', A.K.S.xp === 65, A.K.S.xp);
   check('spent gems follow the device used last', A.K.S.gems === 440, A.K.S.gems);
-  check('the merged save is pushed', server.saves[uidA].data.courses.rust.done['0.0'] === 1 && server.saves[uidA].data.courses.python.done['0.2'] === 1);
+  check('the merged save is pushed', server.saves[uidA].data.courses.rust.done['0:0'] === 1 && server.saves[uidA].data.courses.python.done['0:2'] === 1);
   B.use(); await B.K.cloud.sync();
-  check('the other device catches up on its next sync', B.K.cs('rust').done['0.0'] === 1, B.K.S.courses);
+  check('the other device catches up on its next sync', B.K.cs('rust').done['0:0'] === 1, B.K.S.courses);
   const revBefore = server.saves[uidA].rev;
   await B.K.cloud.sync(); A.use(); await A.K.cloud.sync();
   check('syncing with nothing new writes nothing', server.saves[uidA].rev === revBefore, [revBefore, server.saves[uidA].rev]);
 
   /* ---- offline ---- */
-  A.use(); server.down = true; play(A.K, 'go', '0.0', 10); await A.K.cloud.sync();
+  A.use(); server.down = true; play(A.K, 'go', '0:0', 10); await A.K.cloud.sync();
   check('offline is reported, progress stays local', /Offline/.test(A.K.cloud.error) && A.K.S.xp === 75 && A.K.cloud.dirty === true, A.K.cloud.error);
   server.down = false; await A.K.cloud.sync();
   check('progress goes up once back online', server.saves[uidA].data.xp === 75 && A.K.cloud.error === '', server.saves[uidA].data.xp);
@@ -209,7 +210,7 @@ const play = (K, course, lessonKey, xp) => {
   check('old progress does not creep back from another device', B.K.S.xp === 0 && B.K.S.onboarded === false && Object.keys(B.K.S.courses).length === 0, B.K.S.xp);
 
   /* ---- a different account on the same computer never inherits the first account's progress ---- */
-  B.use(); play(B.K, 'java', '0.0', 40); await B.K.cloud.sync();
+  B.use(); play(B.K, 'java', '0:0', 40); await B.K.cloud.sync();
   await B.K.cloud.signOut();
   check('sign out keeps progress on the computer', B.K.cloud.user() === null && B.K.S.xp === 40);
   r = await B.K.cloud.signUp('grace@example.test', 'another-pass');
@@ -218,12 +219,12 @@ const play = (K, course, lessonKey, xp) => {
   check('the first account is untouched', server.saves[uidA].data.xp === 40);
   await B.K.cloud.signOut();
   r = await B.K.cloud.signIn('ada@example.test', 'correct-horse');
-  check('signing back in restores the first account', r.ok === true && B.K.S.xp === 40 && B.K.cs('java').done['0.0'] === 1, B.K.S.xp);
+  check('signing back in restores the first account', r.ok === true && B.K.S.xp === 40 && B.K.cs('java').done['0:0'] === 1, B.K.S.xp);
 
   /* ---- real rivals appear on the league board ---- */
   const G = device(); G.use();
   await G.K.cloud.signIn('grace@example.test', 'another-pass');
-  play(G.K, 'python', '0.0', 55); G.K.S.name = 'Grace'; G.K.save(true); await G.K.cloud.sync();
+  play(G.K, 'python', '0:0', 55); G.K.S.name = 'Grace'; G.K.save(true); await G.K.cloud.sync();
   B.use(); await B.K.cloud.sync();
   let boardRows = B.K.leagueBoard();
   check('a real rival is on the board', boardRows.some((x) => x.real && x.name === 'Grace' && x.xp === 55), boardRows.filter((x) => x.real));
@@ -232,7 +233,7 @@ const play = (K, course, lessonKey, xp) => {
 
   /* ---- expired session renews itself ---- */
   B.use(); const ses = JSON.parse(B.mem['kodo.cloud.v1']); delete server.tokens[ses.access];
-  play(B.K, 'java', '0.1', 5); await B.K.cloud.sync();
+  play(B.K, 'java', '0:1', 5); await B.K.cloud.sync();
   check('an expired session is renewed without signing out', B.K.cloud.user() !== null && server.saves[uidA].data.xp === 45 && B.K.cloud.error === '', B.K.cloud.error);
 
   /* ---- email confirmation and password reset by code ---- */
@@ -252,7 +253,7 @@ const play = (K, course, lessonKey, xp) => {
 
   /* ---- delete account ---- */
   const uidL = Cc.K.cloud.user().uid;
-  play(Cc.K, 'c', '0.0', 9); await Cc.K.cloud.sync();
+  play(Cc.K, 'c', '0:0', 9); await Cc.K.cloud.sync();
   r = await Cc.K.cloud.deleteAccount();
   check('delete account removes the online copy and keeps local progress', r.ok === true && !server.saves[uidL] && !server.users['linus@example.test'] && Cc.K.S.xp === 9 && Cc.K.S.cloudUid === null && Cc.K.cloud.user() === null, r);
 
@@ -266,7 +267,7 @@ const play = (K, course, lessonKey, xp) => {
   /* ---- friends, friend streaks and gifts ---- */
   server.confirm = false;
   const P1 = device(); P1.use();
-  play(P1.K, 'python', '0.0', 20); P1.K.S.name = 'Pia'; P1.K.S.gems = 300; P1.K.save(true);
+  play(P1.K, 'python', '0:0', 20); P1.K.S.name = 'Pia'; P1.K.S.gems = 300; P1.K.save(true);
   await P1.K.cloud.signUp('pia.friend@example.test', 'correct-horse');
   check('a new account has no public profile', P1.K.cloud.social.profile === null && P1.K.cloud.social.friends.length === 0, P1.K.cloud.social);
   r = await P1.K.cloud.setProfile('x');
@@ -294,7 +295,7 @@ const play = (K, course, lessonKey, xp) => {
   check('accepting makes them friends', r.ok === true && P1.K.cloud.social.friends.length === 1 && P1.K.cloud.social.requests.length === 0, P1.K.cloud.social);
   let fr = P1.K.cloud.social.friends[0];
   check('one friend active is not yet a shared streak', fr.together === 0 && fr.today === false && !('user_id' in fr), fr);
-  Q1.use(); play(Q1.K, 'python', '0.0', 10); await Q1.K.cloud.sync();
+  Q1.use(); play(Q1.K, 'python', '0:0', 10); await Q1.K.cloud.sync();
   fr = Q1.K.cloud.social.friends[0];
   check('both active today starts the friend streak', fr.together === 1 && fr.togetherToday === true && fr.today === true && fr.streak === 1 && fr.name === 'Pia', fr);
   r = await Q1.K.cloud.gift('pia_codes', 50);
@@ -335,8 +336,8 @@ const play = (K, course, lessonKey, xp) => {
   check('a broken online save is ignored', m.xp === 50);
   m = M.mergeSaves(mk((s) => { s.xp = 50; }), null);
   check('no online save keeps the local one', m.xp === 50);
-  m = M.mergeSaves(mk((s) => { s.courses = { python: { done: { '0.0': 3 }, legend: {}, chests: { 0: 1 }, xp: 40 } }; }), mk((s) => { s.courses = { python: { done: { '0.0': 1, '0.1': 1 }, legend: { '0.0': 1 }, chests: {}, xp: 25 } }; }));
-  check('lessons, legendary runs and chests take the best of both', m.courses.python.done['0.0'] === 3 && m.courses.python.done['0.1'] === 1 && m.courses.python.legend['0.0'] === 1 && m.courses.python.chests[0] === 1 && m.courses.python.xp === 40, m.courses.python);
+  m = M.mergeSaves(mk((s) => { s.courses = { python: { done: { '0:0': 3 }, legend: {}, chests: { u0: 1 }, xp: 40 } }; }), mk((s) => { s.courses = { python: { done: { '0:0': 1, '0:1': 1 }, legend: { '0:0': 1 }, chests: {}, xp: 25 } }; }));
+  check('lessons, legendary runs and chests take the best of both', m.courses.python.done['0:0'] === 3 && m.courses.python.done['0:1'] === 1 && m.courses.python.legend['0:0'] === 1 && m.courses.python.chests.u0 === 1 && m.courses.python.xp === 40, m.courses.python);
 
   if (fails.length) { console.error('CLOUD FAILED (' + fails.length + ')\n  ' + fails.join('\n  ')); process.exit(1); }
   console.log('OK: cloud sync, ' + pass + ' checks passed');

@@ -1,3 +1,32 @@
+## Kodo 1.2.0
+
+Every course has been rewritten from the first line, and Kodo now teaches before it asks.
+
+- **Lessons that teach.** Each lesson opens with short cards: one idea, a worked example and what it prints.
+  The questions that follow only use what the cards showed. You can reopen the cards at any point in a lesson.
+- **Far more to learn.** Every language now has 4 sections, 20 units and at least 100 lessons, up from 24. Each unit
+  ends with a review lesson. That is over 1,600 lessons across the sixteen languages.
+- **Start where you belong.** A new course asks how well you know the language. Pick anything above
+  beginner and a short check places you at the right section.
+- **A new lesson screen.** The lesson, your progress through it and the fox sit in a side panel, and the
+  working sheet has room for the code.
+- **Switch languages from the map.** The languages you are learning sit in a strip above the map. Each keeps
+  its own progress.
+- **Reset one course.** Settings now resets only the language you have open. XP, streak, gems and badges stay.
+- **Badges.** Over 140 of them, five per language, shown on your profile.
+- **Many more achievements.** 36, each with several tiers.
+- **Profiles show your languages**, both the ones in progress and the ones finished. Friends can open each
+  other's profile to see them.
+- **Fits a phone.** The web app at kodofox.com/app now has a phone layout: tabs along the bottom, one column,
+  and a map that runs down the screen. Nothing scrolls sideways.
+
+Two things to know when updating:
+
+- Lesson progress from 1.1 does not carry over, because the old lessons no longer exist. XP, level, streak,
+  gems, outfits, league and friends are all kept. Each course asks where you would like to start.
+- If you run your own cloud project, run `supabase/schema.sql` once more so friends can see languages and
+  badges. Everything else works without it.
+
 ## Kodo 1.1.1
 
 A small fix on top of 1.1.0.

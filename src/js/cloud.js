@@ -107,7 +107,9 @@
     return {
       handle: clean(x && x.handle, 20).toLowerCase().replace(/[^a-z0-9_]/g, ''), name: clean(x && x.name, 20).trim() || 'Coder',
       outfit: x && outfits.includes(x.outfit) ? x.outfit : 'none', xp: int(x && x.xp, 100000000), streak: int(x && x.streak, 100000),
-      today: !!(x && x.today), together: int(x && x.together, 100000), togetherToday: !!(x && x.together_today)
+      today: !!(x && x.today), together: int(x && x.together, 100000), togetherToday: !!(x && (x.together_today || x.togetherToday)),
+      badges: int(x && x.badges, 10000),
+      courses: (Array.isArray(x && x.courses) ? x.courses : []).slice(0, 40).filter((c) => c && K.courses[c.id]).map((c) => ({ id: c.id, p: int(c.p, 100) }))
     };
   };
   const people = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(person).filter((p) => p.handle);
@@ -129,10 +131,23 @@
     if (!r.ok || !r.data) return false;
     const next = cleanSocial(r.data); next.at = K.now();
     C.social = next; ses.social = next; keep();
+    /* counters the achievements and badges read */
+    const t = S.stats; const top = (k, v) => { if (v > (t[k] || 0)) t[k] = v; };
+    if (next.profile) top('profile', 1);
+    top('friends', next.friends.length); top('fstreak', next.friends.reduce((m, f) => Math.max(m, f.together), 0));
+    /* tell friends which languages this learner is on, when that has changed; an older server has no such function */
+    if (next.profile && !C.noShare) {
+      const mine = K.myCourses ? K.myCourses() : []; const sig = JSON.stringify([mine, K.badgeCount()]);
+      if (sig !== ses.shared) {
+        const sh = await authed('/rest/v1/rpc/profile_share', { p_courses: mine, p_badges: K.badgeCount() });
+        if (!ses) return false;
+        if (sh.status === 404) C.noShare = true; else if (sh.ok) { ses.shared = sig; keep(); }
+      }
+    }
     let gems = 0;
     (Array.isArray(r.data.gifts) ? r.data.gifts : []).slice(0, 50).forEach((g) => {
       const n = int(g && g.gems, 100); if (!n) return;
-      gems += n; C.news.unshift({ name: person(g).name, handle: person(g).handle, gems: n, at: K.now() });
+      gems += n; S.stats.giftsIn = (S.stats.giftsIn || 0) + 1; C.news.unshift({ name: person(g).name, handle: person(g).handle, gems: n, at: K.now() });
     });
     C.news = C.news.slice(0, 20);
     if (gems) {
@@ -165,7 +180,7 @@
     const n = Math.floor(Number(gems) || 0);
     if (!C.GIFTS.includes(n)) return Promise.resolve({ error: 'Pick a gift size.' });
     if (K.S.gems < n) return Promise.resolve({ error: 'You do not have that many gems.' });
-    return social('gift_send', { p_handle: handle(name), p_gems: n }, () => { K.S.gems = Math.max(0, K.S.gems - n); K.save(true); return { ok: true }; });
+    return social('gift_send', { p_handle: handle(name), p_gems: n }, () => { K.S.gems = Math.max(0, K.S.gems - n); K.S.stats.gifts = (K.S.stats.gifts || 0) + 1; K.checkBadges(); K.save(true); return { ok: true }; });
   };
 
   /* Brings this computer and the account in line. Returns true when the local save changed. */

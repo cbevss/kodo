@@ -133,7 +133,10 @@ If your project was set up before that was added, paste the whole file into the 
 it is safe to run twice. Until then the Friends screen says friends are not switched on, and everything
 else keeps working.
 
-- A learner picks a username. Friends see that, their display name, fox outfit, XP and streak. Never the email.
+- A learner picks a username. Friends see that, their display name, fox outfit, XP, streak, the languages
+  they are learning with percent done, and how many badges they hold. Never the email.
+- Sharing languages and badges was added in 1.2. It needs `supabase/schema.sql` run once more (it adds two
+  columns and the `profile_share` function). Until then friends simply show no languages.
 - Adding a friend needs their exact username; there is no search or directory.
 - A friend streak counts the days in a row on which both friends finished a lesson.
 - A gift is 10, 25, 50 or 100 gems, five gifts a day. Gems live in each learner's own save, so the server

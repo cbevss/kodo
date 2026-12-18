@@ -32,11 +32,15 @@ Choose **More info**, then **Run anyway**. Every release includes `SHA256SUMS.tx
 
 ## What you get
 
-**Sixteen courses**, each with 6 units and 24 lessons:
+**Sixteen courses**, each with 4 sections, 20 units and at least 100 lessons:
 
 Python · JavaScript · TypeScript · HTML & CSS · SQL · Java · C# · C++ · C · Go · Rust · Kotlin · Swift · PHP · Ruby · Bash
 
-That is 96 units, 384 lessons and roughly 1,600 exercises.
+That is 320 units and over 1,600 lessons. Every lesson teaches before it asks: a few short cards with a worked
+example, then questions on exactly what the cards showed. Each unit ends with a review lesson.
+
+Starting a language, Kodo asks how well you know it. Say you know some and a short check places you at the
+right section, so nobody has to sit through `Hello, World` twice.
 
 **Eight kinds of exercise**
 
@@ -49,17 +53,19 @@ That is 96 units, 384 lessons and roughly 1,600 exercises.
 | Match the pairs | Connect terms to their meanings |
 | True or false | Quick checks on common misconceptions |
 | Find the bug | Tap the line that breaks the program |
-| Type the code | Write it from memory (legendary lessons) |
+| Type the code | Write a short line from memory |
 
 **Everything that keeps you coming back**
 
 - **Learning path** drawn as a map: each unit is a sheet with a course of numbered controls, unit notes, and a chest at the finish
 - **Unlimited hearts**: a wrong answer never locks you out of a lesson
+- **Several languages at once**: switch from the top of the map; each keeps its own progress, and resetting one leaves the rest alone
+- **Badges and achievements**: over 140 badges, five of them per language, and 36 achievements with tiers
 - **XP, levels and a daily goal** with a progress ring
 - **Streaks** with streak freezes for the days life gets in the way
 - **Gems** and a **shop**: streak freezes, double-XP boosts, and outfits for Kodo
 - **Daily quests** plus a **monthly challenge**
-- **Friends** (with a free account): add friends by username, keep a streak together, and send each other gems
+- **Friends** (with a free account): add friends by username, keep a streak together, send each other gems, and see what each other is learning
 - **Weekly leagues** across ten tiers, from Bit to Yottabyte, with promotion and demotion
 - **Achievements** with multiple levels each
 - **Legendary lessons**: a harder, typed, three-strikes rerun of any lesson you have finished
@@ -169,9 +175,10 @@ scripts/restore-backup.js  Restores a database backup posted to Discord
 
 ## Adding or improving lessons
 
-Courses are plain data. Each unit in `src/content/<language>.js` lists a guidebook, term pairs, code snippets
-with their output, fill-in-the-blank lines, quiz questions, true-or-false statements and buggy programs.
-The engine generates every exercise and lesson from that. Edit a file, run `npm test`, and the validator
+Courses are plain data. `src/content/<language>.js` is the course header and `<language>.1.js` to `.4.js` hold
+its four sections. A lesson is an ordered list of steps: teaching cards and the exercises that follow them.
+[docs/AUTHORING.md](docs/AUTHORING.md) has the format and the teaching rules, and
+[docs/EXAMPLE_UNIT.js](docs/EXAMPLE_UNIT.js) is a model unit. Edit a file, run `npm test`, and the validator
 tells you if anything is inconsistent. Corrections and new units are very welcome; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 

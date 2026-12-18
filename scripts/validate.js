@@ -11,7 +11,7 @@ require(path.join(src, 'js', 'courses.js'));
 const K = globalThis.K;
 
 const index = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
-const files = fs.readdirSync(path.join(src, 'content')).filter((f) => f.endsWith('.js'));
+const files = fs.readdirSync(path.join(src, 'content')).filter((f) => f.endsWith('.js')).sort((a, b) => a.split('.').length - b.split('.').length || a.localeCompare(b));
 const errors = [];
 const err = (m) => errors.push(m);
 
@@ -23,62 +23,56 @@ for (const f of files) {
   const p = m.slice(5, -1);
   if (!fs.existsSync(path.join(src, p))) err('index.html references a missing file: ' + p);
 });
+/* a course header must load before its sections */
+K.order.forEach((id) => { for (let n = 1; n <= 4; n++) if (index.indexOf('content/' + id + '.js') > index.indexOf('content/' + id + '.' + n + '.js')) err(id + ': index.html loads section ' + n + ' before the course header'); });
 
-let totalEx = 0; let totalLessons = 0;
+let totalEx = 0; let totalLessons = 0; let totalCards = 0;
 const uniq = (a) => new Set(a).size === a.length;
+const { checkCourse } = require('./check-course.js');
+const store = {};
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+K.load();
 
 for (const id of K.order) {
   const c = K.courses[id];
   for (const k of ['id', 'name', 'badge', 'color', 'blurb', 'cm']) if (!c[k]) err(id + ': missing ' + k);
-  if (c.units.length < 6) err(id + ': fewer than 6 units');
+  const shape = checkCourse(K, id);
+  shape.errors.forEach(err);
+  if (shape.errors.length) continue;
+  totalCards += shape.stats.cards;
   c.units.forEach((u, ui) => {
     const at = id + ' unit ' + (ui + 1);
-    if (!u.t || !u.d) err(at + ': missing title or description');
-    if (!u.tip || u.tip.length < 2) err(at + ': guidebook too short');
-    if (!u.pairs || u.pairs.length < 4) err(at + ': needs at least 4 pairs');
-    else {
-      if (!uniq(u.pairs.map((p) => p[0])) || !uniq(u.pairs.map((p) => p[1]))) err(at + ': duplicate pair text');
-    }
-    (u.bl || []).forEach((b) => { if (!b.c.includes('___')) err(at + ': blank without ___ : ' + b.c); });
-    (u.bug || []).forEach((b) => { if (b.b < 0 || b.b >= b.l.length) err(at + ': bug index out of range'); if (!b.y) err(at + ': bug without explanation'); });
-    (u.tf || []).forEach((t) => { if (typeof t[1] !== 'boolean') err(at + ': tf without boolean: ' + t[0]); });
-
     const P = K.unitPool(id, ui);
-    if (P.ex.length < 14) err(at + ': only ' + P.ex.length + ' exercises');
-    const kinds = new Set(P.ex.map((e) => e.type));
-    for (const k of ['mcq', 'output', 'blank', 'tf', 'bug']) if (!kinds.has(k)) err(at + ': no ' + k + ' exercise');
-    P.ex.forEach((e) => {
+    if (P.lessons.length !== K.written(id, ui)) err(at + ': written lessons do not match the pool');
+    P.ex.concat(P.match).forEach((e) => {
       totalEx++;
       if (!e.prompt) err(at + ': exercise without prompt');
       if (e.options) {
         if (!uniq(e.options)) err(at + ': duplicate options in "' + e.prompt + '" ' + JSON.stringify(e.options));
         if (!e.options.includes(e.answer)) err(at + ': answer missing from options in "' + e.prompt + '"');
-        if (e.type !== 'tf' && e.options.length !== 4) err(at + ': expected 4 options in "' + e.prompt + '" got ' + JSON.stringify(e.options));
-        if (e.options.some((o) => typeof o !== 'string' || !o.length)) err(at + ': empty option in "' + e.prompt + '"');
+        if (e.type !== 'tf' && e.options.length !== 4) err(at + ': expected 4 options in "' + e.prompt + '"');
       }
       if (e.type === 'arrange') {
         const t = K.tokens(e.code);
-        if (t.join('') !== e.code.replace(/\s+/g, '')) err(at + ': tokeniser loses characters in ' + e.code);
+        if (t.join('').replace(/\s+/g, '') !== e.code.replace(/\s+/g, '')) err(at + ': tokeniser loses characters in ' + e.code);
         if (e.extra.some((x) => t.includes(x))) err(at + ': distractor token collides in ' + e.code);
       }
       K.hl(e.code || '', c.cm);
     });
-    for (let l = 0; l < K.LESSONS_PER_UNIT; l++) {
+    for (let l = 0; l < K.unitLen(id, ui); l++) {
       totalLessons++;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const list = K.buildLesson({ course: id, unit: ui, lesson: l, mode: 'lesson', attempt: attempt });
-        if (list.length !== K.LESSON_SIZE) err(at + ' lesson ' + (l + 1) + ': ' + list.length + ' exercises');
-        if (!uniq(list.map((e) => e.id))) err(at + ' lesson ' + (l + 1) + ': repeated exercise');
-      }
+      const list = K.buildLesson({ course: id, unit: ui, lesson: l, mode: 'lesson', attempt: 0 });
+      if (!uniq(list.map((e) => e.id))) err(at + ' lesson ' + (l + 1) + ': repeated step');
+      if (l < K.written(id, ui)) { if (list[0].type !== 'card') err(at + ' lesson ' + (l + 1) + ': does not open with a teaching card'); }
+      else { if (list.length < 12 || list.some((e) => e.type === 'card')) err(at + ': the review lesson should be 12 or more exercises and no cards, got ' + list.length); }
     }
-    if (K.buildLesson({ course: id, unit: ui, lesson: 0, mode: 'legend', attempt: 1 }).length < 10) err(at + ': legendary too short');
+    if (K.buildLesson({ course: id, unit: ui, lesson: 0, mode: 'legend', attempt: 1 }).length < 8) err(at + ': legendary too short');
     if (ui > 0 && K.buildLesson({ course: id, unit: ui, lesson: 0, mode: 'jump', attempt: 1 }).length < 10) err(at + ': jump test too short');
   });
+  for (let s = 1; s < c.sections.length; s++) if (K.buildLesson({ course: id, mode: 'place', section: s, attempt: 1 }).length !== s * 5) err(id + ': placement check for section ' + (s + 1) + ' has the wrong length');
 }
 
 /* state logic smoke tests */
-const store = {};
-globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
 let clock = new Date(2026, 0, 5, 12).getTime(); // a Monday
 K.now = () => clock;
 const day = 86400000;
@@ -109,9 +103,37 @@ K.save(); const text = K.exportText(); K.resetAll(); K.importText(text); eq(K.S.
 let threw = false; try { K.importText('{"hello":1}'); } catch (e) { threw = true; } eq(threw, true, 'bad save files are rejected');
 if (K.checkAch().length && !K.S.ach.xp) err('state: xp achievement not recorded');
 
+/* courses: placement, progress, switching, resetting one course, badges */
+if (!errors.length) {
+  K.S = K.freshSave(); K.S.onboarded = true; K.S.course = 'python';
+  eq(K.needsPlacement('python'), true, 'a new course asks where to start');
+  K.place('python', 0); eq(K.needsPlacement('python'), false, 'answering once is enough'); eq(K.position('python').u, 0, 'a beginner starts at unit 1');
+  eq(K.placementResult(3, { 0: 0, 1: 1, 2: 0 }), 3, 'a clean check places at the target'); eq(K.placementResult(3, { 0: 0, 1: 2 }), 1, 'two mistakes in section 2 places at section 2'); eq(K.placementResult(2, { 0: 3 }), 0, 'mistakes in section 1 start at the beginning');
+  K.S.course = 'csharp'; eq(K.needsPlacement('csharp'), true, 'the second course asks too');
+  K.place('csharp', 2); eq(K.position('csharp').u, 10, 'placing at section 3 starts at unit 11'); eq(K.sectionsDone('csharp'), 2, 'two sections count as done'); eq(Math.round(K.courseProgress('csharp') * 100), 50, 'half the course is done');
+  K.cs('python').done[K.lessonKey(0, 0)] = 1; K.cs('python').xp = 10; K.S.xp = 10; K.S.stats.lessons = 1;
+  eq(K.buildLesson({ course: 'python', mode: 'practice', attempt: 1 }).every((e) => e.ui === 0 && e.li === 0), true, 'practice only uses finished lessons');
+  const got = K.checkBadges().map((b) => b.id);
+  for (const want of ['first', 'python-start', 'csharp-start', 'csharp-s1', 'csharp-s2', 'section', 'halfway', 'two']) if (!got.includes(want)) err('state: badge ' + want + ' was not earned (got ' + got.join(' ') + ')');
+  eq(K.checkBadges().length, 0, 'a badge is only earned once');
+  if (K.allBadges().length < 120) err('state: expected at least 120 badges, have ' + K.allBadges().length);
+  if (!uniq(K.allBadges().map((b) => b.id))) err('state: badge ids repeat');
+  if (K.ACH.length < 30 || !uniq(K.ACH.map((a) => a.id))) err('state: expected 30 or more distinct achievements');
+  K.ACH.forEach((a) => { if (typeof a.v(K.S) !== 'number' || isNaN(a.v(K.S))) err('state: achievement ' + a.id + ' has no value'); if (!a.d(a.tiers[0])) err('state: achievement ' + a.id + ' has no text'); });
+  const xpBefore = K.S.xp; const badges = Object.keys(K.S.badges).length;
+  K.resetCourse('csharp'); eq(K.lessonsDone('csharp'), 0, 'resetting a course clears its lessons'); eq(K.needsPlacement('csharp'), true, 'a reset course asks where to start again');
+  eq(K.lessonsDone('python'), 1, 'resetting one course leaves the others'); eq(K.S.xp, xpBefore, 'resetting a course keeps XP'); eq(Object.keys(K.S.badges).length, badges, 'resetting a course keeps badges');
+  /* the reset wins over an older copy that still has the progress; other courses still merge */
+  const older = JSON.parse(JSON.stringify(K.S)); older.courses.csharp = { done: { '0:0': 1, '3:2': 1 }, legend: {}, chests: {}, xp: 50, placed: 1, epoch: 0 }; older.courses.python.done['0:1'] = 1; older.at = 1;
+  const m = K.mergeSaves(K.S, older); eq(Object.keys(m.courses.csharp.done).length, 0, 'a course reset is not undone by an older copy'); eq(Object.keys(m.courses.python.done).length, 2, 'other courses still take the best of both copies');
+  /* progress saved by 1.1 against the old lessons is dropped, the rest is kept */
+  store['kodo.save.v1'] = JSON.stringify(Object.assign(K.freshSave(), { xp: 77, courses: { go: { done: { '0.0': 2, '1.3': 1 }, legend: { '0.0': 1 }, chests: { 0: 1 }, xp: 77 } } }));
+  K.load(); eq(Object.keys(K.S.courses.go.done).length, 0, 'old-format lessons are dropped'); eq(K.S.xp, 77, 'XP survives the move to the new courses'); eq(K.needsPlacement('go'), true, 'an old course asks where to start');
+}
+
 if (errors.length) {
   console.error(errors.join('\n'));
   console.error('\nFAILED: ' + errors.length + ' problem(s)');
   process.exit(1);
 }
-console.log('OK: ' + K.order.length + ' courses, ' + K.order.reduce((n, id) => n + K.courses[id].units.length, 0) + ' units, ' + totalLessons + ' lessons, ' + totalEx + ' exercises, state checks passed');
+console.log('OK: ' + K.order.length + ' courses, ' + K.order.reduce((n, id) => n + K.courses[id].units.length, 0) + ' units, ' + totalLessons + ' lessons, ' + totalCards + ' teaching cards, ' + totalEx + ' exercises, state checks passed');

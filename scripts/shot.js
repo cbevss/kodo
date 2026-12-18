@@ -26,6 +26,16 @@ app.whenReady().then(async () => {
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(out, name + '.png'), img.toPNG());
     console.log('saved ' + name + '.png');
+    /* nothing may be wider than the window: report any box that scrolls sideways, with the element that sticks out */
+    const wide = await js(`(function(){var out=[];var W=window.innerWidth;
+      [document.scrollingElement,document.getElementById('app'),document.getElementById('main'),document.querySelector('.modal-card'),document.querySelector('.l-body'),document.querySelector('.lesson')].forEach(function(b){
+        if(!b||b.scrollWidth<=b.clientWidth+1)return;var worst=null,wr=0;
+        b.querySelectorAll('*').forEach(function(e){var r=e.getBoundingClientRect();if(r.width&&r.right>wr&&!e.closest('pre,.code,.demo')){wr=r.right;worst=e;}});
+        out.push((b.id||b.className||b.tagName)+' scrolls '+b.scrollWidth+'>'+b.clientWidth+(worst?' because of '+worst.tagName+'.'+String(worst.className).split(' ').join('.')+' right='+Math.round(wr):''));
+      });
+      document.querySelectorAll('.unit,.card,.modal-card').forEach(function(b){var br=b.getBoundingClientRect();b.querySelectorAll('.ctl-tag,.btn,button').forEach(function(e){var r=e.getBoundingClientRect();if(r.width&&(r.right>Math.min(W,br.right)+1||r.left<Math.max(0,br.left)-1))out.push('clipped '+e.tagName+'.'+String(e.className).split(' ').join('.')+' in '+String(b.className).split(' ')[0]);});});
+      return out;})()`);
+    wide.forEach((w) => { problems++; console.log('[overflow] ' + name + ': ' + w); });
   };
   const click = (sel) => js('(function(){var e=document.querySelector(' + JSON.stringify(sel) + ');if(!e)throw new Error("no element: "+' + JSON.stringify(sel) + ');e.click();})()');
   const load = async () => { await win.loadFile(path.join(__dirname, '..', 'src', 'index.html')); await wait(400); };
@@ -42,14 +52,15 @@ app.whenReady().then(async () => {
     await shot('02-pick-language');
     await click('[data-act="ob-next"]');
     await click('[data-act="ob-done"]');
+    await shot('02b-placement');
 
     /* seed some believable progress */
     await js(`(function(){
       var S=K.S, t=K.today();
       S.settings.motion=false; S.settings.sound=false;
       if (${JSON.stringify(process.env.KODO_THEME || '')}) S.settings.theme=${JSON.stringify(process.env.KODO_THEME || '')};
-      var st=K.cs('python'); ['0.0','0.1','0.2','0.3','1.0','1.1'].forEach(function(k){st.done[k]=1;}); st.legend['0.0']=1; st.xp=240;
-      K.cs('javascript').done['0.0']=1; S.courses.javascript.xp=45; K.cs('rust').done['0.0']=1; S.courses.rust.xp=30;
+      var st=K.cs('python'); ['0:0','0:1','0:2','0:3','0:4','1:0','1:1'].forEach(function(k){st.done[k]=1;}); st.legend['0:0']=1; st.placed=1; st.xp=240;
+      K.place('javascript',1); S.courses.javascript.xp=45; K.cs('rust').done['0:0']=1; S.courses.rust.xp=30;
       S.xp=315; S.streak=6; S.best=9; S.lastDay=K.addDays(t,-1); S.gems=1240; S.hearts=4; S.heartsAt=K.now();
       for(var i=1;i<6;i++){S.dayXp[K.addDays(t,-i)]=[0,20,48,15,30,22][i];}
       S.league.xp=188; S.stats={lessons:23,perfect:9,correct:214,wrong:31,ms:5400000,bestCombo:11,legend:1,quests:7,spent:300,chests:0};
@@ -71,11 +82,13 @@ app.whenReady().then(async () => {
         if(!K.inLesson()) return 'closed';
         if(document.querySelector('[data-act="l-after"]')) return 'done';
         if(document.querySelector('[data-act="l-close"]')) return 'streak';
+        if(document.querySelector('.l-card.is-card')) return 'card';
         var k=document.getElementById('ex-kind'); return k?k.textContent.trim():'?';
       })()`);
       if (state === 'closed') break;
       if (state === 'done') { await shot('07-lesson-complete'); await click('[data-act="l-after"]'); continue; }
       if (state === 'streak') { await shot('08-streak'); await click('[data-act="l-close"]'); continue; }
+      if (state === 'card') { if (!seen.card) { seen.card = 1; await shot('05-card'); } await click('[data-act="l-next"]'); continue; }
       const kind = state;
       if (!seen[kind] && kind !== 'Tap the matching pairs') { seen[kind] = 1; shots++; await shot('05-exercise-' + shots); }
       /* answer correctly, using the same clicks a player would make */

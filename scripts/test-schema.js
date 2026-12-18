@@ -184,6 +184,11 @@ const SETUP = `
   check('social sync without sign-in fails', await fails_(() => as('authenticated', '', () => db.query('select public.social_sync($1::date, true, 1, 1, $2, $3)', [today, 'x', 'none']))));
   rows = (await as('service_role', '', () => db.query('select handle from public.profiles'))).rows;
   check('the service role (backups) reads profiles', rows.length === 3, rows);
+  r = await rpc(B, 'public.profile_share($1::jsonb, $2)', [JSON.stringify([{ id: 'csharp', p: 40 }, { id: 'go', p: 250 }, { id: 'DROP TABLE', p: 1 }, 'junk', { id: 'python', p: 'x', extra: 'secret' }]), 7]);
+  r = await rpc(A, 'public.social_sync($1::date, false, 1, 1, $2, $3)', [today, 'Ada', 'cap']);
+  const shared = (r.friends || []).find((f) => f.handle === 'bob') || {};
+  check('a friend sees the languages and badge count a learner shares', shared.badges === 7 && (shared.courses || []).map((c) => Object.keys(c).sort().join() + c.id + c.p).join(' ') === 'id,pcsharp40 id,pgo100 id,ppython0', shared);
+  check('anon cannot call profile_share', await fails_(() => as('anon', '', () => db.query('select public.profile_share($1::jsonb, 1)', ['[]']))));
   r = await rpc(A, 'public.friend_remove($1)', ['cyd']);
   r = await sync(A, today, false, 5);
   check('a removed friend is gone for both', r.friends.length === 1 && (await sync(C3, today, false, 1)).friends.length === 0, r.friends);
