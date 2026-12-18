@@ -373,7 +373,7 @@
     const T = {
       in: ['Sign in', 'Your online progress is combined with what is on this computer. Nothing is lost.', 'Sign in'],
       up: ['Create account', 'Save your progress online and compete with real learners. Kodo only stores your email and your progress.', 'Create account'],
-      code: ['Check your email', 'Kodo sent a code to ' + email + '. Type it here. If the email has a link instead, open the link, then sign in.', 'Confirm'],
+      code: ['Check your email', 'Kodo sent a code to ' + email + '. Type it here. It can take a minute to arrive; check your junk folder too.', 'Confirm'],
       forgot: ['Reset your password', 'Type your email and Kodo will send you a reset code.', 'Send the code'],
       reset: ['Choose a new password', 'Type the code Kodo sent to ' + email + ' and a new password.', 'Save password']
     }[mode] || ['Sign in', '', 'Sign in'];
@@ -384,6 +384,7 @@
     if (hasPass) h += '<label for="acc-pass">' + (mode === 'reset' ? 'New password' : 'Password') + '</label><input id="acc-pass" class="input wide" type="password" autocomplete="' + (mode === 'in' ? 'current-password' : 'new-password') + '" maxlength="72">' +
       (mode === 'in' ? '' : '<p class="muted small">At least 8 characters.</p>');
     h += '<p id="acc-msg" class="acc-msg" role="alert"></p><div class="row end">' +
+      (hasCode ? '<button class="link" data-act="acc-resend" data-mode="' + mode + '" data-email="' + K.h(email || '') + '">Send the code again</button><span class="grow"></span>' : '') +
       (mode === 'in' ? '<button class="link" data-act="acc-open" data-mode="forgot">Forgot password?</button><span class="grow"></span>' : '') +
       '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="acc-submit" data-mode="' + mode + '" data-email="' + K.h(email || '') + '">' + T[2] + '</button></div>';
     if (mode === 'in') h += '<p class="muted small acc-alt">New here? <button class="link" data-act="acc-open" data-mode="up">Create an account</button></p>';

@@ -10,7 +10,7 @@ let pass = 0; const fails = [];
 const check = (name, cond, extra) => { if (cond) pass++; else fails.push(name + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra))); };
 
 /* ---------- the fake server ---------- */
-const server = { profiles: {}, friends: [], gifts: [], social: true, users: {}, tokens: {}, saves: {}, league: {}, confirm: false, down: false, calls: [], next: 1 };
+const server = { resent: [], profiles: {}, friends: [], gifts: [], social: true, users: {}, tokens: {}, saves: {}, league: {}, confirm: false, down: false, calls: [], next: 1 };
 const reply = (status, data) => ({ ok: status >= 200 && status < 300, status: status, json: async () => data });
 const session = (u) => {
   const access = 'acc-' + (server.next++); const refresh = 'ref-' + (server.next++);
@@ -25,7 +25,7 @@ const fakeFetch = async (url, opts) => {
   const bearer = (opts.headers.Authorization || '').replace('Bearer ', '');
   const uid = server.tokens[bearer];
   if (p === '/auth/v1/signup') {
-    if (server.users[body.email]) return reply(422, { msg: 'User already registered' });
+    if (server.users[body.email]) return server.confirm ? reply(200, { id: 'fake', email: body.email, identities: [] }) : reply(422, { msg: 'User already registered' });
     const user = { id: 'uid-' + (server.next++), email: body.email, password: body.password, code: '123456' };
     server.users[body.email] = user;
     return server.confirm ? reply(200, { id: user.id, email: user.email }) : reply(200, session(user));
@@ -44,6 +44,7 @@ const fakeFetch = async (url, opts) => {
     return user && user.code === body.token ? reply(200, session(user)) : reply(403, { msg: 'Token has expired or is invalid' });
   }
   if (p === '/auth/v1/recover') return reply(200, {});
+  if (p === '/auth/v1/resend') { server.resent.push(body); return reply(200, {}); }
   if (p.indexOf('/auth/v1/logout') === 0) { delete server.tokens[bearer]; return reply(204, null); }
   if (!uid) return reply(401, { message: 'JWT expired' });
   if (p === '/auth/v1/user') { Object.values(server.users).find((x) => x.id === uid).password = body.password; return reply(200, {}); }
@@ -254,6 +255,13 @@ const play = (K, course, lessonKey, xp) => {
   play(Cc.K, 'c', '0.0', 9); await Cc.K.cloud.sync();
   r = await Cc.K.cloud.deleteAccount();
   check('delete account removes the online copy and keeps local progress', r.ok === true && !server.saves[uidL] && !server.users['linus@example.test'] && Cc.K.S.xp === 9 && Cc.K.S.cloudUid === null && Cc.K.cloud.user() === null, r);
+
+  /* ---- an address that already has an account, and asking for the code again ---- */
+  const E = device(); E.use();
+  r = await E.K.cloud.signUp('ada@example.test', 'another-password');
+  check('signing up with a taken address says so and does not wait for a code', /already has an account/.test(r.error || '') && !r.confirm && E.K.cloud.user() === null, r);
+  r = await E.K.cloud.resend('new@example.test');
+  check('the sign-up code can be requested again', r.ok === true && server.resent.length === 1 && server.resent[0].type === 'signup' && server.resent[0].email === 'new@example.test', server.resent);
 
   /* ---- friends, friend streaks and gifts ---- */
   server.confirm = false;

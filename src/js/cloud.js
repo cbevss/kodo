@@ -247,7 +247,17 @@
     try { return await fn(); } catch (e) { return { error: 'Could not reach the server. Check your connection and try again.' }; }
   };
 
-  C.signUp = (email, password) => guard(async () => finish(await call('/auth/v1/signup', { email: email, password: password })));
+  C.signUp = (email, password) => guard(async () => {
+    const r = await call('/auth/v1/signup', { email: email, password: password });
+    /* The server answers a sign-up for an address that already has a confirmed account with a user that has no identities, and sends no email. */
+    if (r.ok && r.data && !r.data.access_token && Array.isArray(r.data.identities) && r.data.identities.length === 0) return { error: 'That email already has an account. Sign in, or use Forgot password.' };
+    return finish(r);
+  });
+  /* Sends the sign-up code again. The server answers OK whether or not there is anything to send. */
+  C.resend = (email) => guard(async () => {
+    const r = await call('/auth/v1/resend', { type: 'signup', email: email });
+    return r.ok ? { ok: true } : { error: message(r) };
+  });
   C.signIn = (email, password) => guard(async () => finish(await call('/auth/v1/token?grant_type=password', { email: email, password: password })));
   /* The 6-digit code from the confirmation email. */
   C.confirm = (email, code) => guard(async () => finish(await call('/auth/v1/verify', { type: 'signup', email: email, token: code })));

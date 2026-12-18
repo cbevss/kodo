@@ -163,6 +163,14 @@
       ui.closeModal(); route = 'learn'; K.render();
       ui.toast(C.error ? 'Signed in. ' + C.error : 'Signed in. Your progress is saved online.');
     },
+    'acc-resend': async (d) => {
+      const say = (m) => { const el = $('acc-msg'); if (el) el.textContent = m; };
+      const btn = document.querySelector('[data-act="acc-resend"]'); if (btn) btn.disabled = true;
+      say('Sending…');
+      const r = d.mode === 'reset' ? await K.cloud.forgot(d.email) : await K.cloud.resend(d.email);
+      say(r.error || 'Sent. If nothing arrives in a few minutes, check the address and your junk folder.');
+      setTimeout(() => { const b = document.querySelector('[data-act="acc-resend"]'); if (b) b.disabled = false; }, 30000);
+    },
     'acc-sync': async () => { ui.toast('Syncing…'); await K.cloud.sync(); ui.toast(K.cloud.error || 'Everything is saved online.'); K.render(); },
     'acc-out': async () => { await K.cloud.signOut(); ui.toast('Signed out. Your progress stays on this computer.'); K.render(); },
     'acc-delete': () => ui.confirm('Delete your account?', 'This erases your Kodo account, its online save and your league scores for good. Progress on this computer stays.', 'Delete account', async () => {
