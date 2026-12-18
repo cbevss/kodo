@@ -19,6 +19,7 @@
     "test": "node scripts/validate.js && node scripts/test-cloud.js && node scripts/test-schema.js && node scripts/test-restore.js && node scripts/test-updater.js",
     "icon": "electron scripts/icon.js",
     "shots": "electron scripts/shot.js",
+    "build:web": "node scripts/build-web.js",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
     "dist:linux": "electron-builder --linux --publish never"

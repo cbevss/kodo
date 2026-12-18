@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>Kodo: learn to code in five-minute lessons</title>
+<meta name="description" content="Kodo is a free desktop app that teaches 16 programming languages in short lessons. Windows and Linux. No ads, no tracking, works offline.">
+<meta property="og:title" content="Kodo: learn to code in five-minute lessons">
+<meta property="og:description" content="A free desktop app that teaches 16 programming languages in short lessons. No ads, no tracking, works offline.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kodofox.com/">
+<meta property="og:image" content="https://kodofox.com/assets/shots/03-learn.png">
+<meta name="theme-color" content="#1f3a2a">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./" aria-label="Kodo home"><img src="assets/fox-idle.svg" width="38" height="38" alt=""><b>kodo</b></a>
+    <nav aria-label="Sections">
+      <a href="#lesson">Lessons</a>
+      <a href="#languages">Languages</a>
+      <a href="#features">Features</a>
+      <a href="https://github.com/cbevss/kodo">Source</a>
+    </nav>
+    <a class="btn small" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <svg class="hero-map" viewBox="0 0 1440 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <path class="m-veg" d="M-40 420c90-70 210-40 290-90s150-150 280-120 120 130 60 200-180 60-270 120-250 80-360 20z"/>
+    <path class="m-veg2" d="M60 470c60-50 130-20 190-60s110-90 180-60 40 90-20 130-140 30-210 60-170 0-140-70z"/>
+    <path class="m-open" d="M1010 80c80-50 210-60 300-10s140 130 90 200-170 70-260 40-210-150-130-230z"/>
+    <path class="m-water" d="M1180 470c70-30 170-30 230 10s70 110 10 150-200 40-260-10-50-120 20-150z"/>
+    <path class="m-shore" d="M1180 470c70-30 170-30 230 10s70 110 10 150-200 40-260-10-50-120 20-150z"/>
+    <g class="m-ctr">
+      <path d="M-20 120c160-60 300 20 440-20s240-110 400-70"/>
+      <path d="M-20 170c170-60 310 30 450-10s250-100 420-50"/>
+      <path d="M-20 225c180-50 320 40 470 0s230-80 380-40"/>
+      <path d="M640 600c40-90 150-110 240-160s130-150 260-170"/>
+      <path d="M700 620c40-80 150-100 230-150s140-140 250-150"/>
+      <path d="M1020 96c70-34 180-40 250 0s100 100 60 150-130 50-200 26-170-120-110-176z"/>
+    </g>
+    <g class="course">
+      <path class="c-leg" pathLength="1" d="M96 512L330 318 598 402 842 208 1112 300 1338 150"/>
+      <path class="c-start" d="M96 492l18 31H78z"/>
+      <circle class="c-ctl" cx="330" cy="318" r="17"/>
+      <circle class="c-ctl" cx="598" cy="402" r="17"/>
+      <circle class="c-ctl" cx="842" cy="208" r="17"/>
+      <circle class="c-ctl" cx="1112" cy="300" r="17"/>
+      <circle class="c-ctl" cx="1338" cy="150" r="17"/><circle class="c-ctl" cx="1338" cy="150" r="24"/>
+    </g>
+  </svg>
+  <div class="wrap hero-in">
+    <div class="hero-copy">
+      <h1>Learn to code in five-minute lessons</h1>
+      <p class="lead">Kodo is a free desktop app that teaches 16 programming languages one short lesson at a time. You follow a course across a map, and every control you reach is something you can now do.</p>
+      <div class="cta">
+        <a class="btn big" id="dl-main" href="https://github.com/cbevss/kodo/releases/latest">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+          <span id="dl-main-label">Download Kodo</span>
+        </a>
+        <p class="cta-note" id="dl-main-note">Free for Windows and Linux. <a href="#download">All downloads</a></p>
+      </div>
+    </div>
+    <figure class="shot hero-shot">
+      <img src="assets/shots/03-learn.png" width="1280" height="860" alt="The Kodo learning map: a unit drawn as a map sheet with numbered controls joined by a purple course line.">
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="lesson">
+  <div class="wrap split">
+    <div>
+      <h2>One lesson, ten questions, about five minutes</h2>
+      <p>Each lesson teaches one idea and then makes you use it. You read real code, predict what it prints, fill gaps, put lines in order and hunt the bug. A wrong answer shows you why and comes back later in the lesson.</p>
+      <table class="sheet">
+        <caption>The eight kinds of exercise</caption>
+        <tbody>
+          <tr><th scope="row">Multiple choice</th><td>Pick the right answer to a concept question</td></tr>
+          <tr><th scope="row">Read the code</th><td>Predict what a snippet prints</td></tr>
+          <tr><th scope="row">Complete the code</th><td>Fill the blank with the right token</td></tr>
+          <tr><th scope="row">Build the code</th><td>Arrange tokens into a working line</td></tr>
+          <tr><th scope="row">Match the pairs</th><td>Connect terms to their meanings</td></tr>
+          <tr><th scope="row">True or false</th><td>Quick checks on common misconceptions</td></tr>
+          <tr><th scope="row">Find the bug</th><td>Tap the line that breaks the program</td></tr>
+          <tr><th scope="row">Type the code</th><td>Write it from memory, in legendary lessons</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <figure class="shot"><img loading="lazy" src="assets/shots/06-feedback.png" width="820" height="680" alt="A Kodo exercise: a short Python snippet, four answers, and the correct one marked with a one-line explanation."></figure>
+  </div>
+</section>
+
+<section class="band tint" id="languages">
+  <div class="wrap">
+    <h2>Sixteen languages, each with its own course</h2>
+    <p class="measure">Every course has 6 units and 24 lessons, written for that language and not translated from another. Switch between them whenever you like; your progress in each is kept.</p>
+    <ul class="langs">
+      <li>Python</li><li>JavaScript</li><li>TypeScript</li><li>HTML &amp; CSS</li>
+      <li>Java</li><li>C#</li><li>C++</li><li>C</li>
+      <li>Go</li><li>Rust</li><li>Swift</li><li>Kotlin</li>
+      <li>PHP</li><li>Ruby</li><li>SQL</li><li>Bash</li>
+    </ul>
+    <p class="count">96 units, 384 lessons, about 1,600 exercises.</p>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap split rev">
+    <figure class="shot"><img loading="lazy" src="assets/shots/09-leagues.png" width="1280" height="860" alt="The weekly league table in Kodo, with places, learners and XP."></figure>
+    <div>
+      <h2>Reasons to come back tomorrow</h2>
+      <dl class="facts">
+        <div><dt>Streaks</dt><dd>One lesson a day keeps the streak. A streak freeze covers the day you miss.</dd></div>
+        <div><dt>Weekly leagues</dt><dd>Ten tiers, from Bit to Yottabyte. Finish near the top to move up.</dd></div>
+        <div><dt>Quests</dt><dd>Three small goals each day and one longer challenge each month.</dd></div>
+        <div><dt>Unlimited hearts</dt><dd>Wrong answers never lock you out of a lesson.</dd></div>
+        <div><dt>Practice</dt><dd>Review your mistakes, rewind a unit, or race a sixty-second speed round.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="wrap split">
+    <div>
+      <h2>Yours, and private</h2>
+      <dl class="facts">
+        <div><dt>No ads, no tracking</dt><dd>Kodo collects nothing about how you use it.</dd></div>
+        <div><dt>Works offline</dt><dd>Every lesson ships inside the app. The internet is only used to look for updates.</dd></div>
+        <div><dt>Cloud save is optional</dt><dd>Create a free account to keep progress online and pick it up on another computer. Skip it and everything stays on your machine.</dd></div>
+        <div><dt>Open source</dt><dd>MIT licensed. Read the code, report a problem or add a lesson on <a href="https://github.com/cbevss/kodo">GitHub</a>.</dd></div>
+      </dl>
+    </div>
+    <figure class="shot"><img loading="lazy" src="assets/shots/10-dark-theme.png" width="1280" height="860" alt="Kodo in its dark theme."></figure>
+  </div>
+</section>
+
+<section class="band" id="download">
+  <div class="wrap">
+    <div class="dl-head">
+      <img src="assets/fox-happy.svg" width="84" height="84" alt="">
+      <div>
+        <h2>Download Kodo</h2>
+        <p id="dl-version">The current release, free.</p>
+      </div>
+    </div>
+    <table class="sheet downloads">
+      <thead><tr><th scope="col">System</th><th scope="col">File</th><th scope="col">Size</th><th scope="col"><span class="vh">Download</span></th></tr></thead>
+      <tbody>
+        <tr data-asset="windows-x64.exe"><th scope="row">Windows 10 and 11</th><td>Installer (.exe), 64-bit</td><td class="num" data-size>&ndash;</td><td><a class="btn small" data-link href="https://github.com/cbevss/kodo/releases/latest">Download</a></td></tr>
+        <tr data-asset="x86_64.AppImage"><th scope="row">Linux, any distribution</th><td>AppImage, 64-bit</td><td class="num" data-size>&ndash;</td><td><a class="btn small" data-link href="https://github.com/cbevss/kodo/releases/latest">Download</a></td></tr>
+        <tr data-asset="amd64.deb"><th scope="row">Debian and Ubuntu</th><td>Package (.deb), 64-bit</td><td class="num" data-size>&ndash;</td><td><a class="btn small" data-link href="https://github.com/cbevss/kodo/releases/latest">Download</a></td></tr>
+      </tbody>
+    </table>
+    <div class="notes">
+      <p><b>Windows will warn you the first time.</b> The installer is not code-signed yet, so SmartScreen shows "Windows protected your PC". Choose <i>More info</i>, then <i>Run anyway</i>. You can check the file against the published <a id="dl-sums" href="https://github.com/cbevss/kodo/releases/latest">SHA-256 checksums</a> first.</p>
+      <p>Kodo updates itself after it is installed. There is no macOS build at the moment, but Kodo also runs <a href="/app/">in your browser</a>. Older versions are on the <a href="https://github.com/cbevss/kodo/releases">releases page</a>.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="brand" href="./" aria-label="Kodo home"><img src="assets/fox-idle.svg" width="30" height="30" alt=""><b>kodo</b></a>
+    <p>Free and open source under the MIT license.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/cbevss/kodo">GitHub</a>
+      <a href="https://github.com/cbevss/kodo/issues">Report a problem</a>
+      <a href="https://github.com/cbevss/kodo/releases">Releases</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>

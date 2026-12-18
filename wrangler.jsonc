@@ -1,0 +1,12 @@
+// Cloudflare Worker that serves kodofox.com: the download site at /, Kodo in the browser at /app/.
+// Static files only; there is no Worker script.
+{
+  "name": "kodo",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "node scripts/build-web.js" },
+  "assets": {
+    "directory": "./web-dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

@@ -150,6 +150,8 @@ main.js, preload.js     Electron shell (sandboxed renderer, no remote content)
 src/index.html          Single page
 src/styles.css          All styling, dark and light themes
 src/js/util.js          Helpers, icons, seeded random numbers
+site/                   The download site at kodofox.com (static HTML, CSS and one script)
+scripts/build-web.js    Builds web-dist/: the site at /, Kodo in the browser at /app/ (deployed by Cloudflare)
 src/js/state.js         Hearts, streaks, XP, quests, leagues, achievements, shop, save merging
 src/js/config.js        Cloud save settings (empty by default: fully offline)
 src/js/cloud.js         Optional accounts, cloud save and real league rivals
