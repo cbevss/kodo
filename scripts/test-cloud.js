@@ -46,6 +46,23 @@ const fakeFetch = async (url, opts) => {
   if (p === '/auth/v1/recover') return reply(200, {});
   if (p === '/auth/v1/resend') { server.resent.push(body); return reply(200, {}); }
   if (p.indexOf('/auth/v1/logout') === 0) { delete server.tokens[bearer]; return reply(204, null); }
+  /* functions anyone may call, signed in or not */
+  if (/^\/rest\/v1\/rpc\/(handle_free|login_email|profile_view)$/.test(p)) {
+    if (!server.social || server.oldSchema) return reply(404, { code: 'PGRST202', message: 'Could not find the function' });
+    const P = server.profiles; const hd = String(body.p_handle || '').toLowerCase(); const owner = Object.keys(P).find((id) => P[id].handle === hd);
+    if (p.endsWith('handle_free')) return reply(200, !owner);
+    if (p.endsWith('login_email')) {
+      server.tries[hd] = server.tries[hd] || 0;
+      if (server.tries[hd] >= 5) return reply(200, { ok: false, locked: true });
+      const user = Object.values(server.users).find((x) => x.id === owner);
+      if (user && user.password === body.p_password) return reply(200, { ok: true, email: user.email });
+      server.tries[hd]++; return reply(200, { ok: false });
+    }
+    if (!owner) return reply(200, null);
+    const o = P[owner]; const fr = server.friends.find((x) => (x.a === uid && x.b === owner) || (x.a === owner && x.b === uid));
+    if (o.open === false && owner !== uid && !(fr && fr.accepted)) return reply(200, { handle: o.handle, private: true });
+    return reply(200, { handle: o.handle, name: o.name, outfit: o.outfit, xp: o.xp || 0, streak: o.streak, courses: o.courses || [], badges: o.badges || 0, pins: o.pins || [], special: o.special || [], joined: '2026-12', me: owner === uid, friend: !!(fr && fr.accepted), pending: !!(fr && !fr.accepted), user_id: owner });
+  }
   if (!uid) return reply(401, { message: 'JWT expired' });
   if (p === '/auth/v1/user') { Object.values(server.users).find((x) => x.id === uid).password = body.password; return reply(200, {}); }
   if (p.indexOf('/rest/v1/saves?select=') === 0) {
@@ -94,7 +111,13 @@ const fakeFetch = async (url, opts) => {
       server.gifts.push({ from: uid, to: other, gems: body.p_gems, claimed: false });
       return reply(200, { ok: true, gems: body.p_gems });
     }
-    if (fn === 'profile_share') { if (!me) return reply(200, { ok: false }); me.courses = body.p_courses; me.badges = body.p_badges; return reply(200, { ok: true }); }
+    if (fn === 'profile_share') {
+      if (server.oldSchema && body.p_pins !== undefined) return reply(404, { code: 'PGRST202', message: 'Could not find the function' });
+      if (!me) return reply(200, { ok: false });
+      me.courses = body.p_courses; me.badges = body.p_badges;
+      if (body.p_pins !== undefined) { me.pins = body.p_pins; me.open = body.p_public; }
+      return reply(200, { ok: true });
+    }
     if (fn === 'social_sync') {
       if (!me) return reply(200, { profile: null });
       me.name = body.p_name; me.outfit = body.p_outfit; me.streak = body.p_streak; me.xp = body.p_xp;
@@ -108,7 +131,7 @@ const fakeFetch = async (url, opts) => {
       const gifts = server.gifts.filter((g) => g.to === uid && !g.claimed);
       gifts.forEach((g) => { g.claimed = true; });
       return reply(200, {
-        profile: { handle: me.handle, name: me.name }, friends: mine.filter((f) => f.accepted).map(view),
+        profile: { handle: me.handle, name: me.name, pins: me.pins || [], special: me.special || [], public: me.open !== false }, friends: mine.filter((f) => f.accepted).map(view),
         requests: mine.filter((f) => !f.accepted && f.by !== uid).map(view), sent: mine.filter((f) => !f.accepted && f.by === uid).map(view),
         gifts: gifts.map((g) => ({ handle: P[g.from].handle, name: P[g.from].name, gems: g.gems })), gifts_left: 5 - server.gifts.filter((g) => g.from === uid).length
       });
@@ -322,6 +345,67 @@ const play = (K, course, lessonKey, xp) => {
   server.social = true;
   await P1.K.cloud.signOut();
   check('signing out forgets the friends list', P1.K.cloud.social.profile === null && P1.K.cloud.news.length === 0);
+
+  /* ---- usernames at sign-up, signing in with one, public profiles, pins ---- */
+  server.confirm = true; server.tries = {};
+  const U1 = device(); U1.use();
+  play(U1.K, 'python', '0:0', 20); U1.K.S.name = 'Mia Display'; U1.K.save(true);
+  r = await U1.K.cloud.signUp('mia.user@example.test', 'correct-horse', 'a b');
+  check('a badly shaped username stops sign-up before any request', !!r.error && !server.users['mia.user@example.test'], r);
+  r = await U1.K.cloud.signUp('mia.user@example.test', 'correct-horse', 'Pia_Codes');
+  check('a taken username stops sign-up', r.error === 'That username is taken. Try another.' && !server.users['mia.user@example.test'], r);
+  r = await U1.K.cloud.signUp('mia.user@example.test', 'correct-horse', '@Mia_M');
+  check('sign-up with a free username goes on to the email code', r.confirm === true, r);
+  r = await U1.K.cloud.confirm('mia.user@example.test', '123456');
+  check('confirming the email claims the username chosen at sign-up', r.ok === true && U1.K.cloud.social.profile && U1.K.cloud.social.profile.handle === 'mia_m', U1.K.cloud.social.profile);
+  check('the display name stays separate from the username', U1.K.S.name === 'Mia Display' && U1.K.cloud.social.profile.name === 'Mia Display', U1.K.cloud.social.profile);
+  check('the pending username is forgotten once claimed', U1.mem['kodo.handle.v1'] === undefined, U1.mem['kodo.handle.v1']);
+  await U1.K.cloud.signOut();
+  r = await U1.K.cloud.signIn('mia_m', 'wrong-password');
+  check('a wrong password for a username is refused without naming the email', r.error === 'Wrong username or password.' && U1.K.cloud.user() === null, r);
+  r = await U1.K.cloud.signIn('nobody_here', 'correct-horse');
+  check('an unknown username reads the same as a wrong password', r.error === 'Wrong username or password.', r);
+  r = await U1.K.cloud.signIn('@Mia_M', 'correct-horse');
+  check('signing in with a username works', r.ok === true && U1.K.cloud.user().email === 'mia.user@example.test', r);
+  await U1.K.cloud.signOut();
+  r = await U1.K.cloud.signIn('MIA.USER@example.test', 'correct-horse');
+  check('signing in with the email still works', r.ok === true, r);
+  await U1.K.cloud.signOut();
+  for (let i = 0; i < 5; i++) await U1.K.cloud.signIn('mia_m', 'wrong-password');
+  r = await U1.K.cloud.signIn('mia_m', 'correct-horse');
+  check('a locked username says to wait or use the email', /15 minutes/.test(r.error || '') && U1.K.cloud.user() === null, r);
+  server.tries = {};
+  const callsBefore = server.calls.length;
+  r = await U1.K.cloud.signIn('a b', 'correct-horse');
+  check('something that is neither an email nor a username is refused before any request', !!r.error && server.calls.length === callsBefore, r);
+
+  r = await U1.K.cloud.viewProfile('pia_codes');
+  check('a signed-out visitor can open a public profile', r.ok === true && r.profile.handle === 'pia_codes' && r.profile.me === false && r.profile.user_id === undefined, r);
+  r = await U1.K.cloud.viewProfile('nobody_here');
+  check('an unknown profile says so', /Nobody has the username/.test(r.error || ''), r);
+  await U1.K.cloud.signIn('mia_m', 'correct-horse');
+  U1.K.S.badges = { first: '2026-12-01' }; U1.K.BADGES.length = 0; U1.K.BADGES.push({ id: 'first', name: 'First', d: 'x', icon: 'check', t: () => true, group: 'Milestones' }); U1.K._bidx = null;
+  server.profiles[Object.keys(server.profiles).find((id) => server.profiles[id].handle === 'mia_m')].special = ['founder', 'made_up_later'];
+  await U1.K.cloud.sync();
+  check('special badges come from the server and unknown ones are ignored', U1.K.mySpecial().map((b) => b.id).join() === 's:founder', U1.K.mySpecial());
+  check('only earned or granted badges can be pinned', U1.K.togglePin('nope') === false && U1.K.togglePin('s:team') === false && U1.K.togglePin('first') === true && U1.K.togglePin('s:founder') === true, U1.K.S.pins);
+  U1.K.S.settings.publicProfile = false; U1.K.save(true); await U1.K.cloud.sync();
+  const miaRow = server.profiles[Object.keys(server.profiles).find((id) => server.profiles[id].handle === 'mia_m')];
+  check('pins and the privacy choice are sent to the server', JSON.stringify(miaRow.pins) === '["first","s:founder"]' && miaRow.open === false && miaRow.badges === 3, miaRow);
+  check('a learner sees their own profile even when private', (await U1.K.cloud.viewProfile('mia_m')).profile.me === true);
+  await U1.K.cloud.signOut();
+  r = await U1.K.cloud.viewProfile('mia_m');
+  check('a private profile tells a stranger only that it is private', /private/.test(r.error || '') && !r.profile, r);
+  server.oldSchema = true;
+  const U2 = device(); U2.use(); server.confirm = false;
+  play(U2.K, 'python', '0:0', 20); U2.K.save(true);
+  r = await U2.K.cloud.signUp('leo.user@example.test', 'correct-horse', 'leo_l');
+  check('on a server without the new functions sign-up still works and claims the username', r.ok === true && U2.K.cloud.social.profile && U2.K.cloud.social.profile.handle === 'leo_l', [r, U2.K.cloud.social.profile]);
+  check('and sharing falls back to the older call', U2.K.cloud.oldShare === true && U2.K.cloud.noShare !== true && server.profiles[Object.keys(server.profiles).find((id) => server.profiles[id].handle === 'leo_l')].courses !== undefined);
+  await U2.K.cloud.signOut();
+  r = await U2.K.cloud.signIn('leo_l', 'correct-horse');
+  check('and username sign-in explains itself', /Use your email/.test(r.error || ''), r);
+  server.oldSchema = false;
 
   /* ---- merge rules on their own ---- */
   const M = device(false).K;

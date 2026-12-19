@@ -1,3 +1,21 @@
+## Kodo 1.3.0
+
+Usernames, public profiles and pinned badges.
+
+- **Pick a username when you sign up.** It is separate from your display name: the username is how people find
+  you, the display name is what they see and can be anything.
+- **Sign in with your username or your email.** Either works in the same box.
+- **Public profiles.** Look anyone up by username from the Friends screen, or share your own link
+  (`kodofox.com/app/?u=yourname`). A profile shows the name, fox, streak, level, languages and badges, never an
+  email. Settings has a switch to show yours to friends only.
+- **Pinned badges.** Choose up to six badges to show at the top of your profile.
+- **Special badges.** A few badges cannot be earned in the app and are handed out by Kodo's founder.
+
+If you run your own cloud project, run `supabase/schema.sql` once more. Until you do, username sign-in and
+profile lookup say they are not switched on yet, and everything else keeps working. To hand out a special
+badge, run `select public.badge_grant('username', 'founder');` in the SQL Editor (ids: founder, setter, one,
+team, tester, champion).
+
 ## Kodo 1.2.0
 
 Every course has been rewritten from the first line, and Kodo now teaches before it asks.

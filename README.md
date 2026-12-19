@@ -65,7 +65,7 @@ right section, so nobody has to sit through `Hello, World` twice.
 - **Streaks** with streak freezes for the days life gets in the way
 - **Gems** and a **shop**: streak freezes, double-XP boosts, and outfits for Kodo
 - **Daily quests** plus a **monthly challenge**
-- **Friends** (with a free account): add friends by username, keep a streak together, send each other gems, and see what each other is learning
+- **Friends and profiles** (with a free account): pick a username, sign in with it or your email, add friends by username, keep a streak together, send each other gems, pin up to six badges, and share a public profile link
 - **Weekly leagues** across ten tiers, from Bit to Yottabyte, with promotion and demotion
 - **Achievements** with multiple levels each
 - **Legendary lessons**: a harder, typed, three-strikes rerun of any lesson you have finished

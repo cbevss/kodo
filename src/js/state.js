@@ -23,10 +23,10 @@
     dailyGoal: 20, dayXp: {}, boostUntil: 0,
     quests: { date: null, list: [] }, month: { id: null, done: 0, claimed: false },
     league: { week: null, tier: 0, xp: 0, seed: 1, top3: 0, last: null },
-    ach: {}, badges: {}, outfits: ['none'], outfit: 'none',
+    ach: {}, badges: {}, pins: [], outfits: ['none'], outfit: 'none',
     stats: { lessons: 0, perfect: 0, correct: 0, wrong: 0, ms: 0, bestCombo: 0, legend: 0, quests: 0, spent: 0, chests: 0 },
     mistakes: [], lastRemind: null,
-    settings: { sound: true, theme: 'light', motion: true, reminders: true, updates: true },
+    settings: { sound: true, theme: 'light', motion: true, reminders: true, updates: true, publicProfile: true },
     joined: K.today(),
     at: 0, epoch: 0, cloudUid: null
   });
@@ -51,6 +51,7 @@
       }
     }
     if (!S.badges || typeof S.badges !== 'object' || Array.isArray(S.badges)) S.badges = {};
+    S.pins = (Array.isArray(S.pins) ? S.pins : []).filter((id, i, all) => typeof id === 'string' && /^[a-z0-9_:-]{1,40}$/.test(id) && all.indexOf(id) === i).slice(0, 6);
     return S;
   };
   K.load = () => {
@@ -110,6 +111,8 @@
     }
     out.badges = {};
     for (const src of [b.badges, a.badges]) for (const k of Object.keys(src || {})) if (!out.badges[k] || later(out.badges[k], src[k])) out.badges[k] = src[k];
+    /* pinned badges: the copy saved last decides */
+    out.pins = ((num(b.at) > num(a.at) ? b.pins : a.pins) || []).slice();
     out.dayXp = maxMap(a.dayXp, b.dayXp);
     out.ach = maxMap(a.ach, b.ach);
     out.stats = maxMap(a.stats, b.stats);
@@ -466,6 +469,31 @@
     return got;
   };
   K.badgeCount = () => Object.keys(K.S.badges || {}).length;
+
+  /* ---------- special badges: handed out by the owner of Kodo on the server, never earned in the app ---------- */
+  const SP = (id, name, d, icon) => ({ id: 's:' + id, name: name, d: d, icon: icon, group: 'Special', special: true });
+  K.SPECIAL = [
+    SP('founder', 'Founder', 'Created Kodo', 'crown'),
+    SP('setter', 'Course Setter', 'Sets the courses everyone else runs', 'map'),
+    SP('one', 'Learner No. 1', 'The first account on Kodo', 'star'),
+    SP('team', 'Kodo Team', 'Works on Kodo', 'shield'),
+    SP('tester', 'Early Tester', 'Tried Kodo before it was finished', 'target'),
+    SP('champion', 'Champion', 'Picked out by the founder', 'trophy')
+  ];
+  /* any badge by id, special ones included; null for an id this version does not know */
+  K.badgeById = (id) => { if (!K._bidx) { K._bidx = {}; K.allBadges().concat(K.SPECIAL).forEach((b) => { K._bidx[b.id] = b; }); } return K._bidx[id] || null; };
+  /* the special badges this learner holds, as the server last reported them */
+  K.mySpecial = () => { const p = K.cloud && K.cloud.social && K.cloud.social.profile; return (p && p.special ? p.special : []).map((id) => K.badgeById('s:' + id)).filter(Boolean); };
+  K.MAX_PINS = 6;
+  /* badges this learner may pin: the ones earned, and any special ones held */
+  K.pinnable = () => K.mySpecial().concat(K.allBadges().filter((b) => K.S.badges[b.id]));
+  K.myPins = () => { const ok = K.pinnable().map((b) => b.id); return (K.S.pins || []).filter((id) => ok.includes(id)).slice(0, K.MAX_PINS); };
+  K.togglePin = (id) => {
+    const S = K.S; const pins = K.myPins(); const i = pins.indexOf(id);
+    if (i >= 0) pins.splice(i, 1); else { if (pins.length >= K.MAX_PINS || !K.pinnable().some((b) => b.id === id)) return false; pins.push(id); }
+    S.pins = pins; return true;
+  };
+  K.levelOf = (xp) => Math.floor(Math.sqrt(Math.max(0, Number(xp) || 0) / 30)) + 1;
 
   /* ---------- what a finished session adds to the counters ---------- */
   K.track = (o) => {

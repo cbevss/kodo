@@ -143,7 +143,49 @@
       const run = async () => { const r = await K.cloud.friendRemove(d.h); ui.toast(r.error || (d.sent ? 'Request withdrawn.' : 'Friend removed.')); K.render(); };
       if (d.sent) run(); else ui.confirm('Remove ' + (d.n || 'this friend') + '?', 'Your streak together ends. You can add each other again later.', 'Remove friend', run);
     },
-    'soc-view': (d) => { const h = K.views.friendModal(d.h); if (h) ui.modal(h, 'wide'); },
+    'soc-view': (d) => { const h = K.views.friendModal(d.h); if (h) ui.modal(h, 'wide'); else A['profile-open'](d); },
+    /* anyone's profile by username: looked up fresh each time */
+    'profile-open': async (d) => {
+      if (!K.cloud || !K.cloud.on) { ui.toast('Profiles need Kodo\'s online service.'); return; }
+      const r = await K.cloud.viewProfile(d.h);
+      if (r.error) { const el = $('soc-msg'); if (el) el.textContent = r.error; else ui.toast(r.error); return; }
+      ui.modal(K.views.personModal(r.profile), 'wide');
+    },
+    'soc-lookup': () => {
+      const v = $('soc-add-in').value.trim(); const el = $('soc-msg');
+      if (!v) { if (el) el.textContent = 'Type a username first.'; return; }
+      if (el) el.textContent = 'One moment…';
+      A['profile-open']({ h: v }).then(() => { const e2 = $('soc-msg'); if (e2 && e2.textContent === 'One moment…') e2.textContent = ''; });
+    },
+    'soc-add-h': async (d) => {
+      const say = (m) => { const el = $('soc-msg'); if (el) el.textContent = m; };
+      say('One moment…');
+      const r = await K.cloud.friendAdd(d.h);
+      if (r.error) { say(r.error); return; }
+      ui.closeModal(); ui.toast(r.state === 'friends' ? 'You are now friends.' : 'Request sent.'); K.render();
+    },
+    'pins-open': () => ui.modal(K.views.pinModal(), 'wide'),
+    'pin-toggle': (d) => {
+      if (!K.togglePin(d.id)) { ui.toast('You can pin ' + K.MAX_PINS + ' badges. Unpin one first.'); return; }
+      K.save(true); const pins = K.myPins();
+      document.querySelectorAll('.pinpick').forEach((b) => { const on = pins.includes(b.dataset.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      const n = $('pin-n'); if (n) n.textContent = pins.length + ' of ' + K.MAX_PINS;
+    },
+    'pins-done': () => { ui.closeModal(); K.render(); },
+    'copy-link': async (d) => {
+      const url = 'https://kodofox.com/app/?u=' + encodeURIComponent(d.h);
+      try { await navigator.clipboard.writeText(url); ui.toast('Profile link copied.'); } catch (e) { ui.toast(url); }
+    },
+    'save-handle': async () => {
+      const say = (m) => { const el = $('handle-msg'); if (el) el.textContent = m; };
+      const v = $('handle-in').value; const cur = K.cloud.social.profile;
+      if (!K.cloud.handleOk(v)) { say('A username is 3 to 20 letters, numbers or underscores.'); return; }
+      if (cur && cur.handle === v.trim().replace(/^@/, '').toLowerCase()) { say('That is already your username.'); return; }
+      say('One moment…');
+      const r = await K.cloud.setProfile(v);
+      if (r.error) { say(r.error); return; }
+      ui.toast('Username saved.'); K.render();
+    },
     'soc-gift-open': (d) => { const h = K.views.giftModal(d.h); if (h) ui.modal(h); },
     'soc-gift': async (d) => {
       const say = (m) => { const el = $('gift-msg'); if (el) el.textContent = m; };
@@ -153,25 +195,28 @@
       if (r.error) { say(r.error); if ($('gift-msg')) ui.modal(K.views.giftModal(d.h)), say(r.error); return; }
       ui.closeModal(); K.sfx('buy'); ui.toast(d.n + ' gems sent.'); K.render();
     },
-    'acc-open': (d) => { ui.modal(K.views.account(d.mode, d.email || '')); const f = $('acc-email') || $('acc-code'); if (f) f.focus(); },
+    'acc-open': (d) => { ui.modal(K.views.account(d.mode, d.email || '')); const f = $('acc-handle') || $('acc-email') || $('acc-code'); if (f) f.focus(); },
     'acc-submit': async (d) => {
       const mode = d.mode; const val = (id) => ($(id) ? $(id).value.trim() : '');
       const email = (val('acc-email') || d.email || '').toLowerCase(); const pass = $('acc-pass') ? $('acc-pass').value : ''; const code = val('acc-code').replace(/\s+/g, '');
       const say = (m) => { const el = $('acc-msg'); if (el) el.textContent = m; };
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('Enter your email address.'); return; }
+      const isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email); const uname = val('acc-handle');
+      if (mode === 'in') { if (!isEmail && !K.cloud.handleOk(email)) { say('Enter your email address or your username.'); return; } }
+      else if (!isEmail) { say('Enter your email address.'); return; }
+      if (mode === 'up' && !K.cloud.handleOk(uname)) { say('Choose a username: 3 to 20 letters, numbers or underscores.'); return; }
       if ((mode === 'in' || mode === 'up' || mode === 'reset') && pass.length < 8) { say('Use a password of at least 8 characters.'); return; }
       if ((mode === 'code' || mode === 'reset') && !/^[0-9]{6,10}$/.test(code)) { say('Enter the code from the email.'); return; }
       const btn = document.querySelector('[data-act="acc-submit"]'); if (btn) btn.disabled = true;
       say('One moment…');
       const C = K.cloud;
-      const r = mode === 'in' ? await C.signIn(email, pass) : mode === 'up' ? await C.signUp(email, pass) : mode === 'code' ? await C.confirm(email, code) :
+      const r = mode === 'in' ? await C.signIn(email, pass) : mode === 'up' ? await C.signUp(email, pass, uname) : mode === 'code' ? await C.confirm(email, code) :
         mode === 'forgot' ? await C.forgot(email) : await C.reset(email, code, pass);
       if (!document.querySelector('.acc')) { if (r.ok) K.render(); return; }
       if (r.error) { say(r.error); if (btn) btn.disabled = false; return; }
       if (r.confirm) { A['acc-open']({ mode: 'code', email: email }); return; }
       if (mode === 'forgot') { A['acc-open']({ mode: 'reset', email: email }); return; }
       ui.closeModal(); route = 'learn'; K.render();
-      ui.toast(C.error ? 'Signed in. ' + C.error : 'Signed in. Your progress is saved online.');
+      ui.toast(C.error ? 'Signed in. ' + C.error : C.note ? 'Signed in. ' + C.note : 'Signed in. Your progress is saved online.');
     },
     'acc-resend': async (d) => {
       const say = (m) => { const el = $('acc-msg'); if (el) el.textContent = m; };
@@ -221,6 +266,7 @@
       if (ev.target.closest && ev.target.closest('.acc')) { const b = document.querySelector('[data-act="acc-submit"]'); if (b && !b.disabled) A['acc-submit'](b.dataset); }
       else if (ev.target.id === 'ob-name') A['ob-name']();
       else if (ev.target.id === 'name-in') A['save-name']();
+      else if (ev.target.id === 'handle-in') A['save-handle']();
     }
   });
 
@@ -241,6 +287,8 @@
     K.load(); if (K.cloud) K.cloud.start(); K.tickHearts(); K.checkStreak();
     if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
     K.save(); K.render();
+    /* a profile link: kodofox.com/app/?u=username opens that learner's profile */
+    try { const u = new URLSearchParams(window.location.search).get('u'); if (u && /^@?[A-Za-z0-9_]{3,20}$/.test(u) && K.S.onboarded) A['profile-open']({ h: u }); } catch (e) { /* no address to read */ }
     if (window.kodoHost) window.kodoHost.version().then((v) => { K.version = v; const el = $('ver'); if (el) el.textContent = 'v' + v; }).catch(() => {});
     if (window.kodoHost && window.kodoHost.updateCheck) {
       const got = (u) => {

@@ -276,6 +276,11 @@ grant usage, select on all sequences in schema public to service_role;
 -- What a profile shows friends: the languages being learned (with percent done) and how many badges are held.
 alter table public.profiles add column if not exists courses jsonb not null default '[]'::jsonb;
 alter table public.profiles add column if not exists badges integer not null default 0;
+-- Badges pinned to the top of a profile (ids, six at most), badges only the owner of Kodo can hand out,
+-- and whether people who are not friends may look the profile up.
+alter table public.profiles add column if not exists pins jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists special jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists is_public boolean not null default true;
 
 create or replace function public.profile_share(p_courses jsonb, p_badges integer)
 returns jsonb
@@ -533,10 +538,10 @@ begin
   into v_gifts
   from got join public.profiles p on p.user_id = got.from_user;
 
-  select jsonb_build_object('handle', p.handle, 'name', p.name) into v_profile from public.profiles p where p.user_id = v_uid;
+  select jsonb_build_object('handle', p.handle, 'name', p.name, 'pins', p.pins, 'special', p.special, 'public', p.is_public) into v_profile from public.profiles p where p.user_id = v_uid;
 
   select coalesce(jsonb_agg(jsonb_build_object(
-           'handle', p.handle, 'name', p.name, 'outfit', p.outfit, 'xp', p.xp, 'courses', p.courses, 'badges', p.badges,
+           'handle', p.handle, 'name', p.name, 'outfit', p.outfit, 'xp', p.xp, 'courses', p.courses, 'badges', p.badges, 'pins', p.pins, 'special', p.special,
            'streak', case when p.streak_day >= p_day - 1 then p.streak else 0 end,
            'today', exists (select 1 from public.activity a where a.user_id = p.user_id and a.day = p_day),
            'together', case when f.streak_day >= p_day - 1 then f.streak else 0 end,
@@ -580,3 +585,221 @@ grant execute on function public.friend_respond(text, boolean) to authenticated;
 grant execute on function public.friend_remove(text) to authenticated;
 grant execute on function public.gift_send(text, integer) to authenticated;
 grant execute on function public.social_sync(date, boolean, integer, integer, text, text) to authenticated;
+
+
+-- =====================================================================================================
+-- Usernames at sign-up, signing in with a username, public profiles, pinned and special badges.
+-- =====================================================================================================
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- Is this username free? Usernames are public, so anyone may ask.
+create or replace function public.handle_free(p_handle text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select lower(btrim(coalesce(p_handle, ''))) ~ '^[a-z0-9_]{3,20}$'
+     and not exists (select 1 from public.profiles p where p.handle = lower(btrim(coalesce(p_handle, ''))));
+$$;
+
+-- Wrong guesses at a username's password, so the function below can stop after five in fifteen minutes.
+create table if not exists public.login_tries (
+  handle text not null,
+  at     timestamptz not null default now()
+);
+create index if not exists login_tries_handle on public.login_tries (handle, at);
+alter table public.login_tries enable row level security;
+revoke all on public.login_tries from anon, authenticated;
+grant select, insert, update, delete on public.login_tries to service_role;
+
+-- Signing in with a username. Supabase signs people in by email, so the app first asks this function
+-- which email belongs to the username. It answers only when the password is right, so it never tells
+-- a stranger anyone's email address, and it stops answering for a username after five wrong passwords
+-- in fifteen minutes. Returns {"ok": true, "email": "..."}, {"ok": false} or {"ok": false, "locked": true}.
+create or replace function public.login_email(p_handle text, p_password text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_handle text := lower(btrim(coalesce(p_handle, '')));
+  v_email text;
+  v_hash text;
+  v_tries integer;
+begin
+  if v_handle !~ '^[a-z0-9_]{3,20}$' or p_password is null or char_length(p_password) < 8 or char_length(p_password) > 72 then
+    return jsonb_build_object('ok', false);
+  end if;
+  delete from public.login_tries t where t.at < now() - interval '1 day';
+  select count(*) into v_tries from public.login_tries t where t.handle = v_handle and t.at > now() - interval '15 minutes';
+  if v_tries >= 5 then
+    return jsonb_build_object('ok', false, 'locked', true);
+  end if;
+  select u.email, u.encrypted_password into v_email, v_hash
+  from public.profiles p join auth.users u on u.id = p.user_id
+  where p.handle = v_handle;
+  if v_hash is not null and v_hash <> '' and extensions.crypt(p_password, v_hash) = v_hash then
+    return jsonb_build_object('ok', true, 'email', v_email);
+  end if;
+  insert into public.login_tries (handle) values (v_handle);
+  return jsonb_build_object('ok', false);
+end;
+$$;
+
+-- Keeps a list of badge ids clean: short ids only, no repeats, at most p_max of them.
+create or replace function public.badge_ids(p_list jsonb, p_max integer)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(x.id order by x.n), '[]'::jsonb)
+  from (
+    select y.id, min(y.n) as n
+    from (
+      select e.v #>> '{}' as id, e.n
+      from jsonb_array_elements(case when jsonb_typeof(p_list) = 'array' then p_list else '[]'::jsonb end) with ordinality as e(v, n)
+      where jsonb_typeof(e.v) = 'string' and (e.v #>> '{}') ~ '^[a-z0-9_:-]{1,40}$'
+    ) y
+    group by y.id
+    order by min(y.n)
+    limit greatest(0, least(coalesce(p_max, 0), 50))
+  ) x;
+$$;
+
+-- What a profile shows: languages, badge count, pinned badges, and whether strangers may look it up.
+-- A pin whose id starts with "s:" is a special badge and is kept only if the owner of Kodo granted it.
+create or replace function public.profile_share(p_courses jsonb, p_badges integer, p_pins jsonb, p_public boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_special jsonb;
+  v_pins jsonb;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
+  perform public.profile_share(p_courses, p_badges);
+  select p.special into v_special from public.profiles p where p.user_id = v_uid;
+  if not found then
+    return jsonb_build_object('ok', false);
+  end if;
+  select coalesce(jsonb_agg(z.v order by z.n), '[]'::jsonb) into v_pins
+  from (
+    select e.v, e.n
+    from jsonb_array_elements(public.badge_ids(p_pins, 50)) with ordinality as e(v, n)
+    where (e.v #>> '{}') not like 's:%' or v_special @> jsonb_build_array(substr(e.v #>> '{}', 3))
+    order by e.n
+    limit 6
+  ) z;
+  update public.profiles set pins = v_pins, is_public = coalesce(p_public, true), updated_at = now() where user_id = v_uid;
+  return jsonb_build_object('ok', true, 'pins', v_pins);
+end;
+$$;
+
+-- Anyone may look up a profile by username, signed in or not. A learner who switched their profile to
+-- private is shown only to themself and to friends. Never returns an account id or an email address.
+create or replace function public.profile_view(p_handle text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_handle text := lower(btrim(coalesce(p_handle, '')));
+  v_today date := (now() at time zone 'utc')::date;
+  p public.profiles%rowtype;
+  v_friend boolean := false;
+  v_pending boolean := false;
+begin
+  select * into p from public.profiles x where x.handle = v_handle;
+  if not found then
+    return null;
+  end if;
+  if v_uid is not null and v_uid <> p.user_id then
+    select f.accepted, not f.accepted into v_friend, v_pending
+    from public.friendships f
+    where f.user_a = least(v_uid, p.user_id) and f.user_b = greatest(v_uid, p.user_id);
+  end if;
+  if not p.is_public and not coalesce(v_friend, false) and v_uid is distinct from p.user_id then
+    return jsonb_build_object('handle', p.handle, 'private', true);
+  end if;
+  return jsonb_build_object(
+    'handle', p.handle, 'name', p.name, 'outfit', p.outfit, 'xp', p.xp, 'courses', p.courses, 'badges', p.badges,
+    'pins', p.pins, 'special', p.special, 'joined', to_char(p.created_at, 'YYYY-MM'),
+    'streak', case when p.streak_day >= v_today - 1 then p.streak else 0 end,
+    'me', v_uid is not distinct from p.user_id, 'friend', coalesce(v_friend, false), 'pending', coalesce(v_pending, false));
+end;
+$$;
+
+-- Special badges are handed out by the owner of Kodo, from the SQL Editor only:
+--   select public.badge_grant('their_username', 'founder');
+--   select public.badge_revoke('their_username', 'founder');
+-- The app cannot call these, so nobody can give themself one.
+create or replace function public.badge_grant(p_handle text, p_badge text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_badge text := lower(btrim(coalesce(p_badge, '')));
+  v_out jsonb;
+begin
+  if v_badge !~ '^[a-z0-9_-]{1,30}$' then
+    raise exception 'A badge id is 1 to 30 letters, numbers, dashes or underscores.' using errcode = '22023';
+  end if;
+  update public.profiles set special = case when special @> jsonb_build_array(v_badge) then special else special || jsonb_build_array(v_badge) end, updated_at = now()
+  where handle = lower(btrim(coalesce(p_handle, ''))) returning special into v_out;
+  if v_out is null then
+    raise exception 'No profile has that username.' using errcode = '22023';
+  end if;
+  return v_out;
+end;
+$$;
+
+create or replace function public.badge_revoke(p_handle text, p_badge text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_badge text := lower(btrim(coalesce(p_badge, '')));
+  v_out jsonb;
+begin
+  update public.profiles
+  set special = coalesce((select jsonb_agg(e) from jsonb_array_elements(special) e where e #>> '{}' <> v_badge), '[]'::jsonb),
+      pins = coalesce((select jsonb_agg(e) from jsonb_array_elements(pins) e where e #>> '{}' <> 's:' || v_badge), '[]'::jsonb),
+      updated_at = now()
+  where handle = lower(btrim(coalesce(p_handle, ''))) returning special into v_out;
+  if v_out is null then
+    raise exception 'No profile has that username.' using errcode = '22023';
+  end if;
+  return v_out;
+end;
+$$;
+
+revoke all on function public.handle_free(text) from public;
+revoke all on function public.login_email(text, text) from public;
+revoke all on function public.profile_view(text) from public;
+revoke all on function public.badge_ids(jsonb, integer) from public, anon, authenticated;
+revoke all on function public.profile_share(jsonb, integer, jsonb, boolean) from public, anon;
+revoke all on function public.badge_grant(text, text) from public, anon, authenticated;
+revoke all on function public.badge_revoke(text, text) from public, anon, authenticated;
+grant execute on function public.handle_free(text) to anon, authenticated;
+grant execute on function public.login_email(text, text) to anon, authenticated;
+grant execute on function public.profile_view(text) to anon, authenticated;
+grant execute on function public.profile_share(jsonb, integer, jsonb, boolean) to authenticated;
+grant execute on function public.badge_grant(text, text) to service_role;
+grant execute on function public.badge_revoke(text, text) to service_role;

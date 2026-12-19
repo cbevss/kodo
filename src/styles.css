@@ -376,6 +376,15 @@ h2 + .card:has(+ :not(.card)), h2 + .card:last-child { border-radius: 0; }
 @media (max-width: 1000px) { .app { grid-template-columns: 64px minmax(0, 1fr); } .rail { display: none; } .main { padding: 24px 24px 70px; } }
 @media (max-width: 900px) { .lesson { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .l-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px; } .l-id h1 { font-size: 20px; margin: 0; } .l-id p, .l-help, .l-steps-h span:first-child { display: none; } .l-no { width: 34px; height: 34px; line-height: 30px; font-size: 20px; } .l-steps { flex: 1 1 100%; order: 5; } .punch { grid-template-columns: repeat(auto-fill, 18px); } .l-state { margin-left: auto; } .l-body { padding: 16px; } .l-foot { padding: 0 16px 16px; } .l-card { padding: 18px; } .sectabs { grid-template-columns: 1fr 1fr; } .sectab:nth-child(3) { border-left: 0; } .sectab:nth-child(n+3) { border-top: 1px solid var(--line); } .outline { grid-template-columns: 1fr; } }
 
+/* pinned and special badges, profile handles */
+.handle { font-weight: 600; color: var(--text); }
+.pinrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 10px 0 4px; } .pinrow .btile small { display: none; } .pinrow .btile { padding: 10px 6px 8px; }
+.card.pinned { margin-bottom: 22px; } .card.pinned .card-h { display: flex; align-items: center; gap: 12px; } .card.pinned p { margin: 8px 0 0; }
+.btile.special.has { border-color: var(--text); background: var(--panel2); } .btile.special.has .bflag { background: var(--gold); border-width: 2px; } .btile.special.has .bflag .ic { background: var(--panel); }
+.bgrid.pick { max-height: 52vh; overflow-y: auto; padding: 2px; } .pinpick { display: block; padding: 0; text-align: inherit; } .pinpick .btile { height: 100%; } .pinpick .btile small { display: none; }
+.pinpick.on .btile { border-color: var(--pri); box-shadow: inset 0 0 0 2px var(--pri); background: var(--pri-bg); }
+.soc-form.acc-h { margin-top: 0; } .soc-form.set-h { margin: 0; flex: 0 1 190px; }
+
 /* ---------- phone width: a bar on top, tabs at the bottom, one column, nothing wider than the screen ---------- */
 .ctl-tag.side-r, .ctl-tag.side-l { top: 50%; bottom: auto; transform: translateY(-78%); } .ctl-tag.side-r { left: calc(100% + 12px); } .ctl-tag.side-l { left: auto; right: calc(100% + 12px); }
 .grid > * { min-width: 0; }
@@ -399,7 +408,7 @@ h2 + .card:has(+ :not(.card)), h2 + .card:last-child { border-radius: 0; }
   .sechead { flex-wrap: wrap; } .secnext .btn { white-space: normal; }
   .prow { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 12px; } .prow .s { grid-column: 2; }
   .modal { padding: 10px; align-items: end; } .modal-card, .modal-card.wide { width: 100%; padding: 18px 16px; max-height: 90dvh; }
-  .tiles, .weekdots { width: 100%; flex-wrap: wrap; } .tiles .tile { flex: 1 1 33%; min-width: 0; }
+  .tiles, .weekdots { width: 100%; flex-wrap: wrap; } .tiles .tile, .tiles.fr .tile { flex: 1 1 30%; min-width: 0; }
   .row { flex-wrap: wrap; } .card-h { flex-wrap: wrap; gap: 6px; }
   .bgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   pre, .code, .demo { max-width: 100%; overflow-x: auto; }

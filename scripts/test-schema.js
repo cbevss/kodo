@@ -11,7 +11,9 @@ const SETUP = `
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create schema extensions;
+  grant usage on schema extensions to anon, authenticated, service_role;
+  create table auth.users (id uuid primary key, email text, encrypted_password text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated, service_role;
@@ -23,7 +25,8 @@ const SETUP = `
 
 (async () => {
   const { PGlite } = await import('@electric-sql/pglite');
-  const db = new PGlite();
+  const { pgcrypto } = await import('@electric-sql/pglite/contrib/pgcrypto');
+  const db = new PGlite({ extensions: { pgcrypto } });
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'schema.sql'), 'utf8');
   let pass = 0; const fails = [];
   const check = (name, cond, extra) => { if (cond) pass++; else fails.push(name + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra))); };
@@ -192,6 +195,63 @@ const SETUP = `
   r = await rpc(A, 'public.friend_remove($1)', ['cyd']);
   r = await sync(A, today, false, 5);
   check('a removed friend is gone for both', r.friends.length === 1 && (await sync(C3, today, false, 1)).friends.length === 0, r.friends);
+
+  /* ---- usernames, signing in with one, public profiles, pins and special badges ---- */
+  const anon = async (text, params) => as('anon', '', async () => (await one('select ' + text + ' as r', params)).r);
+  check('a taken username is not free', (await anon('public.handle_free($1)', ['Ada'])) === false);
+  check('an unused username is free', (await anon('public.handle_free($1)', ['new_name'])) === true);
+  check('a badly shaped username is not free', (await anon('public.handle_free($1)', ['a b'])) === false);
+
+  await db.query("update auth.users set encrypted_password = extensions.crypt('correct-horse', extensions.gen_salt('bf', 4)) where id = $1", [A]);
+  r = await anon('public.login_email($1, $2)', ['ADA', 'correct-horse']);
+  check('the right password for a username gives its email', r.ok === true && r.email === 'a@example.test', r);
+  r = await anon('public.login_email($1, $2)', ['ada', 'wrong-password']);
+  check('a wrong password gives nothing', r.ok === false && r.email === undefined && !r.locked, r);
+  r = await anon('public.login_email($1, $2)', ['nobody_here', 'correct-horse']);
+  check('an unknown username gives nothing', r.ok === false && r.email === undefined, r);
+  r = await anon('public.login_email($1, $2)', ['bob', 'correct-horse']);
+  check('an account with no password set gives nothing', r.ok === false && r.email === undefined, r);
+  for (let i = 0; i < 4; i++) await anon('public.login_email($1, $2)', ['ada', 'wrong-password']);
+  r = await anon('public.login_email($1, $2)', ['ada', 'correct-horse']);
+  check('five wrong passwords lock the username, even for the right one', r.ok === false && r.locked === true && r.email === undefined, r);
+  await db.query("update public.login_tries set at = now() - interval '16 minutes' where handle = 'ada'");
+  r = await anon('public.login_email($1, $2)', ['ada', 'correct-horse']);
+  check('the lock lifts after fifteen minutes', r.ok === true, r);
+  check('nobody reads the login tries', await fails_(() => as('anon', '', () => db.query('select * from public.login_tries'))) && await fails_(() => as('authenticated', A, () => db.query('select * from public.login_tries'))));
+
+  check('a learner cannot grant themself a badge', await fails_(() => rpc(A, 'public.badge_grant($1, $2)', ['ada', 'founder'])));
+  check('anon cannot grant a badge', await fails_(() => anon('public.badge_grant($1, $2)', ['ada', 'founder'])));
+  r = (await one("select public.badge_grant('Ada', 'founder') as r")).r;
+  await one("select public.badge_grant('ada', 'founder') as r");
+  r = (await one("select special from public.profiles where handle = 'ada'")).special;
+  check('the owner grants a badge once', JSON.stringify(r) === '["founder"]', r);
+
+  r = await rpc(A, 'public.profile_share($1::jsonb, $2, $3::jsonb, $4)', [JSON.stringify([{ id: 'go', p: 12 }]), 9, JSON.stringify(['first', 's:founder', 's:team', 'first', 'BAD ID', 42, 'a', 'b', 'c', 'd', 'e']), true]);
+  check('pins are cleaned: no repeats, no junk, six at most, special ones only if granted', JSON.stringify(r.pins) === '["first","s:founder","a","b","c","d"]', r);
+  check('anon cannot share a profile', await fails_(() => anon('public.profile_share($1::jsonb, 1, $2::jsonb, true)', ['[]', '[]'])));
+  r = await anon('public.profile_view($1)', ['@nobody']);
+  check('looking up an unknown username gives nothing', r === null, r);
+  r = await anon('public.profile_view($1)', ['ADA']);
+  check('anyone can look up a public profile', r.handle === 'ada' && r.name && r.badges === 9 && r.pins.length === 6 && r.special[0] === 'founder' && r.courses[0].id === 'go' && r.me === false && r.friend === false && /^\d{4}-\d{2}$/.test(r.joined), r);
+  check('a public profile never carries an account id or email', ![A, B, C3, 'example.test'].some((x) => JSON.stringify(r).includes(x)));
+  r = await rpc(A, 'public.profile_view($1)', ['ada']);
+  check('a learner sees their own profile as theirs', r.me === true, r);
+  r = await rpc(B, 'public.profile_view($1)', ['ada']);
+  check('a friend is marked as a friend', r.friend === true && r.me === false, r);
+  await rpc(A, 'public.profile_share($1::jsonb, $2, $3::jsonb, $4)', ['[]', 9, '["first"]', false]);
+  r = await anon('public.profile_view($1)', ['ada']);
+  check('a private profile shows a stranger nothing', r.private === true && r.name === undefined && r.pins === undefined, r);
+  r = await rpc(C3, 'public.profile_view($1)', ['ada']);
+  check('nor a signed-in learner who is not a friend', r.private === true && r.name === undefined, r);
+  check('but friends and the owner still see it', (await rpc(B, 'public.profile_view($1)', ['ada'])).name !== undefined && (await rpc(A, 'public.profile_view($1)', ['ada'])).me === true);
+  r = await rpc(A, 'public.social_sync($1::date, false, 1, 1, $2, $3)', [today, 'Ada', 'cap']);
+  check('a learner gets their own pins, special badges and privacy back', JSON.stringify(r.profile.pins) === '["first"]' && r.profile.special[0] === 'founder' && r.profile.public === false, r.profile);
+  r = await rpc(B, 'public.social_sync($1::date, false, 1, 1, $2, $3)', [today, 'Bo', 'none']);
+  check('friends see each other\'s pins and special badges', JSON.stringify(r.friends[0].pins) === '["first"]' && r.friends[0].special[0] === 'founder', r.friends);
+  await rpc(A, 'public.profile_share($1::jsonb, $2, $3::jsonb, $4)', ['[]', 9, '["s:founder"]', true]);
+  await one("select public.badge_revoke('ada', 'founder') as r");
+  r = (await one("select special, pins from public.profiles where handle = 'ada'"));
+  check('revoking a badge also unpins it', JSON.stringify(r.special) === '[]' && JSON.stringify(r.pins) === '[]', r);
 
   /* ---- delete_account ---- */
   await as('authenticated', B, () => db.query('select public.delete_account()'));

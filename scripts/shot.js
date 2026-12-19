@@ -124,8 +124,8 @@ app.whenReady().then(async () => {
     await wait(300);
     await shot('13-friends-new-profile');
     await js(`(function(){
-      var f = function(h, n, o, s, t, d, tt){ return { handle: h, name: n, outfit: o, xp: 900, streak: s, today: d, together: t, togetherToday: tt }; };
-      K.cloud.social = { profile: { handle: 'ada_codes', name: 'Ada' }, giftsLeft: 4, at: K.now(), off: false,
+      var f = function(h, n, o, s, t, d, tt){ return { handle: h, name: n, outfit: o, xp: 900, streak: s, today: d, together: t, togetherToday: tt, badges: 14, joined: '2026-11', pins: ['first', 'python:1'], special: h === 'grace_h' ? ['tester'] : [], courses: [{ id: 'python', p: 42 }, { id: 'sql', p: 100 }] }; };
+      K.cloud.social = { profile: { handle: 'ada_codes', name: 'Ada', pins: [], special: ['founder', 'setter', 'one'], public: true }, giftsLeft: 4, at: K.now(), off: false,
         friends: [f('grace_h', 'Grace', 'cap', 21, 12, true, true), f('linus', 'Linus', 'headphones', 4, 3, false, false), f('margaret', 'Margaret', 'none', 0, 0, false, false)],
         requests: [f('dennis_r', 'Dennis', 'wizard', 0, 0, false, false)], sent: [f('barbara', 'Barbara', 'none', 0, 0, false, false)] };
       K.cloud.news = [{ name: 'Grace', handle: 'grace_h', gems: 25, at: K.now() - 120000 }];
@@ -136,7 +136,19 @@ app.whenReady().then(async () => {
     await js(`(function(){ document.querySelector('[data-act="soc-gift-open"]').click(); if(!document.querySelector('.gift-row')) throw new Error('gift dialog did not open'); })()`);
     await wait(300);
     await shot('14-gift');
-    await js(`(function(){ document.querySelector('[data-act="close-modal"]').click(); K.cloud.user = function(){ return null; }; })()`);
+    await js(`(function(){ document.querySelector('[data-act="close-modal"]').click(); document.querySelector('[data-act="soc-view"]').click(); if(!document.querySelector('.modal .pinrow')) throw new Error('friend profile did not open with badges'); })()`);
+    await wait(300);
+    await shot('15-friend-profile');
+    await js(`(function(){ document.querySelector('[data-act="close-modal"]').click(); K.S.pins = []; ['s:founder','s:setter'].concat(Object.keys(K.S.badges).slice(0,3)).forEach(function(id){ K.togglePin(id); }); K.save(); document.querySelector('[data-act="go"][data-to="profile"]').click(); if(document.querySelectorAll('.card.pinned .btile').length < 3) throw new Error('pins not shown on the profile'); })()`);
+    await wait(300);
+    await shot('15-profile-pins');
+    await js(`(function(){ document.querySelector('[data-act="pins-open"]').click(); var n = document.querySelectorAll('.pinpick.on').length; var off = document.querySelector('.pinpick:not(.on)'); off.click(); if(document.querySelectorAll('.pinpick.on').length !== n + 1) throw new Error('pin toggle did not work'); })()`);
+    await wait(300);
+    await shot('15-pin-picker');
+    await js(`(function(){ document.querySelector('[data-act="pins-done"]').click(); document.querySelector('[data-act="go"][data-to="settings"]').click(); if(!document.getElementById('handle-in') || document.getElementById('handle-in').value !== 'ada_codes') throw new Error('username setting missing'); })()`);
+    await wait(300);
+    await shot('16-settings-username');
+    await js(`(function(){ K.cloud.user = function(){ return null; }; })()`);
 
     /* cloud save screens, shown the way a configured build shows them (no network is used) */
     await js(`(function(){ K.S.settings.theme=${JSON.stringify(process.env.KODO_THEME || 'light')}; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="settings"]').click(); })()`);
@@ -145,7 +157,7 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('[data-act="acc-open"][data-mode="up"]').click()`);
     await wait(300);
     await shot('12-create-account');
-    await js(`(function(){ document.getElementById('acc-email').value='not-an-email'; document.querySelector('[data-act="acc-submit"]').click(); if(!/email/i.test(document.getElementById('acc-msg').textContent)) throw new Error('account form did not validate'); document.querySelector('[data-act="close-modal"]').click(); K.cloud.on = false; })()`);
+    await js(`(function(){ if(!document.getElementById('acc-handle')) throw new Error('sign-up has no username field'); document.getElementById('acc-handle').value='ada_codes'; document.getElementById('acc-email').value='not-an-email'; document.querySelector('[data-act="acc-submit"]').click(); if(!/email/i.test(document.getElementById('acc-msg').textContent)) throw new Error('account form did not validate'); document.querySelector('[data-act="close-modal"]').click(); K.cloud.on = false; })()`);
   } catch (e) {
     problems++; console.log('[shot error] ' + (e && e.message));
   }

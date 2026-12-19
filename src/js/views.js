@@ -285,11 +285,21 @@
   V.badgeTile = (b, earned) => {
     const c = b.cid ? K.courses[b.cid] : null; const when = K.S.badges && K.S.badges[b.id];
     const mark = c ? K.badge(c, 34) + '<i class="bmark">' + (b.mark === 'star' ? K.icon('star') : b.mark) + '</i>' : K.icon(b.icon);
-    return '<div class="btile' + (earned ? ' has' : '') + (c ? ' lang' : '') + '" title="' + K.h(b.d) + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b><small>' + K.h(b.d) + '</small></div>';
+    return '<div class="btile' + (earned ? ' has' : '') + (c ? ' lang' : '') + (b.special ? ' special' : '') + '" title="' + K.h(b.d) + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b><small>' + K.h(b.d) + '</small></div>';
+  };
+  /* a row of badges by id, as pinned to a profile; ids this version does not know are left out */
+  V.pinRow = (ids) => { const list = (ids || []).map(K.badgeById).filter(Boolean); return list.length ? '<div class="pinrow">' + list.map((b) => V.badgeTile(b, true)).join('') + '</div>' : ''; };
+  V.pinModal = () => {
+    const pins = K.myPins(); const list = K.pinnable();
+    let h = '<h2>Pinned badges</h2><p class="muted">Choose up to ' + K.MAX_PINS + ' badges to show at the top of your profile. <b id="pin-n">' + pins.length + ' of ' + K.MAX_PINS + '</b> chosen.</p>';
+    if (!list.length) return h + '<p>You have no badges yet. Finish a lesson to earn the first one.</p><div class="row end"><button class="btn primary" data-act="close-modal">Got it</button></div>';
+    h += '<div class="bgrid pick">' + list.map((b) => '<button class="pinpick' + (pins.includes(b.id) ? ' on' : '') + '" data-act="pin-toggle" data-id="' + K.h(b.id) + '" aria-pressed="' + pins.includes(b.id) + '">' + V.badgeTile(b, true) + '</button>').join('') + '</div>';
+    return h + '<div class="row end"><button class="btn primary" data-act="pins-done">Done</button></div>';
   };
   V.badges = () => {
-    const S = K.S; const all = K.allBadges(); const have = all.filter((b) => S.badges[b.id]).length;
+    const S = K.S; const all = K.allBadges(); const have = all.filter((b) => S.badges[b.id]).length; const sp = K.mySpecial();
     let h = '<h2>Badges</h2><p class="muted">' + have + ' of ' + all.length + ' earned. Hover over a badge to see how to earn it.</p>';
+    if (sp.length) h += '<h3 class="bgroup">Special <span>' + sp.length + '</span></h3><div class="bgrid">' + sp.map((b) => V.badgeTile(b, true)).join('') + '</div>';
     const groups = []; all.forEach((b) => { if (!groups.includes(b.group)) groups.push(b.group); });
     groups.forEach((g) => {
       let list = all.filter((b) => b.group === g);
@@ -400,8 +410,13 @@
   /* ---------- profile ---------- */
   V.profile = () => {
     const S = K.S; const st = S.stats; const total = st.correct + st.wrong;
+    const cloudOn = !!(K.cloud && K.cloud.on); const me = cloudOn && K.cloud.user() ? K.cloud.social.profile : null;
     const tile = (icon, color, val, label) => '<div class="ptile"><span style="color:' + color + '">' + K.icon(icon) + '</span><div><b>' + val + '</b><small>' + label + '</small></div></div>';
-    let h = '<div class="titleblock">' + K.mascot('happy', 76) + '<div><h1>' + K.h(S.name || 'Coder') + '</h1><p>Learning since ' + K.parseDay(S.joined).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</p></div><dl class="tb-meta"><div><dt>Level</dt><dd>' + K.level() + '</dd></div></dl></div>';
+    let h = '<div class="titleblock">' + K.mascot('happy', 76) + '<div><h1>' + K.h(S.name || 'Coder') + '</h1><p>' + (me ? '<b class="handle">@' + K.h(me.handle) + '</b> &middot; ' : '') + 'Learning since ' + K.parseDay(S.joined).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</p></div><dl class="tb-meta"><div><dt>Level</dt><dd>' + K.level() + '</dd></div></dl></div>';
+    const pins = K.myPins();
+    h += '<div class="card pinned"><div class="card-h"><b>Pinned badges</b><span class="grow"></span>' + (me ? '<button class="link" data-act="copy-link" data-h="' + K.h(me.handle) + '">Copy profile link</button>' : '') + '<button class="btn sm" data-act="pins-open">' + (pins.length ? 'Change' : 'Choose badges') + '</button></div>' +
+      (pins.length ? V.pinRow(pins) : '<p class="muted small">Pick up to ' + K.MAX_PINS + ' badges to show first on your profile.</p>') +
+      (cloudOn && !me ? '<p class="muted small">' + (K.cloud.user() ? 'Choose a username in Settings so other learners can find your profile.' : 'Sign in and choose a username to give your profile a link other learners can open.') + '</p>' : '') + '</div>';
     h += '<h2 style="margin-top:0">Statistics</h2><div class="stats">' +
       tile('flame', 'var(--acc)', S.streak, 'Day streak') + tile('bolt', 'var(--gold-ink)', K.fmt(S.xp), 'Total XP') + tile('shield', K.TIER_COLORS[S.league.tier], K.TIERS[S.league.tier], 'Current league') +
       tile('book', 'var(--blue)', st.lessons, 'Sessions done') + tile('target', 'var(--good)', (total ? Math.round(100 * st.correct / total) : 0) + '%', 'Accuracy') + tile('clock', 'var(--muted)', hm(st.ms), 'Time learning') +
@@ -444,7 +459,7 @@
       '<div class="soc-form"><span class="at">@</span><input class="input" id="soc-handle" maxlength="20" autocomplete="off" spellcheck="false" placeholder="username" aria-label="Username" value="' + K.h((S.name || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)) + '"><button class="btn primary" data-act="soc-profile">Create profile</button></div>' +
       '<p class="muted small" id="soc-msg" role="status">3 to 20 letters, numbers or underscores.</p></div>';
     let h = head('Keep a streak together and send each other gems.', '<dl class="tb-meta"><div><dt>You</dt><dd class="handle">@' + K.h(F.profile.handle) + '</dd></div><div><dt>Friends</dt><dd>' + F.friends.length + '</dd></div></dl>');
-    h += '<div class="card soc-add"><label for="soc-add-in"><b>Add a friend</b></label><div class="soc-form"><span class="at">@</span><input class="input" id="soc-add-in" maxlength="21" autocomplete="off" spellcheck="false" placeholder="their username"><button class="btn primary" data-act="soc-add">Send request</button></div><p class="muted small" id="soc-msg" role="status"></p></div>';
+    h += '<div class="card soc-add"><label for="soc-add-in"><b>Find a learner</b></label><div class="soc-form"><span class="at">@</span><input class="input" id="soc-add-in" maxlength="21" autocomplete="off" spellcheck="false" placeholder="their username"><button class="btn" data-act="soc-lookup">View profile</button><button class="btn primary" data-act="soc-add">Send request</button></div><p class="muted small" id="soc-msg" role="status"></p></div>';
     if (C.news.length) {
       h += '<h2>Gifts received</h2><div class="card gifts-in"><div class="sheet-rows">';
       C.news.forEach((g) => { h += '<div class="srow"><span class="ic-wrap">' + K.icon('gift') + '</span><span class="grow"><b>' + K.h(g.name) + '</b> sent you ' + g.gems + ' gems</span><span class="muted small">' + since(g.at) + '</span></div>'; });
@@ -473,10 +488,23 @@
   /* a friend's profile: what they are learning and how many badges they hold */
   V.friendModal = (handle) => {
     const p = (K.cloud.social.friends || []).find((f) => f.handle === handle); if (!p) return '';
-    return '<div class="guide-h">' + K.mascot('happy', 76, p.outfit) + '<div><h2>' + K.h(p.name) + '</h2><p>@' + K.h(p.handle) + '</p></div></div>' +
-      '<div class="tiles fr"><div class="tile"><span>Day streak</span><b>' + p.streak + '</b></div><div class="tile"><span>Total XP</span><b>' + K.fmt(p.xp) + '</b></div><div class="tile"><span>Badges</span><b>' + p.badges + '</b></div><div class="tile"><span>Together</span><b>' + p.together + '</b></div></div>' +
-      '<h4>Languages</h4><div class="pcourses">' + V.courseList(p.courses || []) + '</div>' +
-      '<div class="row end"><button class="btn" data-act="close-modal">Close</button><button class="btn primary" data-act="soc-gift-open" data-h="' + K.h(p.handle) + '">' + K.icon('gift') + ' Send gems</button></div>';
+    return V.personModal(Object.assign({}, p, { friend: true }));
+  };
+  /* anyone's profile: a friend's, or one looked up by username */
+  V.personModal = (p) => {
+    const C = K.cloud; const mine = C && C.user() ? C.social.profile : null; const isFriend = !!p.friend && C.social.friends.some((f) => f.handle === p.handle);
+    const tile = (label, v) => '<div class="tile"><span>' + label + '</span><b>' + v + '</b></div>';
+    const since = p.joined ? new Date(p.joined + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '';
+    const shown = (p.special || []).map((id) => 's:' + id).concat(p.pins || []).filter((id, i, all) => all.indexOf(id) === i);
+    let h = '<div class="guide-h">' + K.mascot('happy', 76, p.outfit) + '<div><h2>' + K.h(p.name) + '</h2><p><b class="handle">@' + K.h(p.handle) + '</b>' + (since ? ' &middot; Learning since ' + since : '') + '</p></div></div>' +
+      V.pinRow(shown) +
+      '<div class="tiles fr">' + tile('Day streak', p.streak) + tile('Level', K.levelOf(p.xp)) + tile('Total XP', K.fmt(p.xp)) + tile('Badges', p.badges) + (isFriend && p.together !== undefined ? tile('Together', p.together) : '') + '</div>' +
+      '<h4>Languages</h4><div class="pcourses">' + V.courseList(p.courses || []) + '</div><p class="muted small" id="soc-msg" role="status"></p><div class="row end"><button class="btn" data-act="close-modal">Close</button>';
+    if (p.me || (mine && mine.handle === p.handle)) h += '';
+    else if (isFriend) h += '<button class="btn primary" data-act="soc-gift-open" data-h="' + K.h(p.handle) + '">' + K.icon('gift') + ' Send gems</button>';
+    else if (p.pending || (C && C.social.sent.some((f) => f.handle === p.handle))) h += '<button class="btn" disabled>Request sent</button>';
+    else if (mine) h += '<button class="btn primary" data-act="soc-add-h" data-h="' + K.h(p.handle) + '">' + K.icon('users') + ' Add friend</button>';
+    return h + '</div>';
   };
   V.giftModal = (hd) => {
     const C = K.cloud; const p = C.social.friends.find((x) => x.handle === hd); if (!p) return '';
@@ -487,14 +515,15 @@
   V.account = (mode, email) => {
     const T = {
       in: ['Sign in', 'Your online progress is combined with what is on this computer. Nothing is lost.', 'Sign in'],
-      up: ['Create account', 'Save your progress online and compete with real learners. Kodo only stores your email and your progress.', 'Create account'],
+      up: ['Create account', 'Save your progress online and compete with real learners. Other learners see your username, never your email.', 'Create account'],
       code: ['Check your email', 'Kodo sent a code to ' + email + '. Type it here. It can take a minute to arrive; check your junk folder too.', 'Confirm'],
       forgot: ['Reset your password', 'Type your email and Kodo will send you a reset code.', 'Send the code'],
       reset: ['Choose a new password', 'Type the code Kodo sent to ' + email + ' and a new password.', 'Save password']
     }[mode] || ['Sign in', '', 'Sign in'];
     const hasEmail = mode === 'in' || mode === 'up' || mode === 'forgot'; const hasCode = mode === 'code' || mode === 'reset'; const hasPass = mode === 'in' || mode === 'up' || mode === 'reset';
     let h = '<div class="acc"><h2>' + T[0] + '</h2><p class="muted">' + K.h(T[1]) + '</p>';
-    if (hasEmail) h += '<label for="acc-email">Email</label><input id="acc-email" class="input wide" type="email" autocomplete="username" maxlength="254" spellcheck="false" value="' + K.h(email || '') + '">';
+    if (mode === 'up') h += '<label for="acc-handle">Username</label><div class="soc-form acc-h"><span class="at">@</span><input id="acc-handle" class="input" maxlength="20" autocomplete="off" spellcheck="false" autocapitalize="none"></div><p class="muted small">3 to 20 letters, numbers or underscores. This is how friends find you. Your display name is separate and can be anything.</p>';
+    if (hasEmail) h += '<label for="acc-email">' + (mode === 'in' ? 'Email or username' : 'Email') + '</label><input id="acc-email" class="input wide" type="' + (mode === 'in' ? 'text' : 'email') + '" autocomplete="username" autocapitalize="none" maxlength="254" spellcheck="false" value="' + K.h(email || '') + '">';
     if (hasCode) h += '<label for="acc-code">Code from the email</label><input id="acc-code" class="input wide" inputmode="numeric" autocomplete="one-time-code" maxlength="10">';
     if (hasPass) h += '<label for="acc-pass">' + (mode === 'reset' ? 'New password' : 'Password') + '</label><input id="acc-pass" class="input wide" type="password" autocomplete="' + (mode === 'in' ? 'current-password' : 'new-password') + '" maxlength="72">' +
       (mode === 'in' ? '' : '<p class="muted small">At least 8 characters.</p>');
@@ -538,10 +567,16 @@
 
   V.settings = () => {
     const S = K.S; const s = S.settings;
+    const handleCards = () => {
+      const C = K.cloud; if (!C || !C.on || !C.user() || C.social.off) return '';
+      const p = C.social.profile;
+      return '<div class="card set"><div class="grow"><b>Username</b><p class="muted small" id="handle-msg" role="status">' + (p ? 'Friends find you as @' + K.h(p.handle) + '. You can also sign in with it.' : 'Choose one so friends can find you. 3 to 20 letters, numbers or underscores.') + '</p></div><div class="soc-form set-h"><span class="at">@</span><input id="handle-in" class="input" maxlength="20" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="Username" value="' + K.h(p ? p.handle : '') + '"></div><button class="btn sm primary" data-act="save-handle">Save</button></div>' +
+        (p ? tog('publicProfile', 'Public profile', 'Anyone who knows your username can see your name, fox, streak, languages and badges. Switch this off to show them to friends only.') : '');
+    };
     const tog = (key, title, text) => '<div class="card set"><div class="grow"><b>' + title + '</b><p class="muted small">' + text + '</p></div><button class="toggle' + (s[key] ? ' on' : '') + '" data-act="toggle" data-key="' + key + '" role="switch" aria-checked="' + !!s[key] + '"><i></i></button></div>';
     let goals = '';
     [[10, 'Casual'], [20, 'Regular'], [30, 'Serious'], [50, 'Intense']].forEach((g) => { goals += '<button class="seg' + (S.dailyGoal === g[0] ? ' on' : '') + '" data-act="goal" data-n="' + g[0] + '"><b>' + g[1] + '</b><span>' + g[0] + ' XP</span></button>'; });
-    return '<div class="titleblock"><div><h1>Settings</h1><p>Profile, daily goal, preferences and your data.</p></div></div><h2 style="margin-top:0">Profile</h2><div class="card set"><div class="grow"><b>Display name</b><p class="muted small">Shown on your profile and in leagues.</p></div><input id="name-in" class="input" maxlength="20" value="' + K.h(S.name) + '"><button class="btn sm primary" data-act="save-name">Save</button></div>' + cloudCards() +
+    return '<div class="titleblock"><div><h1>Settings</h1><p>Profile, daily goal, preferences and your data.</p></div></div><h2 style="margin-top:0">Profile</h2><div class="card set"><div class="grow"><b>Display name</b><p class="muted small">Shown on your profile and in leagues.</p></div><input id="name-in" class="input" maxlength="20" value="' + K.h(S.name) + '"><button class="btn sm primary" data-act="save-name">Save</button></div>' + handleCards() + cloudCards() +
       '<h2>Daily goal</h2><div class="segs">' + goals + '</div>' +
       '<h2>Preferences</h2>' + tog('sound', 'Sound effects', 'Chimes for right and wrong answers.') +
       '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Light is the day map. Dark is the night course.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
