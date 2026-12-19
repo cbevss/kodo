@@ -1,3 +1,15 @@
+## Kodo 1.3.1
+
+Badges got a makeover.
+
+- **Badges have five tiers.** The easy ones are plain. Each tier up adds more: bronze, silver with a glint, glowing
+  gold, and a turning ring of colour with sparks for the hardest.
+- **Badges that level up.** Related badges are now one badge with levels, such as the streak badge (3, 7, 30, 100
+  and 365 days) and one badge per language with five levels. The badge changes look as it levels up and says
+  what the next level asks for. A pinned badge follows the level you have reached.
+- **Special badges are animated**, each in its own colours. Two new ones: Fox Keeper and Ship It.
+- Animations follow the Animations switch in Settings and the system reduced-motion setting.
+
 ## Kodo 1.3.0
 
 Usernames, public profiles and pinned badges.

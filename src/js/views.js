@@ -282,10 +282,17 @@
   };
 
   /* ---------- badges ---------- */
-  V.badgeTile = (b, earned) => {
-    const c = b.cid ? K.courses[b.cid] : null; const when = K.S.badges && K.S.badges[b.id];
-    const mark = c ? K.badge(c, 34) + '<i class="bmark">' + (b.mark === 'star' ? K.icon('star') : b.mark) + '</i>' : K.icon(b.icon);
-    return '<div class="btile' + (earned ? ' has' : '') + (c ? ' lang' : '') + (b.special ? ' special' : '') + '" title="' + K.h(b.d) + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b><small>' + K.h(b.d) + '</small></div>';
+  /* One badge. Its tier (1 plain to 5, 6 for special ones) picks the look; a badge with levels shows a dot per level.
+     own: the learner's own wall, where a levelled badge says what the next level asks for. */
+  V.badgeTile = (b, earned, own) => {
+    const c = b.cid ? K.courses[b.cid] : null; const when = own && K.S.badges && K.S.badges[b.id]; const tier = K.tierOf(b);
+    const lad = b.special ? null : K.ladderOf(b.id); const i = lad ? lad.indexOf(b.id) : -1; const lvl = lad && earned ? i + 1 : 0;
+    const next = lad && own && earned ? K.badgeById(lad[i + 1]) : null;
+    const spk = (n) => { let s = ''; for (let k = 0; k < n; k++) s += '<i class="spk"></i>'; return s; };
+    let mark = c ? K.badge(c, 34) + '<i class="bmark">' + (b.mark === 'star' ? K.icon('star') : b.mark) + '</i>' : K.icon(b.icon);
+    if (b.special) mark = '<i class="halo"></i><i class="hex"></i>' + mark + spk(4); else if (earned && tier >= 5) mark += spk(3);
+    const pips = lad ? '<span class="bpips" role="img" aria-label="Level ' + lvl + ' of ' + lad.length + '">' + lad.map((x, k) => '<i' + (k < lvl ? ' class="on"' : '') + '></i>').join('') + '</span>' : '';
+    return '<div class="btile t' + tier + (earned ? ' has' : '') + (c ? ' lang' : '') + (b.special ? ' special sp-' + K.h(b.id.slice(2)) : '') + '" title="' + K.h(b.d) + (next ? '. Next level: ' + K.h(next.d) : '') + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b>' + pips + '<small>' + (next ? 'Next: ' + K.h(next.d) : K.h(b.d)) + '</small></div>';
   };
   /* a row of badges by id, as pinned to a profile; ids this version does not know are left out */
   V.pinRow = (ids) => { const list = (ids || []).map(K.badgeById).filter(Boolean); return list.length ? '<div class="pinrow">' + list.map((b) => V.badgeTile(b, true)).join('') + '</div>' : ''; };
@@ -297,21 +304,21 @@
     return h + '<div class="row end"><button class="btn primary" data-act="pins-done">Done</button></div>';
   };
   V.badges = () => {
-    const S = K.S; const all = K.allBadges(); const have = all.filter((b) => S.badges[b.id]).length; const sp = K.mySpecial();
-    let h = '<h2>Badges</h2><p class="muted">' + have + ' of ' + all.length + ' earned. Hover over a badge to see how to earn it.</p>';
+    const S = K.S; const levels = K.allBadges(); const have = levels.filter((b) => S.badges[b.id]).length; const sp = K.mySpecial(); const all = K.badgeWall();
+    let h = '<h2>Badges</h2><p class="muted">' + have + ' of ' + levels.length + ' badge levels earned. A badge with dots under it levels up as you go, and looks better each time.</p>';
     if (sp.length) h += '<h3 class="bgroup">Special <span>' + sp.length + '</span></h3><div class="bgrid">' + sp.map((b) => V.badgeTile(b, true)).join('') + '</div>';
-    const groups = []; all.forEach((b) => { if (!groups.includes(b.group)) groups.push(b.group); });
+    const groups = []; all.forEach((x) => { if (!groups.includes(x.b.group)) groups.push(x.b.group); });
     groups.forEach((g) => {
-      let list = all.filter((b) => b.group === g);
+      let list = all.filter((x) => x.b.group === g);
       /* language badges: only for languages this learner has opened, so the wall is not mostly locked */
-      if (g === 'Languages') list = list.filter((b) => S.courses[b.cid]);
+      if (g === 'Languages') list = list.filter((x) => S.courses[x.b.cid]);
       if (!list.length) return;
-      const n = list.filter((b) => S.badges[b.id]).length;
-      list = list.filter((b) => S.badges[b.id]).concat(list.filter((b) => !S.badges[b.id]));
-      h += '<h3 class="bgroup">' + g + ' <span>' + n + ' / ' + list.length + '</span></h3><div class="bgrid">' + list.map((b) => V.badgeTile(b, !!S.badges[b.id])).join('') + '</div>';
+      const n = list.filter((x) => x.earned).length;
+      list = list.filter((x) => x.earned).concat(list.filter((x) => !x.earned));
+      h += '<h3 class="bgroup">' + g + ' <span>' + n + ' / ' + list.length + '</span></h3><div class="bgrid">' + list.map((x) => V.badgeTile(x.b, x.earned, true)).join('') + '</div>';
     });
     const rest = K.order.filter((id) => !S.courses[id]).length;
-    if (rest) h += '<p class="muted small">' + rest * 5 + ' more language badges appear as you start other languages.</p>';
+    if (rest) h += '<p class="muted small">' + rest + ' more language badges, five levels each, appear as you start other languages.</p>';
     return h;
   };
   /* the courses a learner is taking or has finished, as shown on a profile */

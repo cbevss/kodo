@@ -125,7 +125,7 @@ app.whenReady().then(async () => {
     await shot('13-friends-new-profile');
     await js(`(function(){
       var f = function(h, n, o, s, t, d, tt){ return { handle: h, name: n, outfit: o, xp: 900, streak: s, today: d, together: t, togetherToday: tt, badges: 14, joined: '2026-11', pins: ['first', 'python:1'], special: h === 'grace_h' ? ['tester'] : [], courses: [{ id: 'python', p: 42 }, { id: 'sql', p: 100 }] }; };
-      K.cloud.social = { profile: { handle: 'ada_codes', name: 'Ada', pins: [], special: ['founder', 'setter', 'one'], public: true }, giftsLeft: 4, at: K.now(), off: false,
+      K.cloud.social = { profile: { handle: 'ada_codes', name: 'Ada', pins: [], special: ['founder', 'setter', 'one', 'keeper', 'shipit'], public: true }, giftsLeft: 4, at: K.now(), off: false,
         friends: [f('grace_h', 'Grace', 'cap', 21, 12, true, true), f('linus', 'Linus', 'headphones', 4, 3, false, false), f('margaret', 'Margaret', 'none', 0, 0, false, false)],
         requests: [f('dennis_r', 'Dennis', 'wizard', 0, 0, false, false)], sent: [f('barbara', 'Barbara', 'none', 0, 0, false, false)] };
       K.cloud.news = [{ name: 'Grace', handle: 'grace_h', gems: 25, at: K.now() - 120000 }];

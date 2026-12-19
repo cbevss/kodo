@@ -380,7 +380,53 @@ h2 + .card:has(+ :not(.card)), h2 + .card:last-child { border-radius: 0; }
 .handle { font-weight: 600; color: var(--text); }
 .pinrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 10px 0 4px; } .pinrow .btile small { display: none; } .pinrow .btile { padding: 10px 6px 8px; }
 .card.pinned { margin-bottom: 22px; } .card.pinned .card-h { display: flex; align-items: center; gap: 12px; } .card.pinned p { margin: 8px 0 0; }
-.btile.special.has { border-color: var(--text); background: var(--panel2); } .btile.special.has .bflag { background: var(--gold); border-width: 2px; } .btile.special.has .bflag .ic { background: var(--panel); }
+/* ---------- badge tiers: 1 is plain, each one up is louder; special badges sit above all five ---------- */
+@property --bang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes b-spin { to { --bang: 360deg; } }
+@keyframes b-shine { 0%, 60% { background-position: 150% 0; } 100% { background-position: -150% 0; } }
+@keyframes b-glow { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 14px 2px var(--bg); } }
+@keyframes b-bob { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
+@keyframes b-twinkle { 0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 50% { transform: scale(1) rotate(90deg); opacity: 1; } }
+@keyframes b-sheen { to { background-position: 200% 0; } }
+@keyframes b-halo { 0%, 100% { opacity: .5; transform: scale(.9); } 50% { opacity: .95; transform: scale(1.12); } }
+@keyframes b-turn { to { transform: rotate(360deg); } }
+@keyframes b-beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1); } 54% { transform: scale(1.14); } }
+@keyframes b-zap { 0%, 100% { transform: translateY(0) scale(1); opacity: 1; } 45% { transform: translateY(-2px) scale(1.12); opacity: 1; } 50% { opacity: .55; } 55% { opacity: 1; } }
+.bflag { isolation: isolate; } .bflag > .ic, .bflag > .lang-badge { z-index: 1; }
+.bpips { display: flex; gap: 3px; margin: 1px 0 2px; } .bpips i { width: 10px; height: 4px; background: var(--line); } .btile.has .bpips i.on { background: var(--text); }
+.spk { position: absolute; z-index: 3; width: 11px; height: 11px; background: #ffc93c; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: b-twinkle 2.4s ease-in-out infinite; pointer-events: none; }
+.spk:nth-of-type(1) { top: -7px; left: -7px; } .spk:nth-of-type(2) { top: -3px; right: -9px; animation-delay: .8s; } .spk:nth-of-type(3) { bottom: -8px; left: 4px; animation-delay: 1.6s; } .spk:nth-of-type(4) { bottom: 2px; right: -10px; animation-delay: 1.2s; }
+.btile.has .bflag .bmark .ic { width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; background: none; animation: none; }
+/* 1: plain */
+.btile.has.t1:not(.lang) .bflag { background: var(--panel2); border-color: var(--lock-t); color: var(--muted); } .btile.has.t1:not(.lang) .bflag .ic { border-color: currentColor; }
+/* 2: bronze, the split control flag (the look set above) */
+.btile.has.t2.lang .bflag { outline: 2px solid #c8742c; outline-offset: 1px; }
+/* 3: silver, with a glint */
+.btile.has.t3:not(.lang) .bflag { background: linear-gradient(135deg, var(--panel) 50%, #8fa6bd 50%); } .btile.has.t3.lang .bflag { outline: 2px solid #8fa6bd; outline-offset: 1px; }
+.btile.has.t3 .bflag::after, .btile.has.t4 .bflag::after, .btile.has.t5 .bflag::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .8) 50%, transparent 60%) 150% 0 / 250% 100% no-repeat; animation: b-shine 3.6s ease-in-out infinite; }
+.btile.has.t3 .bpips i.on { background: #6f89a3; }
+/* 4: gold, glowing */
+.btile.has.t4 { border-color: #d99a1c; } .btile.has.t4 .bflag { --bg: rgba(240, 180, 41, .75); animation: b-glow 2.6s ease-in-out infinite; }
+.btile.has.t4:not(.lang) .bflag { background: linear-gradient(135deg, #ffe28a, #f0b429 55%, #b7791f); border-color: #8a5a12; } .btile.has.t4.lang .bflag { outline: 2px solid #f0b429; outline-offset: 1px; }
+.btile.has.t4 .bflag > .ic, .btile.has.t4 .bflag > .lang-badge { animation: b-bob 2.6s ease-in-out infinite; } .btile.has.t4 .bflag::after { animation-duration: 2.8s; } .btile.has.t4 .bpips i.on { background: #d99a1c; }
+/* 5: the top, a turning ring of colour with sparks */
+.btile.has.t5 { border-color: var(--pri); background: linear-gradient(110deg, var(--panel) 30%, var(--pri-bg) 50%, var(--panel) 70%) 0 0 / 200% 100%; animation: b-sheen 6s linear infinite; }
+.btile.has.t5 .bflag { border-color: transparent; --bg: rgba(156, 39, 176, .7); animation: b-glow 2.2s ease-in-out infinite; }
+.btile.has.t5:not(.lang) .bflag { background: none; }
+.btile.has.t5 .bflag::before { content: ''; position: absolute; inset: -4px; z-index: -1; padding: 4px; background: linear-gradient(135deg, #2b1646, #0f2530) content-box, conic-gradient(from var(--bang), #9c27b0, #ffc93c, #29c5f6, #ff5fa2, #9c27b0) border-box; animation: b-spin 3s linear infinite; }
+.btile.has.t5 .bflag > .ic, .btile.has.t5 .bflag > .lang-badge { animation: b-bob 2.2s ease-in-out infinite; } .btile.has.t5 .bflag::after { animation-duration: 2.2s; } .btile.has.t5 .bpips i.on { background: var(--pri); }
+/* special: handed out by the founder. A turning hexagon in the badge's own three colours. */
+.btile.special { --c1: #ffc93c; --c2: #ff4fa3; --c3: #8a5cff; }
+.btile.sp-setter { --c1: #3ddc84; --c2: #c6ff4f; --c3: #17b8a6; } .btile.sp-one { --c1: #4fd8ff; --c2: #ffffff; --c3: #4f7bff; } .btile.sp-keeper { --c1: #ff8a3c; --c2: #ffd23c; --c3: #ff4f4f; }
+.btile.sp-shipit { --c1: #ffe14f; --c2: #4fb4ff; --c3: #b04fff; } .btile.sp-team { --c1: #8a5cff; --c2: #4fb4ff; --c3: #c9b8ff; } .btile.sp-tester { --c1: #17b8a6; --c2: #9cf0e4; --c3: #3ddc84; } .btile.sp-champion { --c1: #ffc93c; --c2: #ff7a3c; --c3: #fff3b0; }
+.btile.special.has { border-color: color-mix(in srgb, var(--c1) 70%, var(--text)); background: linear-gradient(110deg, var(--panel) 30%, color-mix(in srgb, var(--c1) 20%, var(--panel)) 50%, var(--panel) 70%) 0 0 / 200% 100%; animation: b-sheen 4.5s linear infinite; }
+.btile.special.has .bflag { width: 64px; height: 64px; border: 0; background: none; margin: 4px 0 8px; }
+.btile.special.has .bflag::before { content: ''; position: absolute; inset: -3px; z-index: 0; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: conic-gradient(from var(--bang), var(--c1), var(--c2), var(--c3), var(--c2), var(--c1)); animation: b-spin 2.6s linear infinite; }
+.btile.special .halo { position: absolute; inset: -12px; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--c1) 0, var(--c3) 38%, transparent 68%); filter: blur(7px); animation: b-halo 3s ease-in-out infinite; }
+.btile.special .hex { position: absolute; inset: 3px; z-index: 1; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .5) 50%, transparent 60%) 150% 0 / 250% 100% no-repeat, linear-gradient(150deg, #241733, #0b1a22); animation: b-shine 2.8s ease-in-out infinite; }
+.btile.special.has .bflag .ic { z-index: 2; width: 30px; height: 30px; padding: 0; background: none; border: 0; border-radius: 0; color: #fff; filter: drop-shadow(0 0 5px var(--c1)); animation: b-bob 2.4s ease-in-out infinite; }
+.btile.special .spk { background: var(--c2); } .btile.sp-one .spk { background: var(--c1); }
+.btile.sp-one.has .bflag .ic { animation: b-turn 9s linear infinite; } .btile.sp-keeper.has .bflag .ic { animation: b-beat 1.6s ease-in-out infinite; } .btile.sp-shipit.has .bflag .ic { animation: b-zap 1.1s ease-in-out infinite; } .btile.sp-shipit.has .bflag::before { animation-duration: 1.3s; }
 .bgrid.pick { max-height: 52vh; overflow-y: auto; padding: 2px; } .pinpick { display: block; padding: 0; text-align: inherit; } .pinpick .btile { height: 100%; } .pinpick .btile small { display: none; }
 .pinpick.on .btile { border-color: var(--pri); box-shadow: inset 0 0 0 2px var(--pri); background: var(--pri-bg); }
 .soc-form.acc-h { margin-top: 0; } .soc-form.set-h { margin: 0; flex: 0 1 190px; }

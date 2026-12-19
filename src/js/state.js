@@ -457,6 +457,44 @@
     return list;
   };
   K.allBadges = () => { let all = K.BADGES.slice(); K.order.forEach((id) => { all = all.concat(K.courseBadges(id)); }); return all; };
+  /* ---------- how good a badge is, 1 (plain) to 5 (the hardest); it decides how the badge is drawn ---------- */
+  K.TIER = {
+    first: 1, unit: 2, section: 3, halfway: 4, graduate: 5, flawless: 1, run3: 3, run10: 5, placed: 2, placedtop: 4, review: 1, legend: 3, legend5: 4, chest: 1,
+    level5: 2, level10: 3, level20: 5, xp1k: 2, xp10k: 4,
+    streak3: 1, streak7: 2, streak30: 3, streak100: 4, streak365: 5, goal: 1, goal7: 2, night: 1, early: 1, weekend: 1, day3: 2, day10: 4, day100: 2,
+    comeback: 2, freeze: 2, hour: 2, hours10: 3,
+    combo10: 2, combo25: 3, fast: 2, speed10: 3, fixed: 1, practice: 1, right1k: 4, accuracy: 3,
+    two: 1, three: 2, five: 3, all: 5, quest: 1, quests3: 3, month: 3, outfit: 1, outfits: 4, boost: 1, saver: 3,
+    promo: 2, podium: 3, winner: 4, tier5: 4, tier10: 5, profile: 1, friend: 1, friends5: 2, gift: 1, giftin: 1, fstreak7: 3
+  };
+  /* badges that are one badge with levels: each list runs from the first level to the last */
+  const LADDERS = [
+    ['first', 'unit', 'section', 'halfway', 'graduate'], ['flawless', 'run3', 'run10'], ['placed', 'placedtop'], ['legend', 'legend5'],
+    ['level5', 'level10', 'level20'], ['xp1k', 'xp10k'], ['streak3', 'streak7', 'streak30', 'streak100', 'streak365'], ['goal', 'goal7'],
+    ['day3', 'day10'], ['hour', 'hours10'], ['combo10', 'combo25'], ['two', 'three', 'five', 'all'], ['quest', 'quests3'], ['outfit', 'outfits'],
+    ['promo', 'podium', 'winner'], ['tier5', 'tier10'], ['friend', 'friends5']
+  ];
+  /* the levels a badge belongs to, or null for a badge that stands alone; each language's five badges are one ladder */
+  K.ladderOf = (id) => {
+    if (!K._lad) { K._lad = {}; LADDERS.concat(K.order.map((cid) => K.courseBadges(cid).map((b) => b.id))).forEach((l) => { l.forEach((x) => { K._lad[x] = l; }); }); }
+    return K._lad[id] || null;
+  };
+  K.tierOf = (b) => { if (b.special) return 6; if (b.cid) { const l = K.ladderOf(b.id); return l ? Math.min(5, l.indexOf(b.id) + 1) : 1; } return K.TIER[b.id] || 1; };
+  /* the highest level earned in a badge's ladder; the badge itself when it stands alone or nothing is earned */
+  K.ladderTop = (id) => { const l = K.ladderOf(id); if (!l) return id; for (let i = l.length - 1; i >= 0; i--) if (K.S.badges[l[i]]) return l[i]; return id; };
+  /* the badge wall: one entry per badge, a ladder shown once at the level reached (or its first level, locked) */
+  K.badgeWall = () => {
+    const S = K.S; const seen = {}; const out = [];
+    K.allBadges().forEach((b) => {
+      const l = K.ladderOf(b.id);
+      if (!l) { out.push({ b: b, earned: !!S.badges[b.id] }); return; }
+      if (seen[l[0]]) return; seen[l[0]] = 1;
+      const top = K.badgeById(K.ladderTop(l[0])) || b;
+      out.push({ b: top, earned: !!S.badges[top.id] });
+    });
+    return out;
+  };
+
   /* records newly earned badges and returns them */
   K.checkBadges = () => {
     const S = K.S; if (!S.badges || typeof S.badges !== 'object') S.badges = {};
@@ -476,6 +514,8 @@
     SP('founder', 'Founder', 'Created Kodo', 'crown'),
     SP('setter', 'Course Setter', 'Sets the courses everyone else runs', 'map'),
     SP('one', 'Learner No. 1', 'The first account on Kodo', 'star'),
+    SP('keeper', 'Fox Keeper', 'Looks after Kodo the fox', 'heart'),
+    SP('shipit', 'Ship It', 'Pressed the button that put Kodo online', 'bolt'),
     SP('team', 'Kodo Team', 'Works on Kodo', 'shield'),
     SP('tester', 'Early Tester', 'Tried Kodo before it was finished', 'target'),
     SP('champion', 'Champion', 'Picked out by the founder', 'trophy')
@@ -486,9 +526,11 @@
   K.mySpecial = () => { const p = K.cloud && K.cloud.social && K.cloud.social.profile; return (p && p.special ? p.special : []).map((id) => K.badgeById('s:' + id)).filter(Boolean); };
   K.MAX_PINS = 6;
   /* badges this learner may pin: the ones earned, and any special ones held */
-  K.pinnable = () => K.mySpecial().concat(K.allBadges().filter((b) => K.S.badges[b.id]));
-  K.myPins = () => { const ok = K.pinnable().map((b) => b.id); return (K.S.pins || []).filter((id) => ok.includes(id)).slice(0, K.MAX_PINS); };
+  K.pinnable = () => K.mySpecial().concat(K.badgeWall().filter((x) => x.earned).map((x) => x.b));
+  /* a pinned badge that has levels follows the level reached */
+  K.myPins = () => { const ok = K.pinnable().map((b) => b.id); return (K.S.pins || []).map(K.ladderTop).filter((id, i, all) => ok.includes(id) && all.indexOf(id) === i).slice(0, K.MAX_PINS); };
   K.togglePin = (id) => {
+    id = K.ladderTop(id);
     const S = K.S; const pins = K.myPins(); const i = pins.indexOf(id);
     if (i >= 0) pins.splice(i, 1); else { if (pins.length >= K.MAX_PINS || !K.pinnable().some((b) => b.id === id)) return false; pins.push(id); }
     S.pins = pins; return true;
