@@ -11,7 +11,7 @@ require(path.join(src, 'js', 'courses.js'));
 const K = globalThis.K;
 
 const index = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
-const files = fs.readdirSync(path.join(src, 'content')).filter((f) => f.endsWith('.js')).sort((a, b) => a.split('.').length - b.split('.').length || a.localeCompare(b));
+const files = fs.readdirSync(path.join(src, 'content')).filter((f) => f.endsWith('.js')).sort((a, b) => a.split('.').length - b.split('.').length || a.split('.')[0].localeCompare(b.split('.')[0]) || (Number(a.split('.')[1]) || 0) - (Number(b.split('.')[1]) || 0));
 const errors = [];
 const err = (m) => errors.push(m);
 
@@ -24,7 +24,7 @@ for (const f of files) {
   if (!fs.existsSync(path.join(src, p))) err('index.html references a missing file: ' + p);
 });
 /* a course header must load before its sections */
-K.order.forEach((id) => { for (let n = 1; n <= 4; n++) if (index.indexOf('content/' + id + '.js') > index.indexOf('content/' + id + '.' + n + '.js')) err(id + ': index.html loads section ' + n + ' before the course header'); });
+K.order.forEach((id) => { for (let n = 1; n <= 12; n++) if (index.includes('content/' + id + '.' + n + '.js') && index.indexOf('content/' + id + '.js') > index.indexOf('content/' + id + '.' + n + '.js')) err(id + ': index.html loads section ' + n + ' before the course header'); });
 
 let totalEx = 0; let totalLessons = 0; let totalCards = 0;
 const uniq = (a) => new Set(a).size === a.length;
@@ -69,7 +69,7 @@ for (const id of K.order) {
     if (K.buildLesson({ course: id, unit: ui, lesson: 0, mode: 'legend', attempt: 1 }).length < 8) err(at + ': legendary too short');
     if (ui > 0 && K.buildLesson({ course: id, unit: ui, lesson: 0, mode: 'jump', attempt: 1 }).length < 10) err(at + ': jump test too short');
   });
-  for (let s = 1; s < c.sections.length; s++) if (K.buildLesson({ course: id, mode: 'place', section: s, attempt: 1 }).length !== s * 5) err(id + ': placement check for section ' + (s + 1) + ' has the wrong length');
+  for (let s = 1; s < c.sections.length; s++) if (K.buildLesson({ course: id, mode: 'place', section: s, attempt: 1 }).length !== K.placeCount(s)) err(id + ': placement check for section ' + (s + 1) + ' has the wrong length');
 }
 
 /* state logic smoke tests */
@@ -110,9 +110,25 @@ if (!errors.length) {
   K.place('python', 0); eq(K.needsPlacement('python'), false, 'answering once is enough'); eq(K.position('python').u, 0, 'a beginner starts at unit 1');
   eq(K.placementResult(3, { 0: 0, 1: 1, 2: 0 }), 3, 'a clean check places at the target'); eq(K.placementResult(3, { 0: 0, 1: 2 }), 1, 'two mistakes in section 2 places at section 2'); eq(K.placementResult(2, { 0: 3 }), 0, 'mistakes in section 1 start at the beginning');
   K.S.course = 'csharp'; eq(K.needsPlacement('csharp'), true, 'the second course asks too');
-  K.place('csharp', 2); eq(K.position('csharp').u, 10, 'placing at section 3 starts at unit 11'); eq(K.sectionsDone('csharp'), 2, 'two sections count as done'); eq(Math.round(K.courseProgress('csharp') * 100), 50, 'half the course is done');
+  K.place('csharp', 2); eq(K.position('csharp').u, 10, 'placing at section 3 starts at unit 11'); eq(K.sectionsDone('csharp'), 2, 'two sections count as done'); eq(K.courseProgress('csharp') > 0.12 && K.courseProgress('csharp') < 0.22, true, 'two of twelve sections is about a sixth of the course');
+  K.place('csharp', 7); eq(K.position('csharp').u, 35, 'placing at section 8 starts at unit 36'); eq(K.courseProgress('csharp') >= 0.5 && K.courseProgress('csharp') < 0.65, true, 'seven of twelve sections is past half way');
   K.cs('python').done[K.lessonKey(0, 0)] = 1; K.cs('python').xp = 10; K.S.xp = 10; K.S.stats.lessons = 1;
   eq(K.buildLesson({ course: 'python', mode: 'practice', attempt: 1 }).every((e) => e.ui === 0 && e.li === 0), true, 'practice only uses finished lessons');
+  /* badges earned when courses had 4 sections are put right, keeping their date */
+  K.S.badges['csharp-done'] = '2026-01-02'; K.S.badges.graduate = '2026-01-02'; K.checkBadges();
+  eq(K.S.badges['csharp-done'], undefined, 'an old graduate badge is taken back'); eq(K.S.badges['csharp-s4'], '2026-01-02', 'and kept as the section 4 badge with its date'); eq(K.S.badges.graduate, undefined, 'the finish line badge waits for a whole course');
+  K.S.badges = {};
+  /* lessons taken in parts: the parts are the lesson, in order, each with four exercises or more and none ending on a card */
+  let ringed = 0;
+  for (const id of Object.keys(K.courses)) K.courses[id].units.forEach((u, ui) => { for (let l = 0; l < K.written(id, ui); l++) {
+    const parts = K.lessonParts(id, ui, l); const whole = K.unitPool(id, ui).lessons[l]; if (parts.length > 1) ringed++;
+    if ([].concat.apply([], parts).length !== whole.length || [].concat.apply([], parts).some((e, i) => e !== whole[i])) err(id + ' ' + ui + ':' + l + ': parts do not add up to the lesson');
+    parts.forEach((p) => { if (p.filter((e) => e.type !== 'card').length < 4 || p[p.length - 1].type === 'card') err(id + ' ' + ui + ':' + l + ': a part is too short or ends on a card'); });
+  } });
+  eq(ringed > 1000, true, 'most lessons are taken in parts');
+  eq(K.partsDone('python', 0, 0), K.partCount('python', 0, 0), 'a finished lesson has every part done'); eq(K.partsDone('python', 0, 1), 0, 'a new lesson has none');
+  if (K.partCount('python', 0, 1) > 1) { K.cs('python').part = { '0:1': 1 }; eq(K.partsDone('python', 0, 1), 1, 'a part done is remembered'); eq(K.buildLesson({ course: 'python', mode: 'lesson', unit: 0, lesson: 1, part: 1 })[0].type, 'card', 'a later part opens on its card'); K.cs('python').part = {}; }
+  console.log('lessons in parts: ' + ringed);
   const got = K.checkBadges().map((b) => b.id);
   for (const want of ['first', 'python-start', 'csharp-start', 'csharp-s1', 'csharp-s2', 'section', 'halfway', 'two']) if (!got.includes(want)) err('state: badge ' + want + ' was not earned (got ' + got.join(' ') + ')');
   eq(K.checkBadges().length, 0, 'a badge is only earned once');

@@ -1,3 +1,24 @@
+## Kodo 1.4.0
+
+Every course is three times as long.
+
+- **12 sections in every language, up from 4.** That is 60 units and at least 300 lessons per course, and 960
+  units and over 4,800 lessons in all. Your progress in the first four sections is kept.
+- **What the new sections teach.** Real programs (errors, input, files, packages), data and algorithms, designing
+  bigger code, testing and debugging, the language in depth, concurrency and performance, the outside world (JSON,
+  the web, databases, command line tools), and working like an expert. SQL, HTML & CSS and Bash follow their
+  own path through the same ground.
+- **Two projects end every course**, each built step by step across a unit, with a last lesson on what to build
+  and learn next.
+- **Placement reaches further.** The placement check can start you as far in as section 10.
+- **Course badges have more levels**, one for each section. A Graduate badge now means all 12 sections. If you
+  earned one on the shorter course, it becomes the section 4 badge and keeps its date. The Halfway and Finish
+  Line badges are taken back if they are no longer true, and return when you reach the new marks.
+- **Lessons come in parts.** A long lesson is now two or three short sittings, each starting with its own
+  teaching cards. On the map it has a ring with one arc for each part, and an arc fills as you finish a part.
+  Lessons you have already finished stay finished.
+- Legendary runs now include a lesson's matching exercises.
+
 ## Kodo 1.3.2
 
 - The account holding the Founder badge has unlimited gems. Nothing changes for anyone else.

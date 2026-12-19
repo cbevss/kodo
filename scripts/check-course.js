@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const src = path.join(__dirname, '..', 'src');
 
-const SECTIONS = 4; const UNITS = 5; const LESSONS = 4; const MAX_LESSONS = 8;
+const SECTIONS = 12; const MIN_SECTIONS = 12; const UNITS = 5; const LESSONS = 4; const MAX_LESSONS = 8;
 
 const kindOf = (s) => {
   if (!s || typeof s !== 'object') return null;
@@ -18,7 +18,7 @@ const checkCourse = (K, id) => {
   const stats = { units: 0, lessons: 0, cards: 0, exercises: 0 };
   if (!c) return { errors: [id + ': no such course'], stats: stats };
   const str = (v) => typeof v === 'string' && v.trim().length > 0;
-  if (c.sections.length !== SECTIONS) errors.push(id + ': needs exactly ' + SECTIONS + ' sections, has ' + c.sections.length);
+  if (c.sections.length < MIN_SECTIONS || c.sections.length > SECTIONS) errors.push(id + ': needs ' + MIN_SECTIONS + ' to ' + SECTIONS + ' sections, has ' + c.sections.length);
   c.sections.forEach((sec, si) => {
     const sa = id + ' section ' + (si + 1);
     if (!str(sec.t) || !str(sec.d)) errors.push(sa + ': needs a title t and a description d');
@@ -96,7 +96,7 @@ if (require.main === module) {
   const K = globalThis.K;
   const dir = path.join(src, 'content');
   const want = process.argv.slice(2);
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort((a, b) => a.split('.').length - b.split('.').length || a.localeCompare(b));
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort((a, b) => a.split('.').length - b.split('.').length || a.split('.')[0].localeCompare(b.split('.')[0]) || (Number(a.split('.')[1]) || 0) - (Number(b.split('.')[1]) || 0));
   for (const f of files) if (!want.length || want.includes(f.split('.')[0])) require(path.join(dir, f));
   let bad = 0;
   for (const id of (want.length ? want : K.order)) {

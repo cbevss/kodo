@@ -32,11 +32,13 @@ Choose **More info**, then **Run anyway**. Every release includes `SHA256SUMS.tx
 
 ## What you get
 
-**Sixteen courses**, each with 4 sections, 20 units and at least 100 lessons:
+**Sixteen courses**, each with 12 sections, 60 units and at least 300 lessons:
 
 Python · JavaScript · TypeScript · HTML & CSS · SQL · Java · C# · C++ · C · Go · Rust · Kotlin · Swift · PHP · Ruby · Bash
 
-That is 320 units and over 1,600 lessons. Every lesson teaches before it asks: a few short cards with a worked
+That is 960 units and over 4,800 lessons. A course starts from nothing and runs through real programs, data
+and algorithms, design, testing, the language in depth, concurrency, the outside world (files, the web, databases)
+and two projects built step by step. Every lesson teaches before it asks: a few short cards with a worked
 example, then questions on exactly what the cards showed. Each unit ends with a review lesson.
 
 Starting a language, Kodo asks how well you know it. Say you know some and a short check places you at the
@@ -175,8 +177,8 @@ scripts/restore-backup.js  Restores a database backup posted to Discord
 
 ## Adding or improving lessons
 
-Courses are plain data. `src/content/<language>.js` is the course header and `<language>.1.js` to `.4.js` hold
-its four sections. A lesson is an ordered list of steps: teaching cards and the exercises that follow them.
+Courses are plain data. `src/content/<language>.js` is the course header and `<language>.1.js` to `.12.js` hold
+its twelve sections. A lesson is an ordered list of steps: teaching cards and the exercises that follow them.
 [docs/AUTHORING.md](docs/AUTHORING.md) has the format and the teaching rules, and
 [docs/EXAMPLE_UNIT.js](docs/EXAMPLE_UNIT.js) is a model unit. Edit a file, run `npm test`, and the validator
 tells you if anything is inconsistent. Corrections and new units are very welcome; see

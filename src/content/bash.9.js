@@ -1,0 +1,296 @@
+'use strict';
+K.section('bash', {
+  t: 'Bash in depth', d: 'printf, patterns, how Bash finds and reads a command, and variables that point at other variables.',
+  units: [
+    { t: 'printf', d: 'Print exactly what you mean, in neat columns.', lessons: [
+      { t: 'printf and its format', s: [
+        { k: 'printf in Bash', x: ['You met printf inside awk. Bash has its own printf that works the same way: a format first, then the values. %s is swapped for the next value and \\n is a new line.', 'Unlike echo, printf adds no new line of its own.'], c: 'printf "Hi %s\\n" Ada', o: 'Hi Ada' },
+        { out: 'printf "%s likes %s\\n" Ada tea', a: 'Ada likes tea', w: ['%s likes %s', 'Ada tea likes', 'Ada likes tea\\n'], y: 'Each %s takes the next value in turn.' },
+        { out: 'printf "a"\nprintf "b\\n"', a: 'ab', w: ['a\nb', 'a b', 'b'], y: 'The first printf has no \\n, so b carries on straight after a.' },
+        { q: 'What does \\n do inside a printf format?', a: 'Starts a new line', w: ['Prints the letters \\n', 'Prints the next value', 'Ends the format early'], y: 'printf turns \\n into a new line character.' },
+        { k: 'The format is used again', x: ['If there are more values than % signs, printf runs the format again with the rest. That prints a list, one item per line, with no loop.'], c: 'printf "%s\\n" cat dog fox', o: 'cat\ndog\nfox' },
+        { out: 'printf "<%s>\\n" a b', a: '<a>\n<b>', w: ['<a b>', '<a>', '<a><b>'], y: 'The format runs once for a and again for b.' },
+        { out: 'printf "%s=%s\\n" a 1 b 2', a: 'a=1\nb=2', w: ['a=1 b=2', 'a=b\n1=2', 'a=1'], y: 'The format takes two values each time, so it runs twice.' },
+        { k: 'Whole numbers and %', x: ['%d prints a whole number. %% prints a percent sign itself, since a single % starts a slot.'], c: 'printf "%d%% done\\n" 50', o: '50% done' },
+        { out: 'pets=(cat dog)\nprintf "%s!\\n" "${pets[@]}"', a: 'cat!\ndog!', w: ['cat dog!', 'cat!dog!', 'cat!'], y: 'Each item of the array is a value, and the format repeats for each.' },
+        { fill: 'printf "___ points\\n" 12', p: 'Print 12 points', a: '%d', w: ['%%', '$1', '\\d'], y: '%d is the slot for a whole number.' },
+        { tf: 'printf adds a new line at the end by itself, like echo.', a: false, y: 'printf prints only what the format says, so you add \\n.' },
+        { match: [['%s', 'a piece of text'], ['%d', 'a whole number'], ['\\n', 'a new line'], ['%%', 'a percent sign']] },
+        { build: 'printf "%s scored %d\\n" "$name" "$score"', p: 'Print the name, the word scored, then the score as a number' }
+      ] },
+      { t: 'Columns and tables', s: [
+        { k: 'Widths', x: ['A number after % sets a width. %6s pads text to 6 characters with spaces on the left. %-6s puts the spaces on the right, so the text lines up on the left.', 'Numbers work the same way: %4d.'], c: 'printf "[%6s]\\n" Ada\nprintf "[%-6s]\\n" Ada', o: '[   Ada]\n[Ada   ]' },
+        { out: 'printf "[%4d]\\n" 7', a: '[   7]', w: ['[7   ]', '[0007]', '[7]'], y: 'The number is padded to 4 characters, with the spaces on the left.' },
+        { out: 'printf "[%-4s]\\n" Sam', a: '[Sam ]', w: ['[ Sam]', '[Sam]', '[Sam    ]'], y: 'The minus puts the one spare space on the right.' },
+        { k: 'A table', x: ['Use the same widths on every line and the columns line up. Names usually go on the left with %-, numbers on the right.', 'Because the format repeats, one printf can print every row.'], c: 'printf "%-6s %5s\\n" Name Score\nprintf "%-6s %5d\\n" Ada 12 Sam 9', o: 'Name   Score\nAda       12\nSam        9' },
+        { out: 'printf "%-5s|%3d\\n" Mia 30 Leo 5', a: 'Mia  | 30\nLeo  |  5', w: ['Mia|30\nLeo|5', '  Mia| 30\n  Leo|  5', 'Mia  | 30 Leo  |  5'], y: 'Each name is padded to 5 on the right and each number to 3 on the left.' },
+        { q: 'Why do tables use %-10s for names but %5d for numbers?', a: 'Text reads best lined up on the left and numbers on the right', w: ['%d cannot take a minus', 'Names are always 10 letters', 'Only text can be padded'], y: 'Right-aligned numbers keep their units, tens and hundreds in line.' },
+        { k: 'Too long for the width', x: ['A width is only a minimum. Text longer than the width is printed whole, which pushes the columns out.', '%.3s cuts text to at most 3 characters, so a long value cannot break the table.'], c: 'printf "[%3s]\\n" Kodofox\nprintf "[%.3s]\\n" Kodofox', o: '[Kodofox]\n[Kod]' },
+        { out: 'printf "[%.2s]\\n" Ada', a: '[Ad]', w: ['[Ada]', '[ Ada]', '[da]'], y: '%.2s keeps only the first 2 characters.' },
+        { fill: 'printf "%___s|\\n" Ada', p: 'Pad Ada to 8 characters, lined up on the left', a: '-8', w: ['8', '.8', '08'], y: 'The minus lines the text up on the left within 8 characters.' },
+        { bug: ['# print each name and score on its own line', 'printf "%-6s %3d" Ada 12 Sam 9'], a: 1, y: 'The format has no \\n, so every row runs together on one line.' },
+        { tf: 'printf "%3s" Kodofox prints only Kod.', a: false, y: 'A width is a minimum. Cutting needs a dot: %.3s.' },
+        { build: 'printf "%-8s %5d\\n" "$name" "$score"', p: 'Print a table row: the name on the left in 8, the score on the right in 5' }
+      ] },
+      { t: 'Zeros and decimals', s: [
+        { k: 'Leading zeros', x: ['A 0 before the width pads a number with zeros instead of spaces. %03d turns 7 into 007.', 'Zero-padded numbers sort correctly as text, which is why file names often use them.'], c: 'printf "photo_%03d.jpg\\n" 7 42', o: 'photo_007.jpg\nphoto_042.jpg' },
+        { out: 'printf "%05d\\n" 42', a: '00042', w: ['42000', '   42', '0042'], y: 'The number is padded to 5 characters with zeros.' },
+        { q: 'Why name files part_001, part_002 rather than part_1, part_2?', a: 'So they sort in the right order as text, with part_010 after part_009', w: ['Bash cannot read file names with one digit', 'Zeros make the files smaller', 'ls hides names without zeros'], y: 'Sorted as text, part_10 would come before part_2.' },
+        { k: 'Decimals with %f', x: ['%f prints a number with a decimal point. %.2f keeps two places after the point, which suits prices.', 'Bash sums only work with whole numbers, but printf can still show a decimal you give it.'], c: 'printf "%.2f\\n" 3.14159 2.5', o: '3.14\n2.50' },
+        { out: 'printf "Total: %.2f\\n" 7', a: 'Total: 7.00', w: ['Total: 7', 'Total: 7.2f', 'Total: 0.07'], y: '%.2f always shows two places, so 7 becomes 7.00.' },
+        { out: 'printf "%.1f\\n" 3.14159', a: '3.1', w: ['3.14159', '3', '3.14'], y: '%.1f keeps one place after the point.' },
+        { k: 'Decimal sums with awk', x: ['$(( 7 / 2 )) is 3, because Bash drops the fraction. For real decimals, ask awk. BEGIN { } runs before any input is read, so awk can work as a calculator.'], c: 'echo "$(( 7 / 2 ))"\nawk \'BEGIN {printf "%.2f\\n", 7 / 2}\'', o: '3\n3.50' },
+        { out: 'awk \'BEGIN {printf "%.2f\\n", 9 / 4}\'', a: '2.25', w: ['2', '2.2', '2.3'], y: '9 / 4 is 2.25, and awk keeps both decimal places.' },
+        { fill: 'printf "%___d\\n" 9', p: 'Print 009', a: '03', w: ['3', '.3', '-3'], y: 'A 0 then a width of 3 pads with zeros.' },
+        { tf: 'In Bash, $(( 10 / 4 )) gives 2.5.', a: false, y: 'Bash sums are whole numbers only, so it gives 2.' },
+        { match: [['%03d', 'pad with zeros to 3'], ['%.2f', 'two decimal places'], ['%-6s', 'pad text on the right'], ['%.3s', 'cut text to 3']] },
+        { build: 'printf "%05.2f\\n" "$price"', p: 'Print the price with two decimal places, padded with zeros to 5 characters' }
+      ] },
+      { t: 'printf -v and odd text', s: [
+        { k: 'Into a variable: -v', x: ['printf -v name stores the result in a variable instead of printing it. It does the job of name=$(printf ...) without starting a subshell.'], c: 'printf -v id "%03d" 7\necho "file_$id"', o: 'file_007' },
+        { out: 'printf -v line "%s-%s" a b\necho "[$line]"', a: '[a-b]', w: ['a-b\n[]', '[]', '[%s-%s]'], y: 'The result goes into line, and nothing is printed until echo.' },
+        { q: 'What does printf -v total "%d" 5 print?', a: 'Nothing; it stores 5 in total', w: ['5', 'total', '-v total 5'], y: 'With -v, the output goes into the variable.' },
+        { k: 'Where echo goes wrong', x: ['echo treats a value such as -n or -e as one of its own options, so it can print nothing. Some versions of echo also turn \\n inside the text into new lines.', 'printf "%s\\n" "$v" prints any value exactly, every time.'], c: 'v="-n"\necho "$v"\nprintf "%s\\n" "$v"', o: '-n' },
+        { out: 'v="-n"\necho "$v"\necho "end"', a: 'end', w: ['-n\nend', '-n end', 'Nothing'], y: 'echo takes -n as its option: print nothing and add no new line.' },
+        { out: 'v="-e"\nprintf "%s\\n" "$v"', a: '-e', w: ['Nothing', 'e', '%s'], y: 'printf prints the value as plain text, whatever it is.' },
+        { k: 'Seeing hidden characters: %q', x: ['%q prints a value the way you would have to type it, with backslashes or $\' \' round odd characters. It shows spaces and tabs that are otherwise invisible.', '%b, unlike %s, turns \\n inside the value into a new line.'], c: 'printf "%q\\n" "a b"\nprintf "%b\\n" "x\\ny"', o: 'a\\ b\nx\ny' },
+        { out: 'printf "%s\\n" "a\\nb"', a: 'a\\nb', w: ['a\nb', 'ab', 'a b'], y: '%s prints the value as it is. Only the format itself has its \\n turned into a new line.' },
+        { fill: 'printf ___ id "%04d" 3', p: 'Store 0003 in the variable id', a: '-v', w: ['-s', '>', '-o'], y: '-v sends the result into a variable.' },
+        { bug: ['# print the value of v exactly, whatever it holds', 'v="-e"', 'echo "$v"'], a: 2, y: 'echo takes -e as an option. Use printf "%s\\n" "$v".' },
+        { tf: 'printf "%s\\n" "$v" prints the value of v exactly, even if it starts with a dash.', a: true, y: 'With %s, the value is data, never an option.' },
+        { build: 'printf -v stamp "%02d:%02d" "$h" "$m"', p: 'Store the hour and minute, each as two digits joined by a colon, in stamp' }
+      ] }
+    ] },
+    { t: 'Globs and braces', d: 'Every kind of file name pattern, and text made by brace expansion.', lessons: [
+      { t: 'More glob symbols', s: [
+        { k: 'One character: ?', x: ['File name patterns are called globs. You know the star. A question mark matches exactly one character.'], c: '# in this folder: a.txt, b.txt, cd.txt\necho ?.txt', o: 'a.txt b.txt' },
+        { out: '# in this folder: a.txt, b.txt, cd.txt\necho ??.txt', a: 'cd.txt', w: ['a.txt b.txt', 'a.txt b.txt cd.txt', '??.txt'], y: 'Two question marks need exactly two characters before .txt.' },
+        { out: '# in this folder: a.txt, b.txt, cd.txt\necho *.txt', a: 'a.txt b.txt cd.txt', w: ['a.txt b.txt', 'cd.txt', '*.txt'], y:'The star matches any number of characters, so all three match, in sorted order.' },
+        { k: 'Sets in globs', x: ['Square brackets match one character from a set, just as in grep: [ab].txt matches a.txt and b.txt.', 'An ! just inside the bracket turns it round: [!a].txt matches any one character except a.'], c: '# in this folder: a.txt, b.txt, c.txt\necho [!a].txt', o: 'b.txt c.txt' },
+        { out: '# in this folder: a.txt, b.txt, c.txt\necho [ab].txt', a: 'a.txt b.txt', w: ['a.txt b.txt c.txt', 'c.txt', '[ab].txt'], y: 'The set matches one a or one b.' },
+        { out: '# in this folder: day1.log, day2.log, day10.log\necho day[0-9].log', a: 'day1.log day2.log', w: ['day1.log day10.log day2.log', 'day10.log', 'day[0-9].log'], y: '[0-9] matches exactly one digit, so day10.log does not match.' },
+        { k: 'Hidden files', x: ['Names that start with a dot are hidden, and * does not match them. To match them, write the dot yourself: .* or .config*.'], c: '# in this folder: notes.txt, .secret\necho *', o: 'notes.txt' },
+        { q: 'Why does echo * not show .bashrc?', a: 'The star does not match names that start with a dot', w: ['.bashrc is a folder', 'echo hides files it cannot read', 'The star only matches .txt files'], y: 'Hidden names need the dot written out.' },
+        { fill: 'ls ___.txt', p: 'List the .txt files whose names are exactly three characters before .txt', a: '???', w: ['*3', '[3]', '...'], y: 'Each ? matches exactly one character.' },
+        { tf: 'In a glob, [!0-9] matches one character that is not a digit.', a: true, y: 'The ! turns the set round.' },
+        { match: [['*', 'any number of characters'], ['?', 'exactly one character'], ['[ab]', 'one a or one b'], ['[!ab]', 'one character, not a or b']] },
+        { build: 'rm report_[0-9][0-9].txt', p: 'Remove the files report_ then two digits then .txt' }
+      ] },
+      { t: 'Brace expansion', s: [
+        { k: 'Lists in braces', x: ['{a,b,c} turns into a, b and c, one word each. Text stuck to the braces is added to each word, so file.{txt,bak} makes file.txt file.bak.', 'This is called brace expansion.'], c: 'echo file.{txt,bak}', o: 'file.txt file.bak' },
+        { out: 'echo {red,blue}_car', a: 'red_car blue_car', w: ['{red,blue}_car', 'red blue_car', 'red_car,blue_car'], y: 'The _car is added to each word in the list.' },
+        { out: 'echo {a,b}{1,2}', a: 'a1 a2 b1 b2', w: ['a1 b2', 'a b 1 2', 'a1 b1 a2 b2'], y: 'Two sets of braces give every pairing, the first set changing slowest.' },
+        { k: 'Not a file pattern', x: ['Braces are not globs. They make text whether or not any file exists, so they can name files that are about to be made.'], c: 'mkdir -p site/{css,js,img}\nls site', o: 'css  img  js' },
+        { q: 'In a folder with no files, what does echo {a,b}.txt print?', a: 'a.txt b.txt', w: ['Nothing', '{a,b}.txt', '*.txt'], y: 'Braces build text. They never look at the folder.' },
+        { k: 'Quick backups', x: ['An empty first item is a well known trick: file{,.bak} turns into file and file.bak. cp notes.txt{,.bak} copies notes.txt to notes.txt.bak.'], c: 'echo notes.txt{,.bak}', o: 'notes.txt notes.txt.bak' },
+        { out: '# in this folder: conf.txt\ncp conf.txt{,.old}\nls', a: 'conf.txt  conf.txt.old', w: ['conf.txt', 'conf.txt.old', 'conf.txt  .old'], y: 'The braces make cp conf.txt conf.txt.old.' },
+        { fill: 'mv report.txt{___}', p: 'Rename report.txt to report.txt.done', a: ',.done', w: ['.done', '.done,', '*.done'], y: 'The empty first item keeps the old name, the second adds .done.' },
+        { tf: 'Quote marks stop brace expansion: echo "{a,b}" prints {a,b}.', a: true, y: 'Like globs, braces only work unquoted.' },
+        { bug: ['# make the folders in and out', 'mkdir { in,out }'], a: 1, y: 'Spaces break brace expansion. It must be written {in,out}.' },
+        { build: 'cp config.yml{,.bak}', p: 'Copy config.yml to config.yml.bak using braces' }
+      ] },
+      { t: 'Ranges in braces', s: [
+        { k: 'Number and letter ranges', x: ['Two dots in braces make a range. {1..5} is 1 2 3 4 5 and {a..e} is a b c d e. A range can also count down: {5..1}.'], c: 'echo {1..5}\necho {c..a}', o: '1 2 3 4 5\nc b a' },
+        { out: 'echo {3..1}', a: '3 2 1', w: ['1 2 3', '{3..1}', '3'], y: 'A range can count down as well as up.' },
+        { k: 'Steps and zeros', x: ['A third number is the step: {0..10..5} is 0 5 10. A leading zero pads every number to the same width: {01..03} is 01 02 03.'], c: 'echo {1..10..3}\necho {01..03}', o: '1 4 7 10\n01 02 03' },
+        { out: 'echo {0..20..10}', a: '0 10 20', w: ['0 20', '0 2 4 6 8 10 12 14 16 18 20', '10 20'], y: 'Counting from 0 to 20 in steps of 10.' },
+        { out: 'echo day{08..10}', a: 'day08 day09 day10', w: ['day8 day9 day10', 'day08 day10', 'day{08..10}'], y: 'The zero keeps every number two digits wide.' },
+        { k: 'Folders in one go', x: ['Braces and mkdir -p make a tree of folders in one line. Nested braces work too.'], c: 'mkdir -p 2024/{01..03}\nls 2024', o: '01  02  03' },
+        { q: 'How many month folders does mkdir -p logs/{2023,2024}/{01..12} make?', a: '24, 12 in each year folder', w: ['14', '12', '2'], y: 'Every year is paired with every month: 2 times 12.' },
+        { fill: 'echo {___}', p: 'Print 2 4 6 8 10', a: '2..10..2', w: ['2..10', '2,10,2', '1..10..2'], y: 'Start at 2, stop at 10, step 2.' },
+        { tf: '{1..3} is a glob and only works if files called 1, 2 and 3 exist.', a: false, y: 'Braces build text, whatever is in the folder.' },
+        { match: [['{1..4}', '1 2 3 4'], ['{4..1}', '4 3 2 1'], ['{1..9..4}', '1 5 9'], ['{01..03}', '01 02 03']] },
+        { build: 'touch photo_{001..100}.jpg', p: 'Make 100 empty files, photo_001.jpg to photo_100.jpg' }
+      ] },
+      { t: 'Options for globs', s: [
+        { k: 'Hidden files too: dotglob', x: ['shopt changes how Bash behaves. You know nullglob. shopt -s dotglob lets * match hidden names as well, except . and .. themselves.', 'shopt -u turns an option off again.'], c: '# in this folder: notes.txt, .env\nshopt -s dotglob\necho *', o: '.env notes.txt' },
+        { out: '# in this folder: a.txt, .env\nshopt -s dotglob\nfiles=(*)\necho "${#files[@]}"', a: '2', w: ['1', '3', '0'], y: 'With dotglob on, the star matches .env as well as a.txt.' },
+        { k: 'Ignoring capitals: nocaseglob', x: ['shopt -s nocaseglob makes globs ignore capital letters, so *.jpg also matches PHOTO.JPG. Photos from cameras often have capital endings.'], c: '# in this folder: a.jpg, B.JPG\nshopt -s nocaseglob\nfiles=(*.jpg)\necho "${#files[@]}"', o: '2' },
+        { out: '# in this folder: a.jpg, B.JPG\nfiles=(*.jpg)\necho "${#files[@]}"', a: '1', w: ['2', '0', 'a.jpg'], y: 'Without nocaseglob, *.jpg does not match B.JPG.' },
+        { k: 'Every folder: globstar', x: ['shopt -s globstar gives ** a meaning: any number of folders, even none. **/*.txt matches .txt files in this folder and every folder below it, like find, but as a glob.'], c: '# in this folder: a.txt, docs/b.txt, docs/old/c.txt\nshopt -s globstar\necho **/*.txt', o: 'a.txt docs/b.txt docs/old/c.txt' },
+        { out: '# in this folder: a.txt, docs/b.txt, docs/old/c.txt\necho */*.txt', a: 'docs/b.txt', w: ['a.txt docs/b.txt docs/old/c.txt', 'docs/b.txt docs/old/c.txt', 'a.txt'], y: 'Without globstar, */ means exactly one folder deep.' },
+        { q: 'shopt -q globstar prints nothing. What is it for?', a: 'Its exit status says whether the option is on', w: ['It turns globstar off quietly', 'It checks whether ** has files', 'It hides globstar errors'], y: '-q is quiet: the answer is only in the status, ready for an if.' },
+        { fill: 'shopt ___ dotglob', p: 'Turn dotglob off again', a: '-u', w: ['-s', '-n', '-d'], y: '-u unsets an option and -s sets it.' },
+        { tf: 'With globstar on, **/*.log also matches .log files in the current folder.', a: true, y: '** can stand for no folders at all.' },
+        { bug: ['# count every .md file in all folders', 'files=(**/*.md)', 'echo "${#files[@]}"'], a: 1, y: 'Without shopt -s globstar first, ** acts like a single star.' },
+        { build: 'shopt -s globstar nullglob', p: 'Turn on both globstar and nullglob in one line' }
+      ] },
+      { t: 'Extended patterns', s: [
+        { k: 'extglob', x: ['shopt -s extglob turns on extra pattern forms. The most used is !( ): every name that does not match the pattern inside.', 'Put the shopt line on its own line, before the lines that use the patterns.'], c: '# in this folder: a.txt, b.log, c.txt\nshopt -s extglob\necho !(*.txt)', o: 'b.log' },
+        { out: '# in this folder: a.txt, b.log, c.txt\nshopt -s extglob\necho !(*.log)', a: 'a.txt c.txt', w: ['b.log', 'a.txt b.log c.txt', '!(*.log)'], y: '!( ) keeps the names that do not end in .log.' },
+        { q: 'With extglob on, what does rm !(*.jpg) remove?', a: 'Every file in the folder except the .jpg files', w: ['Only the .jpg files', 'Nothing, ! means do not run', 'The folder itself'], y: 'The pattern matches every name that is not a .jpg.' },
+        { k: 'One of several: @( )', x: ['@(a|b) matches exactly one of the patterns given, split by |. *.@(jpg|png) matches files ending in either.'], c: '# in this folder: a.jpg, b.png, c.gif\nshopt -s extglob\necho *.@(jpg|png)', o: 'a.jpg b.png' },
+        { out: '# in this folder: a.jpg, b.png, c.gif\nshopt -s extglob\necho *.@(gif|png)', a: 'b.png c.gif', w: ['c.gif', 'a.jpg', 'a.jpg b.png c.gif'], y: 'Names ending in .gif or .png match.' },
+        { k: 'How many times', x: ['?(p) matches p zero or one time. +(p) matches it one or more times. *(p) matches it any number of times, even none.', 'These are the same ideas as ? + and * in grep -E, written in a different way.'], c: '# in this folder: notes.txt, old_notes.txt, old_old_notes.txt\nshopt -s extglob\necho +(old_)notes.txt', o: 'old_notes.txt old_old_notes.txt' },
+        { out: '# in this folder: notes.txt, old_notes.txt, old_old_notes.txt\nshopt -s extglob\necho ?(old_)notes.txt', a: 'notes.txt old_notes.txt', w: ['old_notes.txt old_old_notes.txt', 'notes.txt old_notes.txt old_old_notes.txt', 'old_notes.txt'], y: '?( ) allows old_ no times or once, so old_old_notes.txt does not match.' },
+        { fill: 'echo *.___(txt|md)', p: 'Match names ending in .txt or .md', a: '@', w: ['!', '+', '$'], y: '@( ) matches exactly one of the choices.' },
+        { tf: 'extglob patterns work even without shopt -s extglob.', a: false, y: 'In a glob, they need the option turned on first.' },
+        { match: [['!(p)', 'anything but p'], ['@(a|b)', 'exactly a or b'], ['+(p)', 'p one or more times'], ['?(p)', 'p at most once']] },
+        { build: 'rm !(*.jpg|*.png)', p: 'Remove every file except .jpg and .png files (extglob is on)' }
+      ] }
+    ] },
+    { t: 'How Bash runs a command', d: 'Builtins, functions, aliases and programs, and how Bash finds each one.', lessons: [
+      { t: 'Kinds of command', s: [
+        { k: 'Not all commands are programs', x: ['A command can be a keyword such as if, a function you wrote, a builtin that lives inside Bash such as cd and echo, or a program on disk such as ls.', 'type tells you which one a name is.'], c: 'type echo\ntype if', o: 'echo is a shell builtin\nif is a shell keyword' },
+        { out: 'type cd', a: 'cd is a shell builtin', w: ['cd is /usr/bin/cd', 'cd is a function', 'cd is a shell keyword'], y: 'cd is built into Bash. A separate program could not change the shell\'s own folder.' },
+        { q: 'Why must cd be a builtin rather than a program?', a: 'A program runs in its own process and could not change the shell\'s folder', w: ['Programs cannot read folder names', 'Builtins are faster to type', 'cd is too short to be a program'], y: 'Only the shell itself can change its own current folder.' },
+        { k: 'One word: type -t', x: ['type -t prints just one word: keyword, function, builtin, file or alias. That is handy inside a script.'], c: 'greet() { echo hi; }\ntype -t greet\ntype -t echo\ntype -t while', o: 'function\nbuiltin\nkeyword' },
+        { out: 'type -t for', a: 'keyword', w: ['builtin', 'function', 'file'], y: 'for is part of Bash\'s own grammar, so it is a keyword.' },
+        { out: 'ls() { echo "my ls"; }\ntype -t ls', a: 'function', w: ['file', 'builtin', 'alias'], y: 'Once a function named ls exists, Bash uses it first.' },
+        { k: 'Who wins', x: ['When two kinds share a name, Bash picks in this order: alias, keyword, function, builtin, and last a program found on disk.', 'So a function called ls hides the real ls.'], c: 'ls() { echo "not the real ls"; }\nls', o: 'not the real ls' },
+        { out: 'echo() { printf "<%s>\\n" "$1"; }\necho hi', a: '<hi>', w: ['hi', 'echo hi', '<echo>'], y: 'The function named echo comes before the builtin.' },
+        { fill: 'type ___ greet', p: 'Print one word saying what kind of command greet is', a: '-t', w: ['-p', '-k', '-a'], y: 'type -t gives a single word.' },
+        { tf: 'echo is a program on disk that Bash starts each time.', a: false, y: 'Bash has echo built in, so no program is started.' },
+        { match: [['if', 'keyword'], ['cd', 'builtin'], ['ls', 'program on disk'], ['a name you defined with ( )', 'function']] },
+        { build: 'type -t "$name"', p: 'Print what kind of command the name in name is' }
+      ] },
+      { t: 'PATH', s: [
+        { k: 'Where programs are found', x: ['For a program, Bash looks through the folders listed in the PATH variable, split by colons, from left to right. The first match wins.', 'If none has it, you get command not found.'], c: 'echo "$PATH"\n# prints something like:\n# /usr/local/bin:/usr/bin:/bin' },
+        { q: 'PATH is /usr/local/bin:/usr/bin and both folders hold a program called tool. Which one runs?', a: '/usr/local/bin/tool', w: ['/usr/bin/tool', 'Both, one after the other', 'Neither, Bash reports an error'], y: 'Bash searches from left to right and stops at the first match.' },
+        { out: 'p="/usr/local/bin:/usr/bin:/bin"\ntr ":" "\\n" <<< "$p"', a: '/usr/local/bin\n/usr/bin\n/bin', w: ['/usr/local/bin:/usr/bin:/bin', '/bin\n/usr/bin\n/usr/local/bin', '/usr/local/bin'], y: 'Swapping each colon for a new line shows one folder per line, in search order.' },
+        { k: 'Why ./ is needed', x: ['The current folder is not in PATH, for safety. That is why you run your own script as ./backup.sh. A name with a slash in it is used as a path, and PATH is not searched.'], c: './backup.sh' },
+        { q: 'You type backup.sh in the folder that holds it and get command not found. Why?', a: 'The current folder is not in PATH, so Bash never looks there', w: ['The script is missing #!/bin/bash', 'Scripts must end in .bash', 'backup is a keyword'], y: 'Write ./backup.sh to give the path.' },
+        { k: 'Your own bin folder', x: ['Many people keep their scripts in ~/bin and add it to the front of PATH in ~/.bashrc. Then the scripts run by name from anywhere.', 'Bash remembers where it found each program. hash -r makes it forget, after you move one.', 'export in front makes the new PATH reach the programs the shell starts too. Section 10 explains export fully.'], c: 'export PATH="$HOME/bin:$PATH"' },
+        { q: 'Why is $PATH written at the end of PATH="$HOME/bin:$PATH"?', a: 'To keep all the old folders after the new one', w: ['To delete the old folders', 'To make the line shorter', 'Because PATH must end with a $'], y: 'Leaving it out would wipe the list, and most commands would stop being found.' },
+        { fill: 'PATH="$PATH___/opt/tools/bin"', p: 'Add /opt/tools/bin to the end of the search list', a: ':', w: [';', ',', '/'], y: 'Folders in PATH are split by colons.' },
+        { tf: 'A command typed as ./tool or /opt/tool skips the PATH search.', a: true, y: 'A name with a slash is used as a path.' },
+        { bug: ['# add ~/bin to the folders searched', 'PATH="$HOME/bin"', 'ls'], a: 1, y: 'This replaces PATH, so ls is no longer found. Keep the old list: "$HOME/bin:$PATH".' },
+        { build: 'export PATH="$HOME/bin:$PATH"', p: 'Put ~/bin at the front of the program search list' }
+      ] },
+      { t: 'Is the tool there?', s: [
+        { k: 'command -v', x: ['command -v name prints how name would run, and fails if there is no such command. It is the standard way for a script to check a tool exists. which also exists, but it only knows about programs.'], c: 'command -v echo\ncommand -v nosuchtool || echo "missing"', o: 'echo\nmissing' },
+        { out: 'if command -v nosuchtool > /dev/null; then\n  echo "found"\nelse\n  echo "not found"\nfi', a: 'not found', w: ['found', 'nosuchtool', 'Nothing'], y: 'command -v fails for a name that does not exist.' },
+        { k: 'Checking before you start', x: ['Check every tool a script needs at the start. A clear message beats a strange failure halfway through.'], c: 'for tool in jq curl; do\n  command -v "$tool" > /dev/null ||\n    { echo "need $tool" >&2; exit 1; }\ndone' },
+        { q: 'Why check for jq at the top of a script, not just call it later?', a: 'So the script stops with a clear message before it has done half the work', w: ['jq only works if checked first', 'command -v installs it', 'Scripts cannot call jq later'], y: 'Failing early leaves nothing half done.' },
+        { k: 'Skipping a function', x: ['command name runs the builtin or program and skips any function of that name. builtin name runs only the builtin.', 'That lets a function wrap a command with the same name.'], c: 'cd() {\n  builtin cd "$@" && echo "now in $PWD"\n}' },
+        { out: 'echo() { printf "fake\\n"; }\ncommand echo "real"', a: 'real', w: ['fake', 'fake\nreal', 'echo real'], y: 'command skips the function and uses the real echo.' },
+        { out: 'ls() { echo "wrapped"; command ls; }\n# in this folder: a.txt\nls', a: 'wrapped\na.txt', w: ['wrapped', 'a.txt', 'An endless loop'], y: 'Inside the function, command ls runs the real program, not the function again.' },
+        { fill: 'if ! command ___ git > /dev/null; then', p: 'Test whether git can be found', a: '-v', w: ['-t', '-q', '-x'], y: 'command -v fails when the name is unknown.' },
+        { bug: ['cd() {', '  cd "$@" && pwd', '}'], a: 1, y: 'cd inside the function calls the function again, for ever. It needs builtin cd.' },
+        { tf: 'command -v also finds functions and builtins, not only programs.', a: true, y: 'It reports whatever Bash would run for that name.' },
+        { build: 'command -v jq > /dev/null || exit 1', p: 'Stop the script if jq cannot be found, printing nothing' }
+      ] },
+      { t: 'Aliases', s: [
+        { k: 'Short names', x: ['An alias swaps a word for longer text when you type it. alias ll=\'ls -l\' makes ll run ls -l. alias on its own lists them; unalias ll removes one.', 'People keep their aliases in ~/.bashrc.'], c: 'alias ll=\'ls -l\'\nalias gs=\'git status\'' },
+        { q: 'After alias ll=\'ls -la\', what runs when you type ll docs?', a: 'ls -la docs', w: ['ll docs', 'ls docs', 'ls -la'], y: 'The alias word is swapped, and the rest of the line follows it.' },
+        { k: 'Not in scripts', x: ['Aliases are only swapped in an interactive shell, where you type. A script does not see them, so an alias from your ~/.bashrc gives command not found in a script.', 'In scripts, write a function.'], c: 'll() {\n  ls -l "$@"\n}' },
+        { tf: 'An alias set in ~/.bashrc works inside your scripts.', a: false, y: 'Scripts run in a non-interactive shell, which does not swap aliases.' },
+        { q: 'Why is a function usually better than an alias?', a: 'It works in scripts and can use arguments anywhere with "$@"', w: ['Functions are faster to type', 'Aliases are deprecated and removed', 'Functions can only be one line'], y: 'An alias only adds text at the front; a function is real code.' },
+        { k: 'Skipping an alias', x: ['A backslash in front, as in \\ls, or command ls, runs the command without its alias. Many systems alias rm to rm -i, and \\rm skips the question.'], c: '\\ls' },
+        { q: 'rm is an alias for rm -i. What does \\rm old.txt do?', a: 'Runs rm without the alias, so it does not ask first', w: ['Removes the alias', 'Asks twice', 'Prints the alias'], y: 'The backslash stops the alias being swapped in.' },
+        { out: 'll() { echo "list: $*"; }\nll -a docs', a: 'list: -a docs', w: ['ls -l -a docs', 'list: ', 'll -a docs'], y: 'The function gets -a and docs as its arguments.' },
+        { fill: '___ ll', p: 'Remove the alias ll', a: 'unalias', w: ['unset', 'alias -d', 'rm'], y: 'unalias removes an alias.' },
+        { match: [['alias', 'list or set aliases'], ['unalias', 'remove an alias'], ['\\ls', 'run ls without its alias'], ['type -t ll', 'say what ll is']] },
+        { build: 'alias gs=\'git status\'', p: 'Make gs a short name for git status' }
+      ] }
+    ] },
+    { t: 'How Bash reads a line', d: 'The order of the expansions, the surprises it explains, and eval.', lessons: [
+      { t: 'The steps in order', s: [
+        { k: 'Expansions', x: ['Before a command runs, Bash rewrites the line in a fixed order. These steps are called expansions.', 'First braces, then the tilde ~, then variables, $( ) and $(( )) from left to right. Then word splitting, then globs, and last quote removal.'], c: '# 1 braces  {a,b}\n# 2 tilde   ~\n# 3 $v  $( )  $(( ))\n# 4 word splitting\n# 5 globs  *.txt\n# 6 quote removal' },
+        { q: 'Which comes first: brace expansion or variables?', a: 'Brace expansion', w: ['Variables', 'They happen at the same time', 'Globs'], y: 'Braces are the very first step.' },
+        { k: 'Braces cannot see variables', x: ['Since braces come before variables, {1..$n} does not count. When the braces step runs, $n is still the text $n, so it is not a range, and the line is left as it is.'], c: 'n=3\necho {1..$n}', o: '{1..3}' },
+        { out: 'end=4\necho {1..$end}', a: '{1..4}', w: ['1 2 3 4', '{1..$end}', '1 4'], y: 'The braces step saw $end, not a number, so nothing was expanded.' },
+        { k: 'Values are split, then globbed', x: ['Splitting and globs come after variables. That is why an unquoted value is split at spaces and its stars turn into file names, as you saw in section 8.', 'Quote marks stop both steps.'], c: '# in this folder: a.txt, b.txt\nv="*.txt"\necho $v', o: 'a.txt b.txt' },
+        { out: 'n=2\necho {a,b}$n', a: 'a2 b2', w: ['{a,b}2', 'a b2', 'ab2'], y: 'Braces run first and give a$n and b$n, then each $n becomes 2.' },
+        { q: 'Why does "$v" not turn *.txt into file names?', a: 'Quote marks stop word splitting and globs', w: ['Globs come before variables', 'Variables cannot hold stars', 'echo ignores stars'], y: 'Inside quote marks, the value stays exactly as it is.' },
+        { tf: 'Quote removal happens last, after globs.', a: true, y: 'Bash only removes the quote marks once they have done their job.' },
+        { fill: 'echo ___', p: 'Print the two words x.txt x.bak using braces', a: 'x.{txt,bak}', w: ['x.{txt bak}', 'x.[txt,bak]', '"x.{txt,bak}"'], y: 'Unquoted braces with a comma make two words.' },
+        { match: [['step 1', 'braces'], ['step 3', 'variables and $( )'], ['step 5', 'globs'], ['step 6', 'quote removal']] },
+        { build: 'for f in "$dir"/*.{jpg,png}; do', p: 'Start a loop over the .jpg and .png files in the folder named in dir' }
+      ] },
+      { t: 'Counting loops', s: [
+        { k: 'for (( ))', x: ['Because {1..$n} cannot work, Bash has a counting loop: for (( start; test; step )). It runs the start once, checks the test before each round, and does the step after each round.'], c: 'n=3\nfor (( i = 1; i <= n; i++ )); do\n  echo "round $i"\ndone', o: 'round 1\nround 2\nround 3' },
+        { out: 'for (( i = 0; i < 3; i++ )); do\n  echo "$i"\ndone', a: '0\n1\n2', w: ['1\n2\n3', '0\n1\n2\n3', '3'], y: 'It starts at 0 and stops before 3.' },
+        { out: 'for (( i = 10; i > 0; i -= 4 )); do\n  echo "$i"\ndone', a: '10\n6\n2', w: ['10\n6\n2\n-2', '10\n6', '2\n6\n10'], y: 'After 2 comes -2, which fails the test i > 0.' },
+        { k: 'seq', x: ['seq 1 "$n" prints the numbers from 1 to n, one per line. It is a program, so it works with variables, and seq first step last counts in steps.'], c: 'n=3\nfor i in $(seq 1 "$n"); do\n  echo "$i"\ndone', o: '1\n2\n3' },
+        { out: 'seq 2 3 9', a: '2\n5\n8', w: ['2\n3\n9', '2\n4\n6\n8', '2 5 8'], y: 'From 2, in steps of 3, up to 9 at most.' },
+        { q: 'Why does for i in {1..$n} not count to n?', a: 'Braces are expanded before $n is replaced', w: ['n must be in capitals', 'Ranges only work with letters', 'for cannot use braces'], y: 'Use for (( )) or seq when the end is in a variable.' },
+        { k: 'Walking an array', x: ['for (( )) is handy when you need the index as well as the item: loop i from 0 while i is less than the length.'], c: 'pets=(cat dog)\nfor (( i = 0; i < ${#pets[@]}; i++ )); do\n  echo "$i: ${pets[i]}"\ndone', o: '0: cat\n1: dog' },
+        { out: 'a=(x y z)\nfor (( i = ${#a[@]} - 1; i >= 0; i-- )); do\n  printf "%s" "${a[i]}"\ndone\necho', a: 'zyx', w: ['xyz', 'z\ny\nx', 'zy'], y: 'The loop walks the indexes 2, 1, 0, printing the items backwards.' },
+        { fill: 'for (( i = 1; i <= 5; ___ )); do', p: 'Count up in steps of 2', a: 'i += 2', w: ['i + 2', 'i++ 2', '$i += 2'], y: 'i += 2 adds 2 after each round.' },
+        { bug: ['n=5', 'for i in {1..$n}; do', '  echo "$i"', 'done'], a: 1, y: 'Braces cannot use $n. Write for (( i = 1; i <= n; i++ )).' },
+        { type: 'for (( i = 0; i < n; i++ )); do', p: 'Type the first line of a loop that counts i from 0 up to, but not including, n' }
+      ] },
+      { t: 'Quotes inside values', s: [
+        { k: 'Typed quotes only', x: ['Quote marks only count when you type them in the line. Quote marks that are inside a variable\'s value are just characters: quote removal does not touch them.'], c: 'count() { echo "$#"; }\nv=\'"a b"\'\ncount $v\necho $v', o: '2\n"a b"' },
+        { out: 'count() { echo "$#"; }\nv=\'"big dog" cat\'\ncount $v', a: '3', w: ['2', '1', '4'], y: 'The value splits at every space: "big, dog" and cat. Its quote marks do not group anything.' },
+        { k: 'Symbols in values are plain', x: ['The same goes for > | ; and $( ) inside a value. They were not typed, so Bash does not act on them. A command kept in a text variable cannot carry a redirect.'], c: 'cmd="echo hi > out.txt"\n$cmd', o: 'hi > out.txt' },
+        { out: 'x=\'$(echo sneaky)\'\necho $x', a: '$(echo sneaky)', w: ['sneaky', 'Nothing', 'echo sneaky'], y: 'The $( ) is only text in the value, so it is not run.' },
+        { out: 'a=\'one; echo two\'\necho $a', a: 'one; echo two', w: ['one\ntwo', 'one', 'one;'], y: 'The semicolon is part of the value, not a command separator.' },
+        { q: 'Why is it good that symbols inside values are not acted on?', a: 'Text from users or files cannot sneak commands into your script', w: ['It makes scripts run faster', 'It saves memory', 'It lets echo print in colour'], y: 'Values are data. They never become code by accident.' },
+        { k: 'Commands in arrays', x: ['To keep a command with arguments that have spaces, use an array, as in section 7. Each item stays one argument.'], c: 'cmd=(touch "my notes.txt")\n"${cmd[@]}"\nls', o: 'my notes.txt' },
+        { fill: 'opts=(-l "My Photos")\nls ___', p: 'Run ls with the two items of opts as two arguments', a: '"${opts[@]}"', w: ['$opts', '"$opts"', '"${opts[*]}"'], y: '"${opts[@]}" gives each item as one argument.' },
+        { bug: ['args="-n \'Ada Kodo\'"', 'greet $args'], a: 1, y: 'The quote marks inside the value do not group, so greet gets three pieces. Use an array.' },
+        { tf: 'In v=\'"a b"\', the quote marks are part of the value.', a: true, y: 'Single quote marks keep the double ones as plain characters.' },
+        { build: 'cmd=(grep -i "two words" notes.txt)', p: 'Keep a grep command with a two-word pattern in the array cmd' }
+      ] },
+      { t: 'eval and why to avoid it', s: [
+        { k: 'eval', x: ['eval joins its arguments into one line and runs that line again, with every step from the start. Symbols in the text, such as > and ;, are acted on this time.'], c: 'cmd="echo hi > out.txt"\neval "$cmd"\ncat out.txt', o: 'hi' },
+        { out: 'b="echo one; echo two"\neval "$b"', a: 'one\ntwo', w: ['echo one; echo two', 'one; echo two', 'one'], y: 'eval reads the text as code, so the semicolon splits it into two commands.' },
+        { k: 'The danger', x: ['If any part of the text comes from a user, a file or the network, eval runs whatever it holds. A name such as x; rm -rf ~ becomes a command. This is called code injection.'], c: 'read -r name\neval "echo Hi $name"' },
+        { q: 'The user types Ada; rm -rf ~ into the script above. What happens?', a: 'Hi Ada is printed and then the home folder is deleted', w: ['Hi Ada; rm -rf ~ is printed', 'eval refuses to run it', 'Only Hi is printed'], y: 'eval treats the ; as a command separator, so the second command runs.' },
+        { k: 'Better tools', x: ['Nearly every use of eval has a safer form: an array to build a command, ${!name} or a nameref to reach a variable by name (next unit), and case or a map to choose an action.', 'If you must use eval, quote the values with printf %q first.'], c: 'printf -v safe "%q" "$name"\neval "echo Hi $safe"' },
+        { out: 'v=n\nn=5\neval "echo \\$$v"', a: '5', w: ['$n', 'n', '$$v'], y: 'The first pass gives echo $n, and eval runs that, printing 5.' },
+        { out: 'name=\'Ada; echo boom\'\nprintf -v safe "%q" "$name"\neval "echo Hi $safe"', a: 'Hi Ada; echo boom', w: ['Hi Ada\nboom', 'Hi Ada', 'boom'], y: '%q put backslashes before the ; and the spaces, so eval keeps the whole name as one plain argument.' },
+        { tf: 'eval is safe to use on text the user typed.', a: false, y: 'eval runs any commands hidden in that text.' },
+        { fill: 'printf -v safe ___ "$input"', p: 'Quote input so it can be used safely in a line of code', a: '"%q"', w: ['"%s"', '"%b"', '"%d"'], y: '%q adds the quoting needed to keep the value plain.' },
+        { match: [['eval', 'run text again as code'], ['array', 'build a command safely'], ['%q', 'quote a value for reuse'], ['case', 'pick an action by name']] },
+        { build: 'printf -v safe "%q" "$input"', p: 'Store a safely quoted copy of input in safe' }
+      ] }
+    ] },
+    { t: 'Indirection and namerefs', d: 'Variables that point at other variables, and the declare command.', lessons: [
+      { t: 'A name in a variable: ${!name}', s: [
+        { k: 'Indirect expansion', x: ['${!ref} means: take the value of ref, treat it as a variable name, and give that variable\'s value. It is called indirect expansion.'], c: 'colour=red\nref=colour\necho "${!ref}"', o: 'red' },
+        { out: 'ada_score=12\nsam_score=9\nwho=sam\nvar="${who}_score"\necho "${!var}"', a: '9', w: ['12', 'sam_score', '$sam_score'], y: 'var holds sam_score, so ${!var} gives the value of sam_score.' },
+        { out: 'a=1\nref=a\necho "$ref ${!ref}"', a: 'a 1', w: ['1 1', 'a a', '1 a'], y: '$ref is the name itself, ${!ref} the value it points at.' },
+        { k: 'Names that start alike', x: ['${!prefix*} gives the names of every variable that starts with prefix. It helps when settings share a prefix, such as APP_.'], c: 'APP_PORT=80\nAPP_NAME=kodo\necho "${!APP_*}"', o: 'APP_NAME APP_PORT' },
+        { out: 'cfg_a=1\ncfg_b=2\nfor v in ${!cfg_*}; do\n  echo "$v=${!v}"\ndone', a: 'cfg_a=1\ncfg_b=2', w: ['cfg_a\ncfg_b', '1\n2', 'cfg_a=cfg_a\ncfg_b=cfg_b'], y: 'The loop gets each name, and ${!v} gives its value.' },
+        { k: 'Three meanings of !', x: ['Do not mix them up. ${!ref} is indirection. ${!a[@]} is the indexes or keys of an array. ${!pre*} is the variable names starting with pre.'], c: 'a=(x y)\necho "${!a[@]}"' },
+        { q: 'pets is an array of three items. What does "${!pets[@]}" give?', a: 'The indexes 0 1 2', w: ['The values of the variables named in pets', 'The items in reverse', 'The number 3'], y: 'With [@], the ! asks for the indexes.' },
+        { fill: 'name=PATH\necho "${___}"', p: 'Print the value of the variable whose name is in name', a: '!name', w: ['$name', '!$name', '#name'], y: '${!name} follows the name to its value.' },
+        { tf: 'In ${!ref}, ref must hold the name of another variable.', a: true, y: 'The value of ref is used as a variable name.' },
+        { match: [['${!ref}', 'the value of the variable named in ref'], ['${!a[@]}', 'the indexes of a'], ['${!APP_*}', 'names starting with APP_'], ['${#a[@]}', 'how many items']] },
+        { build: 'printf "%s\\n" "${!var}"', p: 'Print, with printf, the value of the variable whose name is held in var' }
+      ] },
+      { t: 'Namerefs', s: [
+        { k: 'local -n', x: ['local -n ref=name makes ref another name for the variable called name. Reading or changing ref reads or changes name itself. This is called a nameref.', 'It is the clean way to pass an array to a function by its name.'], c: 'add_pet() {\n  local -n list=$1\n  list+=("$2")\n}\npets=(cat)\nadd_pet pets dog\necho "${pets[@]}"', o: 'cat dog' },
+        { out: 'set_it() {\n  local -n out=$1\n  out="done"\n}\nset_it status\necho "$status"', a: 'done', w: ['status', 'Nothing', 'out'], y: 'out is another name for status, so the function sets status.' },
+        { q: 'Why pass an array to a function by name with local -n?', a: 'The function can read and change the real array, with no copying', w: ['It makes the array global for ever', 'Bash cannot pass arrays at all', 'It sorts the array'], y: 'The nameref points at the caller\'s array itself.' },
+        { k: 'Reading through a nameref', x: ['All the array forms work through a nameref: ${#ref[@]}, "${ref[@]}" and ${ref[i]}.'], c: 'count_items() {\n  local -n arr=$1\n  echo "${#arr[@]}"\n}\nfruit=(apple pear plum)\ncount_items fruit', o: '3' },
+        { out: 'first() {\n  local -n a=$1\n  echo "${a[0]}"\n}\nnums=(7 8 9)\nfirst nums', a: '7', w: ['nums', '7 8 9', '9'], y: 'a points at nums, so a[0] is the first item of nums.' },
+        { out: 'total() {\n  local -n t=$1\n  local n sum=0\n  for n in "${t[@]}"; do (( sum += n )); done\n  echo "$sum"\n}\nv=(1 2 3)\ntotal v', a: '6', w: ['3', '123', 'v'], y: 'The loop walks the items of v through t and adds them.' },
+        { k: 'Outside functions: declare -n', x: ['Outside a function, declare -n does the same. Namerefs also work with maps made by declare -A.'], c: 'declare -A ages=([Ada]=12)\ndeclare -n m=ages\necho "${m[Ada]}"', o: '12' },
+        { fill: 'show() {\n  ___ items=$1\n  printf "%s\\n" "${items[@]}"\n}', p: 'Make items another name for the array named in $1', a: 'local -n', w: ['local', 'local -a', 'readonly'], y: 'local -n makes a nameref.' },
+        { bug: ['clear_list() {', '  local list=$1', '  list=()', '}'], a: 1, y: 'Without -n, list is just a copy of the name. It needs local -n list=$1.' },
+        { tf: 'Changing a nameref inside a function changes the variable it points at.', a: true, y: 'A nameref is another name for the same variable.' },
+        { build: 'local -n result=$1', p: 'Inside a function, make result another name for the variable named in the first argument' }
+      ] },
+      { t: 'Returning several values', s: [
+        { k: 'Three ways back', x: ['A function can print one result for $( ) to catch, and return only gives a status. For several results there are three common ways.', 'Print them on one line and split with read, set namerefs given by the caller, or set global variables.'], c: 'size() { echo "80 24"; }\nread -r w h < <(size)\necho "$w x $h"', o: '80 x 24' },
+        { out: 'minmax() { echo "1 9"; }\nread -r lo hi < <(minmax)\necho "$hi"', a: '9', w: ['1', '1 9', 'hi'], y: 'read splits the line, putting 1 in lo and 9 in hi.' },
+        { k: 'Namerefs as outputs', x: ['The caller names the variables it wants filled. The function sets them through namerefs. This keeps the function from choosing global names.'], c: 'split_name() {\n  local -n _first=$2 _last=$3\n  _first=${1% *}\n  _last=${1#* }\n}\nsplit_name "Ada Kodo" f l\necho "$l, $f"', o: 'Kodo, Ada' },
+        { out: 'parts() {\n  local -n _a=$2 _b=$3\n  _a=${1%:*}\n  _b=${1#*:}\n}\nparts "x:y" one two\necho "$two$one"', a: 'yx', w: ['xy', 'x:y', 'onetwo'], y: 'one gets x and two gets y, printed as two then one.' },
+        { k: 'A name clash', x: ['If the caller\'s variable has the same name as the nameref, the nameref points at itself and Bash warns of a circular name reference.', 'That is why namerefs inside functions often start with an underscore, such as _out.'], c: 'f() {\n  local -n out=$1\n  out=1\n}\nf out' },
+        { q: 'Why do the namerefs above have names like _first and _out?', a: 'To avoid clashing with the names the caller passes in', w: ['Bash requires an underscore', 'It makes them global', 'Underscores make them read-only'], y: 'A nameref called out cannot safely point at a caller\'s out.' },
+        { tf: 'return is the usual way for a function to hand back a result such as a total.', a: false, y: 'return only sets the status, 0 to 255, which means success or failure. Print the result or use a nameref.' },
+        { fill: 'read -r ___ < <(get_size)', p: 'Catch the two words get_size prints in w and h', a: 'w h', w: ['w,h', '"w h"', '(w h)'], y: 'read splits the line into the names given.' },
+        { bug: ['get_pair() { echo "3 4"; }', 'get_pair | read -r a b', 'echo "$a $b"'], a: 1, y: 'read in a pipe runs in a subshell, so a and b are lost. Use < <(get_pair).' },
+        { match: [['echo and $( )', 'one result as text'], ['read < <(f)', 'several words from one line'], ['local -n', 'fill a variable the caller names'], ['return', 'a status only']] },
+        { build: 'read -r w h < <(get_size)', p: 'Read the two values printed by get_size into w and h' }
+      ] },
+      { t: 'declare in depth', s: [
+        { k: 'Looking inside: declare -p', x: ['declare -p name prints a variable the way you would write it, with its kind. It shows arrays and maps whole, which echo cannot.'], c: 'pets=(cat dog)\ndeclare -p pets', o: 'declare -a pets=([0]="cat" [1]="dog")' },
+        { out: 'x=5\ndeclare -p x', a: 'declare -- x="5"', w: ['x=5', '5', 'declare -i x=5'], y: '-- means a plain variable with no special kind.' },
+        { q: 'Why use declare -p instead of echo when debugging an array?', a: 'It shows every item with its index, and the kind of variable', w: ['echo cannot print arrays at all', 'declare -p sorts the items', 'declare -p is faster'], y: 'Gaps, empty items and spaces are all plain to see.' },
+        { k: 'Kinds of variable', x: ['declare -i makes a whole-number variable: anything stored in it is worked out as a sum. declare -l stores small letters and -u capitals. declare -r is the same as readonly.'], c: 'declare -i n\nn="2 + 3"\necho "$n"', o: '5' },
+        { out: 'declare -u code\ncode=abc\necho "$code"', a: 'ABC', w: ['abc', 'Abc', 'code'], y: '-u turns whatever is stored into capitals.' },
+        { out: 'declare -i n=4\nn+=1\necho "$n"', a: '5', w: ['41', '4', 'n+1'], y: 'For a -i variable, += adds as a number. For a plain one it would join text, giving 41.' },
+        { k: 'Global from a function: -g', x: ['declare inside a function makes a local variable, like local. declare -g makes a global one instead, which is useful for maps a function sets up.'], c: 'setup() {\n  declare -gA conf=([mode]=fast)\n}\nsetup\necho "${conf[mode]}"', o: 'fast' },
+        { fill: 'declare ___ count=0', p: 'Make count a whole-number variable', a: '-i', w: ['-n', '-p', '-a'], y: '-i is for integer, a whole number.' },
+        { tf: 'Inside a function, declare without -g makes a local variable.', a: true, y: 'declare acts like local there.' },
+        { match: [['declare -p', 'show a variable'], ['declare -i', 'whole number'], ['declare -r', 'read-only'], ['declare -A', 'a map'], ['declare -g', 'global from inside a function']] },
+        { build: 'declare -p "${!APP_@}"', p: 'Show every variable whose name starts with APP_' }
+      ] }
+    ] }
+  ]
+});

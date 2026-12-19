@@ -15,6 +15,8 @@
     const st = K.cs(opts.course);
     const key = K.lessonKey(opts.unit, opts.lesson);
     opts.attempt = opts.mode === 'lesson' ? (st.done[key] || 0) : Math.floor(Math.random() * 1e6);
+    /* a lesson not yet finished is taken a part at a time; doing a finished one again runs it whole */
+    if (opts.mode === 'lesson' && !st.done[key] && K.partCount(opts.course, opts.unit, opts.lesson) > 1) opts.part = K.partsDone(opts.course, opts.unit, opts.lesson);
     const queue = K.buildLesson(opts);
     if (!queue.length) { K.ui.toast('Nothing to practise here yet. Finish a lesson first.'); return; }
     L = {
@@ -272,7 +274,9 @@
     const key = K.lessonKey(o.unit, o.lesson); const review = o.mode === 'lesson' && o.lesson >= K.written(o.course, o.unit); let first = false;
     if (review) xp += 5;
     if (o.mode === 'place') xp = 0;
-    if (o.mode === 'lesson') { first = !st.done[key]; st.done[key] = (st.done[key] || 0) + 1; st.placed = 1; if (!first) xp = Math.max(5, Math.round(xp / 2)); }
+    const parts = o.part != null ? K.partCount(o.course, o.unit, o.lesson) : 1; const partial = o.part != null && o.part < parts - 1;
+    if (o.mode === 'lesson' && partial) { if (!st.part) st.part = {}; st.part[key] = o.part + 1; st.placed = 1; }
+    else if (o.mode === 'lesson') { first = !st.done[key]; st.done[key] = (st.done[key] || 0) + 1; if (st.part) delete st.part[key]; st.placed = 1; if (!first) xp = Math.max(5, Math.round(xp / 2)); }
     if (xp > 0 && K.boostOn()) xp *= 2;
     if (o.mode === 'legend' && !st.legend[key]) { st.legend[key] = 1; S.stats.legend++; gems += 20; }
     if (o.mode === 'jump') { K.markJump(o.course, o.unit); st.placed = 1; }
@@ -294,7 +298,7 @@
     const newBadges = K.allBadges().filter((b) => S.badges[b.id] && !had[b.id]);
     K.save(true); K.sfx('done');
 
-    const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
+    const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : partial ? 'Part ' + (o.part + 1) + ' of ' + parts + ' done' : perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
     /* the finished control: its circle draws itself around Kodo, numbered as on the course */
     const ctl = (o.mode === 'lesson' || o.mode === 'legend') && o.unit != null && o.lesson != null ? '<b>' + K.lessonNo(o.course, o.unit, o.lesson) + '</b>' : '';
     let extra = '';

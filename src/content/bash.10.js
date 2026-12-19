@@ -1,0 +1,298 @@
+'use strict';
+K.section('bash', {
+  t: 'Processes and performance', d: 'Jobs, signals, the environment, parallel work and making scripts fast.',
+  units: [
+    { t: 'Processes and jobs', d: 'What a process is, and running commands in the background.', lessons: [
+      { t: 'Processes', s: [
+        { k: 'A process', x: ['Every program that runs is a process, and each process has a number, its process ID or PID. No two running processes share a PID.', 'ps lists your processes. ps -ef lists every process on the machine. pgrep name prints the PIDs of processes with that name.'], c: 'ps\n# prints something like:\n#   PID TTY          TIME CMD\n#  4120 pts/0    00:00:00 bash\n#  4188 pts/0    00:00:00 ps' },
+        { q: 'What is a PID?', a: 'The number that identifies a running process', w: ['The path to a program', 'The exit status of a command', 'The number of lines a program printed'], y: 'Each running process gets its own process ID.' },
+        { q: 'Which command prints the PIDs of every process called nginx?', a: 'pgrep nginx', w: ['ps nginx', 'grep nginx', 'kill -l nginx'], y: 'pgrep searches the running processes by name.' },
+        { k: 'Parents and $$', x: ['Every process is started by another one, its parent. When a script runs ls, the script is the parent and ls is the child.', '$$ holds the PID of the script\'s own shell, and $PPID the PID of its parent. Long jobs often write $$ to a file so other tools can find them.'], c: 'echo "my PID is $$"\necho "$$" > /tmp/backup.pid' },
+        { tf: 'When your script runs grep, grep is a child process of the script.', a: true, y: 'The script starts grep, so the script is its parent.' },
+        { k: 'Subshells and $BASHPID', x: ['A subshell is a new process, but $$ inside ( ) still gives the main script\'s PID. $BASHPID always gives the PID of the shell that is really running the line.'], c: '[[ $$ == "$BASHPID" ]] && echo "same"\n( [[ $$ == "$BASHPID" ]] || echo "different" )', o: 'same\ndifferent' },
+        { out: '( [[ $$ == "$BASHPID" ]] && echo "same" || echo "different" )', a: 'different', w: ['same', 'Nothing', 'An error'], y: 'Inside ( ), $BASHPID is the subshell\'s own PID, while $$ keeps the script\'s.' },
+        { fill: 'echo "$___" > app.pid', p: 'Save the script\'s own PID in app.pid', a: '$', w: ['!', '?', '#'], y: '$$ is the PID of the script\'s shell.' },
+        { match: [['ps', 'list processes'], ['pgrep', 'find PIDs by name'], ['$$', 'the script\'s PID'], ['$PPID', 'the parent\'s PID']] },
+        { bug: ['# count the arguments', 'echo "$$ arguments"'], a: 1, y: '$$ is the PID. The number of arguments is $#.' },
+        { build: 'ps -ef | grep -c nginx', p: 'Count the lines in the full process list that mention nginx' }
+      ] },
+      { t: 'Running in the background', s: [
+        { k: 'The & sign', x: ['A command with & at the end runs in the background. Bash starts it and moves straight on without waiting. In a terminal you get the prompt back at once.'], c: 'long_backup > backup.log 2>&1 &\necho "started"' },
+        { q: 'What does & at the end of a command do?', a: 'Starts it and carries on without waiting for it to finish', w: ['Runs it twice', 'Joins it to the next command like &&', 'Sends its errors to the screen'], y: 'The command runs in the background while the script goes on.' },
+        { k: 'wait', x: ['wait on its own pauses until every background job has finished. Without it, a script can end, or read a result, before the job is done.'], c: '{ echo "a"; } &\nwait\necho "b"', o: 'a\nb' },
+        { out: 'echo "start"\nsleep 1 &\nwait\necho "end"', a: 'start\nend', w: ['start', 'end\nstart', 'start\n1\nend'], y: 'wait holds the script until sleep has finished, then end is printed.' },
+        { k: 'The last job: $!', x: ['$! holds the PID of the job most recently sent to the background. Keep it in a variable straight away, before you start another.'], c: 'sleep 30 &\npid=$!\necho "sleep is $pid"' },
+        { q: 'What does $! hold?', a: 'The PID of the last job sent to the background', w: ['The status of the last command', 'The PID of the script', 'The last argument'], y: '$! is set each time a command is started with &.' },
+        { q: 'Two background jobs each print a line. Which line comes first?', a: 'It can change from run to run', w: ['Always the first job\'s', 'Always the second job\'s', 'Neither prints until wait'], y: 'Background jobs run side by side, so their order is not fixed.' },
+        { bug: ['sort big.txt > sorted.txt &', 'head -n 1 sorted.txt', 'wait'], a: 1, y: 'head reads the file before sort has finished writing it. wait must come first.' },
+        { tf: 'With &, the script waits for the command to finish before the next line.', a: false, y: 'That is what & avoids. Use wait when you need the job done.' },
+        { fill: 'make_report ___\nwait', p: 'Run make_report in the background', a: '&', w: ['&&', '|', ';'], y: 'A single & sends the command to the background.' },
+        { build: 'long_task > out.log 2>&1 &', p: 'Run long_task in the background, with all its output in out.log' }
+      ] },
+      { t: 'jobs, fg and bg', s: [
+        { k: 'Pausing with Ctrl+Z', x: ['In a terminal, Ctrl+Z pauses the command in front and gives you the prompt back. The paused command is stopped, not ended.', 'jobs lists your background and stopped jobs, each with a number in square brackets.'], c: 'jobs\n# prints something like:\n# [1]+  Stopped    nano notes.txt\n# [2]-  Running    sleep 100 &' },
+        { q: 'You press Ctrl+Z while nano is open. What happens to nano?', a: 'It is paused and kept, waiting to be carried on', w: ['It is closed and the file lost', 'It moves to a new window', 'It saves and quits'], y: 'Ctrl+Z stops a job. It does not end it.' },
+        { out: 'jobs\necho "done"', a: 'done', w: ['[1] done', 'Nothing', 'jobs\ndone'], y: 'With no background jobs, jobs prints nothing.' },
+        { k: 'fg and bg', x: ['fg brings a job back to the front. bg lets a stopped job carry on in the background. Both take a job number with a %: fg %2.', 'kill %1 works on job numbers too.'], c: 'fg %1\nbg %2' },
+        { q: 'You started a long copy without &, and it is taking for ever. How do you move it to the background?', a: 'Press Ctrl+Z, then type bg', w: ['Press Ctrl+C, then type bg', 'Type & and press Enter', 'Type fg'], y: 'Ctrl+Z pauses it and bg lets it carry on in the background.' },
+        { k: 'Jobs are for terminals', x: ['Job numbers and fg belong to an interactive shell. In scripts, use & with $! and wait.'], c: 'job &\npid=$!\nwait "$pid"' },
+        { fill: 'fg ___', p: 'Bring job number 2 back to the front', a: '%2', w: ['2%', '#2', '$2'], y: 'Job numbers are written with a % in front.' },
+        { tf: 'bg starts a stopped job again, in the background.', a: true, y: 'It carries on without taking over the terminal.' },
+        { match: [['Ctrl+Z', 'pause the job in front'], ['jobs', 'list the jobs'], ['fg', 'bring a job to the front'], ['bg', 'carry on in the background']] },
+        { q: 'In a script, what should you use instead of job numbers and fg?', a: '& with $! and wait', w: ['Ctrl+Z and bg', 'jobs and %1', 'nohup and tmux'], y: 'Job control belongs to interactive shells; scripts keep PIDs.' },
+        { q: 'What does jobs show next to each job?', a: 'Its job number in square brackets and whether it is running or stopped', w: ['Its exit status only', 'How long it has run', 'Its output so far'], y: 'Job numbers such as [1] are what fg, bg and kill take after a %.' },
+        { build: 'kill %1', p: 'Send TERM to job number 1, using its job number' }
+      ] },
+      { t: 'wait and exit status', s: [
+        { k: 'Waiting for one job', x: ['wait "$pid" waits for that one job, and its status is the job\'s exit status. That is how a script finds out whether a background job worked.'], c: '(exit 3) &\npid=$!\nwait "$pid"\necho "status $?"', o: 'status 3' },
+        { out: 'false &\nwait $!\necho "$?"', a: '1', w: ['0', '127', 'Nothing'], y: 'wait passes on the status of false, which is 1.' },
+        { k: 'wait alone says nothing', x: ['wait with no arguments always ends with status 0, even if jobs failed. To learn about failures, wait for each PID in turn.'], c: 'false &\nwait\necho "$?"', o: '0' },
+        { out: 'true &\nfalse &\nwait\necho "status $?"', a: 'status 0', w: ['status 1', 'status 2', 'status 127'], y: 'wait with no PID always gives 0.' },
+        { k: 'Using the status', x: ['wait fits straight into an if or after ||, like any command.'], c: 'make_thumbs &\npid=$!\nif ! wait "$pid"; then\n  echo "thumbnails failed" >&2\nfi' },
+        { q: 'A script runs a job with & and later calls plain wait. How can it tell the job failed?', a: 'It cannot. It must keep $! and wait for that PID', w: ['wait prints FAILED', '$? holds the job\'s status after plain wait', 'The job\'s status is in $!'], y: 'Only wait "$pid" passes on the job\'s status.' },
+        { k: 'The next to finish: wait -n', x: ['wait -n waits for whichever job finishes next, and gives its status. It needs Bash 4.3 or newer.'], c: 'false &\nwait -n\necho "$?"', o: '1' },
+        { fill: 'job &\np=$!\nif wait ___; then echo "ok"; fi', p: 'Test whether that one job worked', a: '"$p"', w: ['"$?"', '"$$"', '-a'], y: 'wait with the PID gives that job\'s status.' },
+        { tf: 'wait "$pid" ends with the exit status of the job it waited for.', a: true, y: 'That is how a script checks a background job.' },
+        { bug: ['task &', 'wait', 'if [ $? -ne 0 ]; then', '  echo "task failed"', 'fi'], a: 1, y: 'Plain wait always gives 0. Keep pid=$! and use wait "$pid".' },
+        { match: [['wait', 'every job, status 0'], ['wait "$pid"', 'one job, with its status'], ['wait -n', 'the next job to finish'], ['$!', 'PID of the last job']] },
+        { build: 'wait "$pid" || echo "job failed" >&2', p: 'Wait for the job in pid and print a message to stderr if it failed' }
+      ] }
+    ] },
+    { t: 'Signals', d: 'Messages sent to processes, and stopping cleanly.', lessons: [
+      { t: 'kill and signal names', s: [
+        { k: 'Signals', x: ['A signal is a short message sent to a process, such as please stop. kill PID sends one. Despite its name, kill just sends a signal; plain kill sends TERM.', 'Signals have names and numbers. kill -l lists them.'], c: 'kill 4188\nkill -TERM 4188' },
+        { out: 'kill -l 15', a: 'TERM', w: ['15', 'KILL', 'INT'], y: 'kill -l turns a number into its name. TERM is 15.' },
+        { k: 'The four to know', x: ['TERM (15) asks a process to stop, and it may tidy up first. INT (2) is what Ctrl+C sends. HUP (1) means the terminal closed. KILL (9) ends a process at once, with no chance to tidy up.'], c: 'kill -INT 4188\nkill -HUP 4188\nkill -KILL 4188' },
+        { out: 'kill -l 9', a: 'KILL', w: ['TERM', 'HUP', '9'], y: 'Signal 9 is KILL.' },
+        { out: 'kill -l INT', a: '2', w: ['INT', '15', '9'], y: 'Given a name, kill -l prints its number.' },
+        { q: 'Why try kill (TERM) before kill -9?', a: 'TERM lets the process clean up, while KILL stops it dead', w: ['KILL only works on Windows', 'TERM is faster', 'kill -9 deletes the program'], y: 'KILL cannot be caught, so temp files and half-written files may be left.' },
+        { k: 'Is it still running?', x: ['kill -0 PID sends no signal at all. It only succeeds if the process exists, so it checks whether a job is still running. pkill name sends a signal by name instead of PID.'], c: 'if kill -0 "$pid" 2> /dev/null; then\n  echo "still running"\nfi' },
+        { fill: 'kill ___ "$pid"', p: 'Send the signal that Ctrl+C sends', a: '-INT', w: ['-KILL', '-HUP', '-0'], y: 'Ctrl+C sends INT.' },
+        { tf: 'Plain kill without a signal name sends KILL.', a: false, y: 'Plain kill sends TERM, the polite one.' },
+        { match: [['TERM', 'please stop'], ['INT', 'Ctrl+C'], ['HUP', 'the terminal closed'], ['KILL', 'stop now, no tidying']] },
+        { build: 'kill -0 "$pid" 2> /dev/null', p: 'Check whether the process in pid is still running, hiding any error' }
+      ] },
+      { t: 'Status codes from signals', s: [
+        { k: '128 plus the number', x: ['A process ended by a signal has exit status 128 plus the signal number. Ctrl+C (INT, 2) gives 130. TERM (15) gives 143. KILL (9) gives 137.', 'bash -c \'text\' starts a new Bash that runs the text as its commands. Here that new Bash sends INT to itself.'], c: 'bash -c \'kill -INT $$\'\necho "$?"', o: '130' },
+        { out: 'echo "$(( 128 + 15 ))"', a: '143', w: ['15', '128', '113'], y: 'TERM is 15, so a process stopped by it ends with 143.' },
+        { q: 'A job in a log ended with status 137. What most likely happened?', a: 'It was ended by KILL, signal 9', w: ['It ran out of disk space', 'It ended normally', 'It was stopped by Ctrl+C'], y: '137 is 128 plus 9. On servers, this is often the system ending a job that used too much memory.' },
+        { k: 'Other numbers to know', x: ['0 means success and 1 a general failure. 2 often means bad usage. 126 means the file could not be run, perhaps missing chmod +x. 127 means command not found.'], c: 'nosuchcmd 2> /dev/null\necho "$?"', o: '127' },
+        { out: 'ecoh "hi" 2> /dev/null\necho "status $?"', a: 'status 127', w: ['status 1', 'status 0', 'status 126'], y: 'ecoh is not a command, so the status is 127.' },
+        { q: 'A script exits with 130. What does that tell you?', a: 'Someone pressed Ctrl+C', w: ['It ran for 130 seconds', 'It failed on line 130', 'It printed 130 lines'], y: '130 is 128 plus 2, the INT signal.' },
+        { k: 'Your own scripts', x: ['When your script stops because of a signal, exit with 128 plus its number too. Other tools then read the status the way they expect.'], c: 'trap \'echo "interrupted" >&2; exit 130\' INT' },
+        { fill: 'trap \'cleanup; exit ___\' TERM', p: 'Exit with the usual status for TERM', a: '143', w: ['15', '1', '137'], y: '128 plus 15 is 143.' },
+        { tf: 'Status 127 means the command was not found.', a: true, y: 'Bash uses 127 when it cannot find the command.' },
+        { match: [['127', 'command not found'], ['126', 'could not be run'], ['130', 'stopped by Ctrl+C'], ['137', 'stopped by KILL'], ['143', 'stopped by TERM']] },
+        { build: 'trap \'exit 130\' INT', p: 'Make Ctrl+C end the script with status 130' }
+      ] },
+      { t: 'Stopping cleanly', s: [
+        { k: 'Catching TERM', x: ['In section 8 you trapped INT. Services and tools such as Docker stop programs with TERM, so trap TERM as well and tidy up before leaving.'], c: 'trap \'echo "caught TERM"; exit 143\' TERM\nkill -TERM $$\necho "after"', o: 'caught TERM' },
+        { out: 'trap \'echo "got INT"\' INT\nkill -INT $$\necho "after"', a: 'got INT\nafter', w: ['got INT', 'after', 'Nothing'], y: 'This trap has no exit, so the script carries on after it runs.' },
+        { q: 'Why does the first trap end with exit?', a: 'A trap runs and then the script carries on, unless the trap exits', w: ['trap needs exit to be valid', 'exit stops the signal arriving', 'Without exit the trap runs twice'], y: 'If you want the signal to stop the script, the trap must exit.' },
+        { k: 'Finishing the current step', x: ['Sometimes it is better to finish the current item and then stop. The trap only sets a flag, and the loop checks it each round.'], c: 'stop=0\ntrap \'stop=1\' INT TERM\nfor f in *.jpg; do\n  (( stop )) && break\n  resize "$f"\ndone' },
+        { tf: 'One trap line can name several signals.', a: true, y: 'trap \'stop=1\' INT TERM sets the same handler for both.' },
+        { k: 'Ignoring a signal', x: ['An empty trap, trap \'\' INT, ignores the signal. Use it around a step that must not be cut in half, then put things back with trap - INT. KILL can never be trapped or ignored.'], c: 'trap \'\' INT\nkill -INT $$\necho "still here"', o: 'still here' },
+        { out: 'trap \'\' TERM\nkill -TERM $$\necho "alive"', a: 'alive', w: ['Nothing', 'Terminated', 'alive\nTerminated'], y: 'An empty trap means TERM is ignored.' },
+        { fill: 'trap ___ INT', p: 'Ignore Ctrl+C', a: '\'\'', w: ['-', '0', 'exit'], y: 'An empty command ignores the signal. A dash would reset it.' },
+        { bug: ['# tidy up if killed', 'trap cleanup KILL'], a: 1, y: 'KILL cannot be trapped. Trap INT and TERM, or EXIT.' },
+        { q: 'Which signal can never be trapped or ignored?', a: 'KILL', w: ['TERM', 'INT', 'HUP'], y: 'KILL always ends the process at once.' },
+        { q: 'What does trap - INT do after trap \'\' INT?', a: 'Puts the normal handling of Ctrl+C back', w: ['Ignores Ctrl+C for good', 'Sends INT to the script', 'Removes every trap'], y: 'A dash resets the signal to what it did at the start.' },
+        { build: 'trap \'stop=1\' INT TERM', p: 'Set stop to 1 when the script gets INT or TERM' }
+      ] },
+      { t: 'Hang-ups and nohup', s: [
+        { k: 'Closing the terminal', x: ['When a terminal closes, or an ssh connection drops, its jobs get the HUP signal, and most stop. A long job started over ssh dies with the connection.'], c: '# start a long job, then close the window:\n./import.sh &\n# import.sh gets HUP and stops' },
+        { q: 'You start ./import.sh & over ssh, then your wifi drops. What usually happens to import.sh?', a: 'It gets HUP and stops', w: ['It carries on for ever', 'It pauses until you log in again', 'It restarts by itself'], y: 'When the connection drops, the jobs started from it get HUP.' },
+        { k: 'nohup and disown', x: ['nohup cmd & runs cmd ignoring HUP. Its output goes to nohup.out unless you redirect it.', 'disown removes a job you already started from the shell\'s list, so it is not sent HUP either.'], c: 'nohup ./import.sh > import.log 2>&1 &\n./other.sh &\ndisown' },
+        { q: 'Where does output go after nohup ./job.sh & with no redirect?', a: 'Into a file called nohup.out', w: ['To the screen', 'Nowhere', 'Into job.log'], y: 'nohup saves the output in nohup.out.' },
+        { k: 'Sessions that survive: tmux', x: ['For work over ssh, tmux keeps a whole terminal session running on the server. Detach, log out, log in again and tmux attach brings it back as you left it.', 'For services that must run all the time, use systemd or similar, not nohup.'], c: 'tmux new -s import\n# Ctrl+B then D to detach\ntmux attach -t import' },
+        { q: 'HUP also has another common use. What do many servers do on kill -HUP?', a: 'Read their settings file again', w: ['Delete their logs', 'Shut down at once', 'Restart the computer'], y: 'Since a server has no terminal, HUP is often used to mean reload.' },
+        { fill: '___ ./long.sh > long.log 2>&1 &', p: 'Run long.sh in the background so it survives the terminal closing', a: 'nohup', w: ['wait', 'bg', 'trap'], y: 'nohup makes the command ignore HUP.' },
+        { tf: 'A job started with nohup keeps running after you log out.', a: true, y: 'It ignores the HUP sent when the terminal closes.' },
+        { match: [['nohup', 'ignore HUP from the start'], ['disown', 'forget a job already running'], ['tmux', 'a session you can come back to'], ['kill -HUP', 'often means reload settings']] },
+        { out: 'echo "$(( 128 + 1 ))"', a: '129', w: ['1', '128', '143'], y: 'HUP is signal 1, so a job ended by a hang-up gives 129.' },
+        { tf: 'disown stops a job that is already running.', a: false, y: 'The job keeps running; the shell just forgets it, so it is not sent HUP.' },
+        { build: 'nohup ./sync.sh &', p: 'Start sync.sh in the background, safe from hang-ups' }
+      ] }
+    ] },
+    { t: 'The environment', d: 'Which variables a program can see, and why a child cannot change its parent.', lessons: [
+      { t: 'Shell and environment variables', s: [
+        { k: 'Two kinds of variable', x: ['A plain variable lives only in the shell that set it. An environment variable is also copied to every program the shell starts.', 'export turns a variable into an environment variable.'], c: 'x=1\nbash -c \'echo "[$x]"\'\nexport x\nbash -c \'echo "[$x]"\'', o: '[]\n[1]' },
+        { out: 'colour=red\nbash -c \'echo "colour=$colour"\'', a: 'colour=', w: ['colour=red', 'Nothing', 'colour=$colour'], y: 'colour was not exported, so the new bash does not see it.' },
+        { out: 'export colour=red\nbash -c \'echo "colour=$colour"\'', a: 'colour=red', w: ['colour=', 'red', 'Nothing'], y: 'export copies colour into the environment of every child.' },
+        { k: 'Names in capitals', x: ['By habit, environment variables have names in capitals: PATH, HOME, LANG, EDITOR. Programs read them for settings.', 'Keep your own script variables in small letters, so they never clash with these.'], c: 'export EDITOR=nano\ngit commit' },
+        { q: 'Why do git and crontab open nano after export EDITOR=nano?', a: 'They read EDITOR from the environment they were given', w: ['nano is the only editor', 'export starts nano', 'They read the shell\'s history'], y: 'Children see exported variables and use them as settings.' },
+        { k: 'Seeing the -x', x: ['declare -p shows -x for an exported variable. export -n takes the export away, keeping the value.'], c: 'export n=5\ndeclare -p n', o: 'declare -x n="5"' },
+        { fill: '___ API_URL="https://example.com"', p: 'Set API_URL so that programs started later can see it', a: 'export', w: ['local', 'readonly', 'declare -i'], y: 'export puts it in the environment.' },
+        { tf: 'A variable set without export is seen by the programs a script runs.', a: false, y: 'Only exported variables are copied to children.' },
+        { bug: ['DB_HOST=localhost', 'python3 app.py', '# app.py reads DB_HOST and finds nothing'], a: 0, y: 'DB_HOST is not exported, so python3 cannot see it. Write export DB_HOST=localhost.' },
+        { q: 'Which environment variable lists the folders searched for programs?', a: 'PATH', w: ['HOME', 'PWD', 'SHELL'], y: 'Programs started by the shell inherit PATH too.' },
+        { out: 'export n=1\nn=2\nbash -c \'echo "$n"\'', a: '2', w: ['1', 'Nothing', 'n'], y: 'n stays exported, and the child gets a copy of its value now, 2.' },
+        { build: 'export PATH="$HOME/.local/bin:$PATH"', p: 'Put ~/.local/bin at the front of PATH, for this shell and its children' }
+      ] },
+      { t: 'For one command only', s: [
+        { k: 'NAME=value cmd', x: ['A variable written just before a command is set in that command\'s environment only. The shell itself keeps its old value.'], c: 'y=5 bash -c \'echo "$y"\'\necho "[$y]"', o: '5\n[]' },
+        { out: 'GREETING=Hi bash -c \'echo "$GREETING Ada"\'', a: 'Hi Ada', w: [' Ada', 'GREETING Ada', 'Nothing'], y: 'GREETING is set for that one command.' },
+        { k: 'Real uses', x: ['This is often used to change how one command behaves. LC_ALL=C sort sorts by plain byte order, the same on every machine, with all capitals before small letters. TZ=UTC date shows UTC time.'], c: 'printf "b\\nA\\na\\n" | LC_ALL=C sort', o: 'A\na\nb' },
+        { out: 'printf "b\\nB\\na\\n" | LC_ALL=C sort', a: 'B\na\nb', w: ['a\nb\nB', 'a\nB\nb', 'b\nB\na'], y: 'In byte order every capital comes before every small letter.' },
+        { q: 'Why might a script write LC_ALL=C sort instead of plain sort?', a: 'So the order is the same whatever language the machine is set to', w: ['C makes sort read C files', 'It sorts numbers by value', 'It removes repeated lines'], y: 'The sort order of plain sort depends on the locale settings.' },
+        { k: 'Looking at the environment', x: ['env with no arguments lists the whole environment. printenv NAME prints one variable. env -i cmd runs cmd with an empty environment, a good test of what a script really needs.'], c: 'env | sort | head -n 3\nprintenv HOME\nenv -i /bin/bash --norc' },
+        { fill: '___=UTC date', p: 'Run date with the time zone set to UTC for that one command', a: 'TZ', w: ['LANG', 'export TZ', 'ZONE'], y: 'TZ sets the time zone a program uses.' },
+        { tf: 'After DEBUG=1 ./run.sh, the shell\'s own DEBUG is still 1.', a: false, y: 'The value was only set for run.sh.' },
+        { match: [['VAR=x cmd', 'set for one command'], ['export VAR', 'set for all later children'], ['env', 'list the environment'], ['env -i', 'run with an empty environment']] },
+        { out: 'x=1\nx=2 bash -c \'echo "$x"\'\necho "$x"', a: '2\n1', w: ['2\n2', '1\n1', '1\n2'], y: 'The child sees 2 for that one command; the shell keeps 1.' },
+        { q: 'Which command prints just the value of the environment variable LANG?', a: 'printenv LANG', w: ['env -i LANG', 'export LANG', 'echo LANG'], y: 'printenv NAME prints one variable from the environment.' },
+        { build: 'LC_ALL=C sort -u names.txt', p: 'Sort names.txt in plain byte order, dropping repeats, changing LC_ALL for this command only' }
+      ] },
+      { t: 'A child cannot change its parent', s: [
+        { k: 'Copies, not links', x: ['A child gets a copy of its parent\'s environment. Whatever it changes, its parent never sees. Only its output and exit status come back.'], c: '# s.sh holds the lines: v=changed\nv=orig\nbash s.sh\necho "$v"', o: 'orig' },
+        { out: '# s.sh holds the lines: export v=new\nv=old\nbash s.sh\necho "$v"', a: 'old', w: ['new', 'Nothing', 'v'], y: 'export in the child only affects the child and its own children.' },
+        { k: 'cd in a script', x: ['A script that runs cd changes its own folder, not yours. When it ends, your terminal is still where it was. The same is true for a subshell made by ( ).'], c: '# go.sh holds the lines: cd /tmp\npwd > before.txt\nbash go.sh\npwd > after.txt\ndiff -q before.txt after.txt && echo "same folder"', o: 'same folder' },
+        { q: 'You write a script that cd\'s to your project. After running it, you are still in the old folder. Why?', a: 'The script ran as a child, and its cd ended with it', w: ['cd only works in functions', 'The script needs chmod +x', 'cd needs export'], y: 'A child cannot change the parent\'s folder.' },
+        { k: 'What comes back', x: ['To hand results back, a child prints them for $( ) to catch, writes a file, or sets its exit status.'], c: '# get.sh holds the lines: echo 42\nn=$(bash get.sh)\necho "got $n"', o: 'got 42' },
+        { out: '# check.sh holds the lines: exit 4\nbash check.sh\necho "$?"', a: '4', w: ['0', '1', 'check.sh'], y: 'The exit status is one thing a child does pass back.' },
+        { fill: 'result=___', p: 'Catch what calc.sh prints in result', a: '$(bash calc.sh)', w: ['bash calc.sh', '$calc.sh', '$((bash calc.sh))'], y: '$( ) catches the child\'s output.' },
+        { tf: 'A child process can set a variable in the shell that started it.', a: false, y: 'It only changes its own copy.' },
+        { bug: ['# set_env.sh sets API_KEY for this terminal', 'bash set_env.sh', 'echo "$API_KEY"'], a: 1, y: 'Running it as a child cannot set anything here. It must be sourced: source set_env.sh.' },
+        { q: 'Which three things can a child hand back to its parent?', a: 'Its output, files it writes and its exit status', w: ['Its variables, its folder and its aliases', 'Its exports and its traps', 'Nothing at all'], y: 'Everything else the child changes dies with it.' },
+        { match: [['$( )', 'catch the output'], ['$?', 'the exit status'], ['a file', 'results that last'], ['source', 'run in this shell instead']] },
+        { build: 'count=$(bash count.sh notes.txt)', p: 'Run count.sh on notes.txt and keep what it prints in count' }
+      ] },
+      { t: 'Source or run?', s: [
+        { k: 'Two ways to use a file', x: ['bash file.sh runs it as a child: nothing it sets comes back. source file.sh runs its lines in the current shell: its variables, functions and cd all stay.', 'Settings files and libraries are sourced. Tools are run.'], c: '# s.sh holds the lines: v=changed\nv=orig\nsource s.sh\necho "$v"', o: 'changed' },
+        { out: '# vars.sh holds the lines: name=Ada\nsource vars.sh\necho "Hi $name"', a: 'Hi Ada', w: ['Hi ', 'Hi $name', 'Nothing'], y: 'Sourcing runs the line in this shell, so name stays set.' },
+        { k: 'Which way was I started?', x: ['BASH_SOURCE[0] is the path of the file being read, while $0 is the script that was run. They are equal only when the file was run, not sourced.'], c: '# lib.sh holds the lines: [[ ${BASH_SOURCE[0]} == "$0" ]] && echo "run" || echo "sourced"\nbash lib.sh\nsource lib.sh', o: 'run\nsourced' },
+        { k: 'A file that is both', x: ['A common pattern: put main "$@" behind that test. Running the file does the job; sourcing it, say from a test file, only loads the functions.'], c: 'main() {\n  echo "working"\n}\nif [[ ${BASH_SOURCE[0]} == "$0" ]]; then\n  main "$@"\nfi' },
+        { out: '# tool.sh holds the lines: greet() { echo "Hi $1"; }, [[ ${BASH_SOURCE[0]} == "$0" ]] && greet Sam\nsource tool.sh\ngreet Ada', a: 'Hi Ada', w: ['Hi Sam\nHi Ada', 'Hi Sam', 'Nothing'], y: 'Sourced, the test is false, so only the later greet Ada prints.' },
+        { q: 'Why would a test file source a script rather than run it?', a: 'To load its functions and test them one by one, without running main', w: ['Sourcing is faster', 'Tests cannot run scripts', 'Sourcing checks the syntax only'], y: 'With the BASH_SOURCE guard, sourcing only defines the functions.' },
+        { fill: 'if [[ ${BASH_SOURCE[0]} == ___ ]]; then\n  main "$@"\nfi', p: 'Run main only when the file is run, not sourced', a: '"$0"', w: ['"$1"', '"$$"', '"$#"'], y: '$0 is the running script; it matches only when this file was run.' },
+        { tf: 'source tool.sh and bash tool.sh do the same thing.', a: false, y: 'source runs it in this shell; bash runs it as a child.' },
+        { match: [['source file', 'run in this shell'], ['bash file', 'run as a child'], ['BASH_SOURCE[0]', 'the file being read'], ['$0', 'the script that was run']] },
+        { out: '# s.sh holds the lines: cd /\nsource s.sh\npwd', a: '/', w: ['The folder you started in', 's.sh', 'Nothing'], y: 'Sourced, the cd runs in this shell, so the folder really changes.' },
+        { q: 'Which kind of file is usually sourced?', a: 'A file of settings or functions', w: ['A long-running backup tool', 'A script run by cron', 'Any file ending in .sh'], y: 'Sourcing is for loading things into the current shell.' },
+        { type: '[[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"', p: 'Type the line that calls main with all arguments only when the file is run, not sourced' }
+      ] }
+    ] },
+    { t: 'Running things in parallel', d: 'Do many jobs at once, safely.', lessons: [
+      { t: 'Many jobs at once', s: [
+        { k: 'A loop of background jobs', x: ['Put & inside a loop and every round starts a job at once. One wait after the loop holds until all of them are done.', 'This helps when each job is slow and the jobs do not depend on each other.'], c: 'for f in *.log; do\n  gzip "$f" &\ndone\nwait\necho "all done"' },
+        { q: 'Each of 4 files takes 10 seconds to compress, and the machine has 4 cores. Roughly how long does the loop with & take?', a: 'About 10 seconds', w: ['About 40 seconds', 'About 1 second', 'About 4 seconds'], y: 'All four run side by side, one per core.' },
+        { k: 'One file each', x: ['Jobs that print to the screen at once can mix their lines. Give each job its own output file, then put the results together after wait.'], c: 'for n in 1 2 3; do\n  echo "$n" > "out_$n.txt" &\ndone\nwait\ncat out_*.txt', o: '1\n2\n3' },
+        { out: 'for w in cat dog; do\n  echo "$w!" > "$w.out" &\ndone\nwait\ncat cat.out dog.out', a: 'cat!\ndog!', w: ['dog!\ncat!', 'cat!', 'Nothing'], y: 'Whatever order the jobs finished in, cat reads the files in the order given.' },
+        { bug: ['for f in *.csv; do', '  convert "$f" &', 'done', 'cat *.json > all.json'], a: 3, y: 'There is no wait, so cat runs before the jobs have finished. Put wait after the loop.' },
+        { q: 'When is running jobs in parallel no help?', a: 'When each job needs the result of the one before', w: ['When each job is slow', 'When there are many files', 'When the machine has many cores'], y: 'Jobs that depend on each other must run in order.' },
+        { k: 'A function as a job', x: ['A whole function can go in the background, just like a command. The function runs in a subshell, so variables it sets do not come back.'], c: 'process() {\n  echo "done $1" > "$1.done"\n}\nfor f in a b; do process "$f" & done\nwait\ncat a.done b.done', o: 'done a\ndone b' },
+        { fill: 'for h in web1 web2; do\n  check "$h" &\ndone\n___', p: 'Hold until every check has finished', a: 'wait', w: ['sleep', 'fg', 'jobs'], y: 'wait with no arguments waits for every background job.' },
+        { tf: 'A variable set by a background function is seen by the script afterwards.', a: false, y: 'The function ran in a subshell, so its variables are lost.' },
+        { out: 'for n in 1 2; do\n  echo "job $n" > "j$n.txt" &\ndone\nwait\ncat j*.txt | wc -l', a: '2', w: ['1', '0', 'job 1\njob 2'], y: 'Both jobs finished before wait returned, so there are two lines.' },
+        { build: 'for f in *.png; do optimise "$f" & done', p: 'Start optimise on every .png file, all at once' }
+      ] },
+      { t: 'Collecting each status', s: [
+        { k: 'Keep every PID', x: ['Add $! to an array after starting each job. Later, wait for each PID and count the failures.'], c: 'pids=()\nfor n in 0 1 0; do (exit "$n") & pids+=("$!"); done\nfails=0\nfor p in "${pids[@]}"; do\n  wait "$p" || fails=$(( fails + 1 ))\ndone\necho "$fails failed"', o: '1 failed' },
+        { out: 'pids=()\nfor n in 1 2 0; do (exit "$n") & pids+=("$!"); done\nfails=0\nfor p in "${pids[@]}"; do\n  wait "$p" || fails=$(( fails + 1 ))\ndone\necho "$fails"', a: '2', w: ['1', '3', '0'], y: 'Two of the three jobs ended with a status other than 0.' },
+        { k: 'Which one failed?', x: ['A map from PID to name lets the message say which job failed.'], c: 'declare -A job_of\nfor h in web1 web2; do\n  ping -c 1 "$h" > /dev/null &\n  job_of[$!]=$h\ndone\nfor p in "${!job_of[@]}"; do\n  wait "$p" || echo "${job_of[$p]} is down"\ndone' },
+        { q: 'Why store $! straight after each job starts?', a: 'The next & replaces it with the new job\'s PID', w: ['$! is cleared by wait', '$! only works once', 'It makes the jobs run faster'], y: '$! only holds the most recent background job.' },
+        { k: 'A status for the whole script', x: ['End with a status that says whether every job worked, so whatever ran the script can tell.'], c: 'exit $(( fails > 0 ))' },
+        { out: 'fails=3\necho "$(( fails > 0 ))"', a: '1', w: ['3', '0', 'true'], y: 'A test inside $(( )) gives 1 when true and 0 when false.' },
+        { fill: 'job &\npids+=(___)', p: 'Add the new job\'s PID to the array', a: '"$!"', w: ['"$$"', '"$?"', '"$#"'], y: '$! is the PID of the job just started.' },
+        { tf: 'Waiting for each PID in turn still lets the jobs run at the same time.', a: true, y: 'They were all started first; the waits only collect their results.' },
+        { bug: ['for f in *.txt; do', '  check "$f" &', 'done', 'wait "$!" || echo "a check failed"'], a: 3, y: 'This only waits for the last job. Keep every PID and wait for each.' },
+        { q: 'Why write fails=$(( fails + 1 )) and not (( fails++ )) here?', a: '(( fails++ )) fails when fails is 0, which would stop a set -e script', w: ['(( )) cannot add', 'fails++ adds 2', 'It is only a matter of taste'], y: 'The old value 0 makes (( )) return a failure status.' },
+        { build: 'wait "$p" || fails=$(( fails + 1 ))', p: 'Wait for the job in p and add 1 to fails if it failed' }
+      ] },
+      { t: 'xargs -P', s: [
+        { k: 'Parallel xargs', x: ['xargs -P 4 runs up to 4 commands at the same time. With -n 1, each command gets one item. It is the simplest way to work through a long list in parallel.'], c: 'find . -name "*.log" -print0 | xargs -0 -P 4 -n 1 gzip' },
+        { q: 'What does -P 4 tell xargs?', a: 'Run up to 4 commands at the same time', w: ['Give each command 4 items', 'Retry 4 times', 'Stop after 4 items'], y: '-P sets how many run in parallel; -n sets items per command.' },
+        { k: 'Order is not kept', x: ['With -P, results come back in whatever order the jobs finish. Sort them, or write each to its own file, if order matters.'], c: 'printf "%s\\n" c a b | xargs -P 3 -n 1 echo | sort', o: 'a\nb\nc' },
+        { out: 'printf "%s\\n" 3 1 2 | xargs -P 2 -n 1 echo | sort -n', a: '1\n2\n3', w: ['3\n1\n2', '1 2 3', '3\n2\n1'], y: 'Whatever order the jobs ran in, sort -n puts the lines in order.' },
+        { k: 'How many at once?', x: ['nproc prints the number of processor cores. -P "$(nproc)" uses them all for work that keeps the processor busy. For network work, more than that can help.', 'nproc is a GNU tool found on Linux. On a Mac, sysctl -n hw.ncpu prints the same number.'], c: 'xargs -0 -P "$(nproc)" -n 1 ./resize.sh' },
+        { q: 'What does xargs -P 0 do?', a: 'Runs as many at once as it can', w: ['Runs nothing', 'Runs one at a time', 'Uses the number of cores'], y: '0 means no limit, which can swamp the machine.' },
+        { k: 'Running a function', x: ['xargs runs programs, not your functions. Export the function with export -f, then have xargs run bash -c with it.', 'The word after the bash -c text fills $0, so _ is a placeholder and each name arrives as $1.'], c: 'shrink() { convert "$1" -resize 50% "small_$1"; }\nexport -f shrink\nprintf "%s\\0" *.jpg | xargs -0 -P 4 -I {} bash -c \'shrink "$1"\' _ {}' },
+        { fill: 'xargs -0 ___ 8 -n 1 ./fetch.sh', p: 'Run up to 8 fetches at the same time', a: '-P', w: ['-n', '-I', '-0'], y: '-P sets the number of parallel jobs.' },
+        { tf: 'xargs -P keeps the output in the same order as the input.', a: false, y: 'Jobs finish in any order, so their output can too.' },
+        { match: [['-P 4', 'four at a time'], ['-n 1', 'one item per command'], ['-0', 'items split by null characters'], ['nproc', 'number of cores']] },
+        { q: 'Why add -print0 to find and -0 to xargs when running jobs in parallel?', a: 'So names with spaces arrive whole', w: ['So the jobs run faster', 'So the output stays in order', 'So xargs runs one at a time'], y: 'Null characters are the only safe separator for any file name.' },
+        { build: 'xargs -0 -P "$(nproc)" -n 1 gzip', p: 'Compress the null-separated names from input, one per gzip, as many at once as there are cores' }
+      ] },
+      { t: 'Limits and races', s: [
+        { k: 'A limit by hand', x: ['A loop with & starts every job at once, which can swamp the machine. jobs -rp lists the PIDs of running jobs. When there are enough, wait -n for one to finish.'], c: 'max=4\nfor f in *.wav; do\n  while (( $(jobs -rp | wc -l) >= max )); do\n    wait -n\n  done\n  encode "$f" &\ndone\nwait' },
+        { q: 'In the loop above, what does wait -n do?', a: 'Waits until one running job finishes, making room for the next', w: ['Waits for all jobs', 'Stops the loop', 'Kills the oldest job'], y: 'Then fewer than max are running, and the loop starts another.' },
+        { k: 'Races', x: ['When two jobs read and change the same thing, the result depends on which gets there first. This is a race. Two jobs adding 1 to a number in a file can both read 5 and both write 6, losing one.'], c: 'n=$(cat count.txt)\necho $(( n + 1 )) > count.txt' },
+        { q: 'Two jobs run the two lines above at the same moment, with 5 in count.txt. What can the file end up holding?', a: '6, because both read 5 before either wrote', w: ['Always 7', 'Always 5', '11'], y: 'Each job read the old value, so one update is lost.' },
+        { k: 'Locks with flock', x: ['flock lets only one process at a time hold a lock file. flock lockfile cmd runs cmd while holding it; others wait, or with -n give up at once. It comes with Linux, but not with a Mac.', 'A whole script can take a lock on a spare stream with exec.'], c: 'exec 9> /tmp/report.lock\nflock -n 9 || { echo "already running" >&2; exit 1; }\n# only one copy gets past this point' },
+        { q: 'What does flock -n 9 do if another process holds the lock?', a: 'Fails at once instead of waiting', w: ['Waits until the lock is free', 'Breaks the other lock', 'Deletes the lock file'], y: '-n means no waiting.' },
+        { fill: 'flock /tmp/count.lock ___ \'n=$(cat c.txt); echo $(( n + 1 )) > c.txt\'', p: 'Run the update under the lock, with bash', a: 'bash -c', w: ['-n', 'wait', 'source'], y: 'flock lockfile command runs the command while holding the lock.' },
+        { tf: 'Appending short lines with >> from several jobs can still mix up the order of lines.', a: true, y: 'Lines arrive in whatever order the jobs write them.' },
+        { bug: ['for f in *.txt; do', '  wc -l < "$f" >> total.txt &', 'done', 'wait', 'head -n 1 total.txt'], a: 4, y: 'The lines in total.txt arrive in any order, so the first line is not the first file\'s count.' },
+        { match: [['jobs -rp', 'PIDs of running jobs'], ['wait -n', 'wait for the next to finish'], ['flock', 'one at a time'], ['race', 'result depends on timing']] },
+        { build: 'flock -n 9 || exit 1', p: 'Stop the script if another copy already holds the lock on stream 9' }
+      ] }
+    ] },
+    { t: 'Measuring and speeding up', d: 'Find what is slow, then make it fast.', lessons: [
+      { t: 'time', s: [
+        { k: 'Timing a command', x: ['time in front of a command prints how long it took, after it finishes. It works on a whole pipe too. The times go to stderr.'], c: 'time sleep 1\n# real    0m1.003s\n# user    0m0.001s\n# sys     0m0.002s' },
+        { k: 'real, user and sys', x: ['real is wall clock time, as on a stopwatch. user is the time the processor spent running the program itself. sys is time spent in the system on its behalf, such as reading files.'], c: 'time grep -c ERROR big.log' },
+        { q: 'time sleep 2 shows real 2.0s and user 0.0s. Why is user so small?', a: 'sleep waits without using the processor', w: ['The clock is broken', 'user only counts after 2 seconds', 'sleep runs on another machine'], y: 'real counts waiting; user counts only work done.' },
+        { q: 'A download shows real 30s, user 0.2s, sys 0.1s. Where did the time go?', a: 'Waiting, here for the network', w: ['Running Bash code', 'Sorting the data', 'Writing to the screen'], y: 'When real is far bigger than user plus sys, the program was waiting.' },
+        { k: 'More than one core', x: ['user plus sys can be more than real. That means the work was spread across several cores at once, as with xargs -P.', 'TIMEFORMAT changes what time prints; TIMEFORMAT=%R shows only real, in seconds.'], c: 'TIMEFORMAT=%R\ntime sort big.txt > /dev/null' },
+        { tf: 'If user plus sys is bigger than real, the work ran on several cores.', a: true, y: 'Several cores add processor time faster than the clock moves.' },
+        { fill: '___ ./backup.sh', p: 'Show how long backup.sh takes', a: 'time', w: ['wait', 'timeout', 'date'], y: 'time prints real, user and sys when the command ends.' },
+        { match: [['real', 'stopwatch time'], ['user', 'processor time in the program'], ['sys', 'processor time in the system'], ['TIMEFORMAT', 'what time prints']] },
+        { bug: ['# save the timing in t.txt', 'time ls > t.txt'], a: 1, y: 'time writes to stderr, and only the output of ls goes to t.txt. Group it: { time ls; } 2> t.txt.' },
+        { q: 'Where does time print its report?', a: 'To stderr', w: ['To stdout', 'Into a file called time.log', 'Nowhere, unless asked'], y: 'That keeps the timing out of the command\'s real output.' },
+        { build: '{ time ./build.sh; } 2> timing.txt', p: 'Time build.sh and save the timing lines in timing.txt' }
+      ] },
+      { t: 'Measure before changing', s: [
+        { k: 'Guesses are often wrong', x: ['The slow part of a script is rarely where you expect. Time the whole thing, then time each step, and only change the step that takes the time.'], c: '{ time step_one; } 2>> times.txt\n{ time step_two; } 2>> times.txt' },
+        { q: 'A script takes 60 seconds. Step A takes 2 and step B takes 55. Which is worth speeding up?', a: 'Step B', w: ['Step A', 'Both equally', 'Neither'], y: 'Even making A instant saves only 2 seconds.' },
+        { k: 'Timing inside a script: SECONDS', x: ['SECONDS counts whole seconds since the shell started. Set it to 0, do the work, then read it. It is handy for a timing line in a log.'], c: 'SECONDS=0\necho "$SECONDS"', o: '0' },
+        { out: 'SECONDS=100\necho "$SECONDS"', a: '100', w: ['0', 'SECONDS', '1'], y: 'It carries on counting from the value you set, and no time has passed yet.' },
+        { k: 'Fair tests', x: ['Run each version more than once: the first run is often slower while files are read from disk. Use the same input each time. hyperfine is a popular tool that does the repeating and the sums for you.'], c: 'hyperfine \'./old.sh data.txt\' \'./new.sh data.txt\'' },
+        { q: 'Why is the first run of a script often slower than the second?', a: 'The files it reads are not yet held in memory', w: ['Bash learns the script', 'The clock starts late', 'The script is compiled the first time'], y: 'After the first read, the system keeps the files in memory.' },
+        { fill: 'SECONDS=0\nimport_data\necho "took ___ seconds"', p: 'Print how many seconds import_data took', a: '$SECONDS', w: ['$?', '$!', '$(time)'], y: 'SECONDS has counted up since it was set to 0.' },
+        { tf: 'A change that looks faster should be timed before and after.', a: true, y: 'Only a measurement shows whether it really helped.' },
+        { bug: ['start=$SECONDS', 'long_job', 'echo "took $(( start - SECONDS ))s"'], a: 2, y: 'The sum is the wrong way round: it should be SECONDS - start.' },
+        { out: 'SECONDS=0\nstart=$SECONDS\nSECONDS=50\necho "$(( SECONDS - start ))"', a: '50', w: ['0', '-50', 'start'], y: 'start was 0, and SECONDS was then set to 50.' },
+        { build: 'echo "took $(( SECONDS - start ))s" >&2', p: 'Print to stderr how many seconds passed since start' }
+      ] },
+      { t: 'Fewer programs in loops', s: [
+        { k: 'Starting a program costs time', x: ['Every program you run, and every $( ), starts a new process. Once is nothing, but in a loop of 10000 rounds it can take far longer than the work.', 'Builtins and ${ } forms start nothing.'], c: 'for f in *.txt; do\n  name=$(basename "$f" .txt)\ndone' },
+        { k: 'Builtin swaps', x: ['${f##*/} does the job of basename, which gives the name at the end of a path. ${f%/*} does the job of dirname, which gives the folder part. $(( )) does the job of expr. [[ ]] tests text without starting grep.'], c: 'f=/home/ada/notes.txt\nname=${f##*/}\necho "${name%.txt}"', o: 'notes' },
+        { out: 'f=/var/log/app.log\necho "${f%/*}"', a: '/var/log', w: ['app.log', '/var/log/', '/var'], y: '%/* cuts the last slash and the name, like dirname.' },
+        { out: 'line="ERROR disk full"\n[[ $line == ERROR* ]] && echo "error line"', a: 'error line', w: ['Nothing', 'ERROR', 'ERROR disk full'], y: 'The pattern test needs no grep.' },
+        { q: 'Which is faster inside a loop of 10000 rounds?', a: 'n=$(( n + 1 ))', w: ['n=$(expr $n + 1)', 'n=$(echo "$n + 1" | bc)', 'They are the same'], y: '$(( )) is done inside Bash; the others start programs every round.' },
+        { k: 'printf -v, not $( )', x: ['name=$(printf ...) starts a subshell. printf -v name ... does not.'], c: 'printf -v id "%04d" 42\necho "$id"', o: '0042' },
+        { fill: 'name=___', p: 'Get the file name from the path in p without starting a program', a: '${p##*/}', w: ['$(basename "$p")', '${p%/*}', '${p#*/}'], y: '##*/ cuts everything up to the last slash.' },
+        { tf: 'Each $( ) in a loop starts a new process every round.', a: true, y: 'That is why builtin forms are faster in long loops.' },
+        { bug: ['while read -r f; do', '  ext=$(echo "$f" | cut -d. -f2)', '  echo "$ext"', 'done < files.txt'], a: 1, y: 'This starts new processes for every line. A builtin form such as ${f#*.} starts none.' },
+        { out: 'f=report.tar.gz\necho "${f%%.*}"', a: 'report', w: ['report.tar', 'gz', 'tar.gz'], y: '%%.* cuts from the first dot to the end, with no program started.' },
+        { build: 'name=${f##*/}', p: 'Store the file name part of the path in f in name, without starting a program' }
+      ] },
+      { t: 'One awk, not a loop', s: [
+        { k: 'Let one program do the loop', x: ['A Bash loop that runs cut, grep or awk on every line starts thousands of processes. One awk or grep over the whole file starts one.'], c: '# slow: one cut per line\nwhile read -r line; do\n  cut -d" " -f2 <<< "$line"\ndone < data.txt\n# fast: one awk\nawk \'{print $2}\' data.txt' },
+        { out: '# data.txt holds the lines: Ada 12, Sam 9\nawk \'{print $2}\' data.txt', a: '12\n9', w: ['Ada\nSam', 'Ada 12\nSam 9', '21'], y: 'One awk prints the second field of every line.' },
+        { k: 'Sums in awk', x: ['Totals are much faster in a single awk than in a while read loop with $(( )).'], c: '# sizes.txt holds the lines: a 10, b 20, c 5\nawk \'{t += $2} END {print t}\' sizes.txt', o: '35' },
+        { out: '# sizes.txt holds the lines: a 10, b 20, c 5\nawk \'$2 > 8 {n++} END {print n}\' sizes.txt', a: '2', w: ['3', '30', '1'], y: '10 and 20 are more than 8, so n reaches 2.' },
+        { k: 'Fewer stages', x: ['grep -c counts by itself, so grep | wc -l is one program too many. grep pattern file needs no cat in front.'], c: '# log.txt holds the lines: ERROR a, INFO b, ERROR c\ngrep -c ERROR log.txt', o: '2' },
+        { q: 'Which line does the same as cat log.txt | grep ERROR | wc -l with one program?', a: 'grep -c ERROR log.txt', w: ['grep ERROR | wc -l', 'wc -l ERROR log.txt', 'cat -c ERROR log.txt'], y: 'grep reads the file and counts on its own.' },
+        { fill: 'awk \'{t += $3} ___ {print t}\' sales.txt', p: 'Print the total once, after all lines', a: 'END', w: ['BEGIN', 'DONE', 'NR'], y: 'END runs after the last line.' },
+        { tf: 'A while read loop is usually faster than awk for large files.', a: false, y: 'awk does the loop inside one process.' },
+        { bug: ['total=0', 'while read -r name n; do', '  total=$(echo "$total + $n" | bc)', 'done < big.txt'], a: 2, y: 'Two programs per line. Use $(( total + n )) or one awk.' },
+        { match: [['grep -c', 'count matching lines'], ['awk END', 'act once at the end'], ['while read', 'slow for big files'], ['cat file | grep', 'one program too many']] },
+        { build: 'awk \'{t += $2} END {print t}\' sizes.txt', p: 'Add up the second field of sizes.txt with one awk' }
+      ] },
+      { t: 'timeout', s: [
+        { k: 'A time limit', x: ['timeout 5 cmd runs cmd and stops it with TERM if it is still running after 5 seconds. You can write 30s, 5m or 2h too.', 'If the time ran out, the status is 124.', 'timeout is a GNU tool found on Linux. On a Mac, install GNU coreutils, where it is called gtimeout.'], c: 'timeout 1 sleep 3\necho "$?"', o: '124' },
+        { out: 'timeout 5 true\necho "$?"', a: '0', w: ['124', '5', '1'], y: 'true finishes in time, so timeout passes on its status, 0.' },
+        { q: 'A cron job sometimes hangs for ever on a network call. What helps most?', a: 'Running the call under timeout', w: ['Adding set -x', 'Running it with nohup', 'Running it with &'], y: 'timeout puts an upper limit on how long it can take.' },
+        { k: 'Stubborn programs', x: ['Some programs ignore TERM. timeout -k 10 60 cmd sends TERM after 60 seconds, and KILL 10 seconds later if it is still there.'], c: 'timeout -k 10s 5m ./sync.sh' },
+        { k: 'Checking for 124', x: ['Check the status to tell a time-out apart from a normal failure.'], c: 'timeout 30 ./fetch.sh\ncase $? in\n  0) echo "ok" ;;\n  124) echo "timed out" ;;\n  *) echo "failed" ;;\nesac' },
+        { out: 'timeout 1 sleep 3\ncase $? in\n  0) echo "ok" ;;\n  124) echo "timed out" ;;\n  *) echo "failed" ;;\nesac', a: 'timed out', w: ['ok', 'failed', '124'], y: 'sleep 3 is cut off after 1 second, so the status is 124.' },
+        { fill: 'timeout ___ ./check.sh', p: 'Allow check.sh at most two minutes', a: '2m', w: ['2', '120m', '-2m'], y: 'm means minutes; a plain number means seconds.' },
+        { tf: 'timeout gives status 124 when the time runs out.', a: true, y: '124 means the command was stopped for taking too long.' },
+        { match: [['124', 'time ran out'], ['-k 10s', 'KILL if still there 10s later'], ['5m', 'five minutes'], ['30', 'thirty seconds']] },
+        { q: 'Which signal does timeout send first when time runs out?', a: 'TERM', w: ['KILL', 'INT', 'HUP'], y: 'TERM gives the program a chance to tidy up; -k adds KILL later.' },
+        { build: 'timeout 30s ./fetch.sh "$url"', p: 'Run fetch.sh on the address in url, giving up after 30 seconds' }
+      ] }
+    ] }
+  ]
+});

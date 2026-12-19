@@ -45,7 +45,7 @@
   const tidy = (S) => {
     for (const id of Object.keys(S.courses || {})) {
       const c = S.courses[id]; if (!c || typeof c !== 'object') { delete S.courses[id]; continue; }
-      for (const m of ['done', 'legend', 'chests']) {
+      for (const m of ['done', 'legend', 'chests', 'part']) {
         if (!c[m] || typeof c[m] !== 'object') c[m] = {};
         for (const k of Object.keys(c[m])) if (m === 'chests' ? !/^u\d+$/.test(k) : !/^\d+:\d+$/.test(k)) delete c[m][k];
       }
@@ -107,7 +107,7 @@
       const x = a.courses[id] || {}; const y = b.courses[id] || {};
       /* resetting one course starts a new epoch for that course: the newest reset wins for it */
       if (num(x.epoch) !== num(y.epoch)) { out.courses[id] = copy(num(x.epoch) > num(y.epoch) ? x : y); continue; }
-      out.courses[id] = { done: maxMap(x.done, y.done), legend: maxMap(x.legend, y.legend), chests: maxMap(x.chests, y.chests), xp: Math.max(num(x.xp), num(y.xp)), placed: x.placed || y.placed ? 1 : 0, epoch: num(x.epoch) };
+      out.courses[id] = { done: maxMap(x.done, y.done), part: maxMap(x.part, y.part), legend: maxMap(x.legend, y.legend), chests: maxMap(x.chests, y.chests), xp: Math.max(num(x.xp), num(y.xp)), placed: x.placed || y.placed ? 1 : 0, epoch: num(x.epoch) };
     }
     out.badges = {};
     for (const src of [b.badges, a.badges]) for (const k of Object.keys(src || {})) if (!out.badges[k] || later(out.badges[k], src[k])) out.badges[k] = src[k];
@@ -152,13 +152,13 @@
 
   K.cs = (id) => {
     const key = id || K.S.course;
-    if (!K.S.courses[key]) K.S.courses[key] = { done: {}, legend: {}, chests: {}, xp: 0, placed: 0, epoch: 0 };
+    if (!K.S.courses[key]) K.S.courses[key] = { done: {}, part: {}, legend: {}, chests: {}, xp: 0, placed: 0, epoch: 0 };
     return K.S.courses[key];
   };
   /* Erases one course's lessons, chests and placement. XP, streak, gems, badges and other courses stay. */
   K.resetCourse = (id) => {
     const S = K.S; if (!id) return;
-    S.courses[id] = { done: {}, legend: {}, chests: {}, xp: 0, placed: 0, epoch: K.now() };
+    S.courses[id] = { done: {}, part: {}, legend: {}, chests: {}, xp: 0, placed: 0, epoch: K.now() };
     S.mistakes = S.mistakes.filter((m) => m.cid !== id);
     K.save(true);
   };
@@ -386,7 +386,7 @@
     B('halfway', 'Halfway', 'Reach the middle of a course', 'map', anyCourse((id) => K.courseProgress(id) >= 0.5)),
     B('graduate', 'Finish Line', 'Finish a whole course', 'trophy', anyCourse((id) => K.courseDone(id))),
     B('placed', 'Head Start', 'Pass a placement check', 'arrow', (S) => st(S, 'placed') >= 1),
-    B('placedtop', 'Old Hand', 'Place straight into the last section', 'arrow', (S) => st(S, 'placed') >= 3),
+    B('placedtop', 'Old Hand', 'Place into section 4 or later', 'arrow', (S) => st(S, 'placed') >= 3),
     B('review', 'Looked Back', 'Pass a unit review', 'check', (S) => st(S, 'reviews') >= 1),
     B('legend', 'Gold Control', 'Make a lesson legendary', 'crown', (S) => S.stats.legend >= 1),
     B('chest', 'Lid Lifter', 'Open a unit chest', 'chest', (S) => S.stats.chests >= 1),
@@ -450,7 +450,7 @@
     B('giftin', 'Gift Received', 'Get a gift from a friend', 'gift', (S) => st(S, 'giftsIn') >= 1, 'Leagues and friends'),
     B('fstreak7', 'Week Together', 'Reach a 7-day streak with a friend', 'flame', (S) => st(S, 'fstreak') >= 7, 'Leagues and friends')
   ];
-  /* five more for every language: started, each of the first three sections, and the whole course */
+  /* more for every language: started, one for each section but the last, and the whole course */
   K.courseBadges = (id) => {
     const c = K.courses[id]; if (!c) return [];
     const list = [{ id: id + '-start', name: c.name + ' Starter', d: 'Finish a ' + c.name + ' lesson', cid: id, mark: '1', t: (S) => !!S.courses[id] && K.lessonsDone(id) >= 1, group: 'Languages' }];
@@ -483,7 +483,7 @@
     if (!K._lad) { K._lad = {}; LADDERS.concat(K.order.map((cid) => K.courseBadges(cid).map((b) => b.id))).forEach((l) => { l.forEach((x) => { K._lad[x] = l; }); }); }
     return K._lad[id] || null;
   };
-  K.tierOf = (b) => { if (b.special) return 6; if (b.cid) { const l = K.ladderOf(b.id); return l ? Math.min(5, l.indexOf(b.id) + 1) : 1; } return K.TIER[b.id] || 1; };
+  K.tierOf = (b) => { if (b.special) return 6; if (b.cid) { const l = K.ladderOf(b.id); return l && l.length > 1 ? 1 + Math.round(l.indexOf(b.id) * 4 / (l.length - 1)) : 1; } return K.TIER[b.id] || 1; };
   /* the highest level earned in a badge's ladder; the badge itself when it stands alone or nothing is earned */
   K.ladderTop = (id) => { const l = K.ladderOf(id); if (!l) return id; for (let i = l.length - 1; i >= 0; i--) if (K.S.badges[l[i]]) return l[i]; return id; };
   /* the badge wall: one entry per badge, a ladder shown once at the level reached (or its first level, locked) */
@@ -503,6 +503,15 @@
   K.checkBadges = () => {
     const S = K.S; if (!S.badges || typeof S.badges !== 'object') S.badges = {};
     const got = [];
+    /* courses grew from 4 sections to 12: a badge for a whole course or half of one, earned on the shorter course, is
+       put right. The old graduate badge becomes the section 4 badge it really was, keeping its date. */
+    const held = (id, test) => { let ok = true; try { ok = !!test(); } catch (e) { ok = true; } return !!S.badges[id] && !ok; };
+    Object.keys(K.courses).forEach((id) => {
+      if (K.courses[id].sections.length <= 4 || !held(id + '-done', () => K.courseDone(id))) return;
+      if (!S.badges[id + '-s4']) S.badges[id + '-s4'] = S.badges[id + '-done'];
+      delete S.badges[id + '-done'];
+    });
+    K.BADGES.forEach((b) => { if ((b.id === 'graduate' || b.id === 'halfway') && held(b.id, () => b.t(S))) delete S.badges[b.id]; });
     for (const b of K.allBadges()) {
       if (S.badges[b.id]) continue;
       let ok = false; try { ok = !!b.t(S); } catch (e) { ok = false; }

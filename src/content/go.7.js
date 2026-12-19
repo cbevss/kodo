@@ -1,0 +1,285 @@
+'use strict';
+K.section('go', {
+  t: 'Designing bigger code', d: 'Interfaces, composition, generics and how to lay out a real project.',
+  units: [
+    { t: 'Interfaces', d: 'Describe what a type can do, and write code that works with any type that can do it.', lessons: [
+      { t: 'What an interface is', s: [
+        { k: 'A list of methods', x: ['An interface is a type that lists methods. Shape says: anything with an Area method that returns an int.', 'Two fields of the same type can share a line, as in W, H int.'], c: 'type Shape interface {\n    Area() int\n}\n\ntype Rect struct {\n    W, H int\n}\n\nfunc (r Rect) Area() int { return r.W * r.H }' },
+        { k: 'No need to say so', x: ['Rect has an Area() int method, so Rect is a Shape. Go never asks you to write that down. Any type with the right methods fits, automatically.', 'A variable of type Shape can hold a Rect.'], c: 'var s Shape = Rect{W: 2, H: 3}\nfmt.Println(s.Area())', o: '6' },
+        { out: 'var s Shape = Rect{W: 4, H: 5}\nfmt.Println(s.Area())', a: '20', w: ['9', '45', '{4 5}'], y: 's holds a Rect, so Rect\'s Area runs: 4 times 5.' },
+        { q: 'What makes a type satisfy the Shape interface?', a: 'It has an Area() int method', w: ['It says implements Shape', 'It has a W field', 'It is a struct'], y: 'Having the listed methods is all it takes.' },
+        { tf: 'In Go you must write that a type implements an interface.', a: false, y: 'Go sees the methods and decides for itself.' },
+        { k: 'Another shape', x: ['Any other type with the method fits too. The Shape variable can hold either one.'], c: 'type Square struct {\n    Side int\n}\n\nfunc (s Square) Area() int { return s.Side * s.Side }\n\nvar sh Shape = Square{Side: 3}\nfmt.Println(sh.Area())', o: '9' },
+        { out: 'var s Shape = Square{Side: 2}\nfmt.Println(s.Area())\ns = Rect{W: 1, H: 7}\nfmt.Println(s.Area())', a: '4\n7', w: ['4\n4', '7\n4', '2\n7'], y: 's first holds a Square, then a Rect, and each uses its own Area.' },
+        { fill: 'type Labeler interface {\n    ___() string\n}\n\nfunc (p Pet) Label() string { return "Pet " + p.Name }', p: 'Make Pet satisfy Labeler', a: 'Label', w: ['Pet', 'Name', 'label'], y: 'The interface must list the method Pet has: Label() string.' },
+        { bug: ['type Shape interface {', '    Area() int', '}', 'type Circle struct{ R int }', 'func (c Circle) area() int { return 3 * c.R * c.R }', 'var s Shape = Circle{R: 2}'], a: 4, y: 'The method must be Area with a capital A to match the interface.' },
+        { match: [['interface', 'a list of methods'], ['Rect', 'a type that fits Shape'], ['s.Area()', 'calls the method of whatever s holds'], ['var s Shape', 'a variable that can hold any Shape']] },
+        { build: 'var s Shape = Rect{W: 2, H: 3}', p: 'Make a Shape variable s holding a Rect 2 wide and 3 high' }
+      ] },
+      { t: 'Using interfaces', s: [
+        { k: 'Functions that take an interface', x: ['A function that takes a Shape works with every type that fits, today\'s and tomorrow\'s.'], c: 'func describe(s Shape) string {\n    return fmt.Sprintf("area %d", s.Area())\n}\n\nfmt.Println(describe(Rect{W: 2, H: 3}))\nfmt.Println(describe(Square{Side: 4}))', o: 'area 6\narea 16' },
+        { out: 'fmt.Println(describe(Square{Side: 5}))', p: 'Using describe from the card, what does this print?', a: 'area 25', w: ['area 5', 'area 10', 'Square 25'], y: 'describe calls the Square\'s Area: 5 times 5.' },
+        { q: 'Why does describe take a Shape and not a Rect?', a: 'So it works with any type that has Area', w: ['Because Rect cannot be a parameter', 'To make it run faster', 'Because Shape is shorter'], y: 'An interface parameter accepts every type that fits.' },
+        { k: 'A slice of interface values', x: ['A []Shape can hold Rects and Squares side by side. Looping over it calls the right Area for each.'], c: 'shapes := []Shape{Rect{W: 2, H: 3}, Square{Side: 2}}\ntotal := 0\nfor _, s := range shapes {\n    total += s.Area()\n}\nfmt.Println(total)', o: '10' },
+        { out: 'shapes := []Shape{Square{Side: 1}, Square{Side: 3}, Rect{W: 2, H: 2}}\ntotal := 0\nfor _, s := range shapes {\n    total += s.Area()\n}\nfmt.Println(total)', a: '14', w: ['6', '10', '12'], y: '1 + 9 + 4 is 14.' },
+        { out: 'shapes := []Shape{Rect{W: 5, H: 1}, Square{Side: 2}}\nfor _, s := range shapes {\n    if s.Area() > 4 {\n        fmt.Println(s.Area())\n    }\n}', a: '5', w: ['5\n4', '4', 'Nothing'], y: 'The Rect has area 5. The Square has area 4, which is not more than 4.' },
+        { k: 'Adding a new type is easy', x: ['To support triangles, write a Triangle type with an Area method. describe and the loop work with it unchanged.', 'This is the main reason to use interfaces: new types slot in without editing old code.'] },
+        { tf: 'Adding a new Shape type means changing describe.', a: false, y: 'describe only needs Area, which the new type provides.' },
+        { fill: 'func largest(shapes []___) int {\n    best := 0\n    for _, s := range shapes {\n        best = max(best, s.Area())\n    }\n    return best\n}', a: 'Shape', w: ['Rect', 'Area', 'interface'], y: 'A []Shape can hold any mix of shapes.' },
+        { bug: ['func describe(s Shape) string {', '    return fmt.Sprintf("%d", s.Area())', '}', 'func main() {', '    fmt.Println(describe(5))', '}'], a: 4, y: '5 is an int, which has no Area method, so it is not a Shape.' },
+        { build: 'total += s.Area()', p: 'Add the area of the shape s to total' }
+      ] },
+      { t: 'The Stringer interface', s: [
+        { k: 'Choosing how a value prints', x: ['The fmt package has an interface called fmt.Stringer, with one method: String() string.', 'If your type has that method, Println and %v use it to print the value.'], c: 'func (p Pet) String() string {\n    return fmt.Sprintf("%s (%d)", p.Name, p.Age)\n}\n\nfmt.Println(Pet{Name: "Kodo", Age: 3})', o: 'Kodo (3)' },
+        { out: 'fmt.Println(Pet{Name: "Rex", Age: 5})', p: 'Pet has the String method from the card. What does this print?', a: 'Rex (5)', w: ['{Rex 5}', 'Rex 5', 'String'], y: 'Println sees the String method and prints what it returns.' },
+        { out: 'p := Pet{Name: "Zoe", Age: 1}\nfmt.Printf("Pet: %v\\n", p)', p: 'Pet has the String method from the card. What does this print?', a: 'Pet: Zoe (1)', w: ['Pet: {Zoe 1}', 'Pet: %v', 'Zoe (1)'], y: '%v uses String too.' },
+        { q: 'Which method must a type have to be a fmt.Stringer?', a: 'String() string', w: ['Print()', 'ToString() string', 'Format(string)'], y: 'fmt.Stringer lists exactly one method: String() string.' },
+        { k: 'Slices use it too', x: ['A slice of a Stringer type prints each value with its String method.'], c: 'pets := []Pet{{Name: "Kodo", Age: 3}, {Name: "Rex", Age: 5}}\nfmt.Println(pets)', o: '[Kodo (3) Rex (5)]' },
+        { out: 'pets := []Pet{{Name: "Mia", Age: 2}}\nfmt.Println(pets)', p: 'Pet has the String method from the card. What does this print?', a: '[Mia (2)]', w: ['[{Mia 2}]', 'Mia (2)', '[Mia 2]'], y: 'Each value in the slice is printed through String, inside square brackets.' },
+        { k: 'A type for money', x: ['String is handy for values stored one way and shown another. Here prices are kept in pence but shown in pounds.', 'type Pence int makes a new type, stored as an int, that can have methods. %02d prints at least two digits, adding a 0 in front if needed.'], c: 'type Pence int\n\nfunc (p Pence) String() string {\n    return fmt.Sprintf("£%d.%02d", p/100, p%100)\n}\n\nfmt.Println(Pence(1250))', o: '£12.50' },
+        { out: 'fmt.Println(Pence(305))', p: 'Using Pence from the card, what does this print?', a: '£3.05', w: ['£3.5', '£305', '£30.5'], y: '305 / 100 is 3 and 305 % 100 is 5, shown as 05 by %02d.' },
+        { tf: 'type Pence int makes a new type that is stored as an int and can have methods.', a: true, y: 'You can make new types from int, string and others, and give them methods.' },
+        { bug: ['func (p Pet) String() string {', '    return fmt.Sprintf("%v", p)', '}'], a: 1, y: '%v on p calls String again, which calls itself for ever. Print the fields instead.' },
+        { fill: 'func (t Team) ___() string {\n    return "Team " + t.Name\n}', p: 'Make Println show a Team using this method', a: 'String', w: ['Print', 'Name', 'Text'], y: 'A String() string method makes Team a fmt.Stringer.' },
+        { build: 'func (p Pet) String() string {', p: 'Start a String method on Pet with the receiver p' }
+      ] },
+      { t: 'Writers and readers', s: [
+        { k: 'io.Writer', x: ['The io package has one of Go\'s most used interfaces: io.Writer, anything with a Write method that takes bytes.', 'os.Stdout, an open file and a *strings.Builder are all io.Writers. fmt.Fprintln takes any io.Writer.'], c: 'type Writer interface {\n    Write(p []byte) (n int, err error)\n}' },
+        { k: 'Write anywhere', x: ['A function that takes an io.Writer does not care where the text goes. Pass os.Stdout to print, a file to save, or a builder to keep it.'], c: 'func report(w io.Writer, total int) {\n    fmt.Fprintf(w, "Total: %d\\n", total)\n}\n\nreport(os.Stdout, 42)', o: 'Total: 42' },
+        { out: 'var b strings.Builder\nreport(&b, 7)\nfmt.Println(len(b.String()))', p: 'Using report from the card, what does this print?', a: '9', w: ['8', '7', 'Total: 7'], y: '"Total: 7\\n" is 9 characters: the new line counts too.' },
+        { q: 'Why does report take an io.Writer instead of always printing?', a: 'So the caller chooses where the text goes', w: ['Because Println is slow', 'Writers are shorter to type', 'So it can only write to files'], y: 'Screen, file or builder: report works with all of them.' },
+        { tf: 'A *strings.Builder is an io.Writer.', a: true, y: 'It has a Write method that takes bytes.' },
+        { k: 'io.Reader', x: ['io.Reader is the other half: anything with a Read method that fills a slice of bytes.', 'os.Stdin, an open file and strings.NewReader are all io.Readers. bufio.NewScanner takes any io.Reader. That is why it worked with each of them.'] },
+        { q: 'Which of these is NOT an io.Reader?', a: 'A plain string such as "hi"', w: ['os.Stdin', 'strings.NewReader("hi")', 'A file from os.Open'], y: 'A string has no Read method. strings.NewReader wraps one so it can be read.' },
+        { k: 'Small interfaces', x: ['Go favours interfaces with one or two methods. They are easy to satisfy, so many types fit.', 'One-method interfaces are often named after the method plus er: Writer, Reader, Stringer.'] },
+        { q: 'What would a Go programmer probably name an interface with one method, Close()?', a: 'Closer', w: ['CloseInterface', 'IClose', 'Closable'], y: 'One-method interfaces are named with -er. io.Closer is a real one.' },
+        { fill: 'func save(w io.___, text string) {\n    fmt.Fprintln(w, text)\n}', a: 'Writer', w: ['Reader', 'File', 'Stdout'], y: 'save writes text, so it takes an io.Writer.' },
+        { match: [['io.Writer', 'somewhere to write'], ['io.Reader', 'something to read'], ['fmt.Stringer', 'a value that can describe itself'], ['os.Stdout', 'a Writer for the screen']] },
+        { build: 'func report(w io.Writer, total int) {', p: 'Start a function report that takes an io.Writer w and an int total' }
+      ] }
+    ] },
+    { t: 'Inside an interface', d: 'The empty interface, finding the type inside, and your own error types.', lessons: [
+      { t: 'any', s: [
+        { k: 'The empty interface', x: ['An interface with no methods, interface{}, is satisfied by every type. Its short name is any.', 'A variable of type any can hold a value of any type.'], c: 'var x any = 5\nfmt.Println(x)\nx = "hi"\nfmt.Println(x)', o: '5\nhi' },
+        { q: 'Which types satisfy any?', a: 'Every type', w: ['Only ints and strings', 'Only structs', 'No type'], y: 'any lists no methods, so every type has all of them.' },
+        { k: 'Println takes any', x: ['fmt.Println\'s parameters are of type any. That is how it prints numbers, strings and structs alike.'] },
+        { k: 'Seeing the type with %T', x: ['%T in Printf prints the type of the value inside. Types you make in package main show as main. and the name.'], c: 'var x any = 3\nfmt.Printf("%T\\n", x)\nx = Pet{Name: "Kodo"}\nfmt.Printf("%T\\n", x)', o: 'int\nmain.Pet' },
+        { out: 'fmt.Printf("%T\\n", "hello")', a: 'string', w: ['hello', 'any', 'main.string'], y: '%T prints the type, and "hello" is a string.' },
+        { out: 'fmt.Printf("%T %T\\n", 2.5, []int{1})', a: 'float64 []int', w: ['float []int', 'float64 slice', '2.5 [1]'], y: '2.5 is a float64, and []int{1} is a slice of ints.' },
+        { out: 'var x any\nfmt.Printf("%T\\n", x)', a: '<nil>', w: ['any', 'interface', 'nil'], y: 'x holds nothing yet, so %T shows <nil>.' },
+        { k: 'any hides the type', x: ['Because any could be anything, Go lets you do almost nothing with it directly. x + 1 does not compile when x is any.', 'Use real types where you can. Reach for any only when a value truly could be anything.'] },
+        { bug: ['var x any = 4', 'y := x + 1', 'fmt.Println(y)'], a: 1, y: 'x is an any, so Go does not know it holds an int. It cannot add 1.' },
+        { tf: 'any is another name for interface{}.', a: true, y: 'They mean exactly the same.' },
+        { fill: 'fmt.Printf("%___\\n", value)', p: 'Print the type of value', a: 'T', w: ['v', 'd', 's'], y: '%T prints the type.' },
+        { build: 'var x any = "hi"', p: 'Make x a variable of type any holding the string "hi"' }
+      ] },
+      { t: 'Type assertions', s: [
+        { k: 'Getting the value out', x: ['A type assertion takes the value out of an interface as a particular type: s.(Rect) gives the Rect inside s.', 'Then you can use things the interface does not list, such as the fields.'], c: 'var s Shape = Rect{W: 2, H: 3}\nr := s.(Rect)\nfmt.Println(r.W)', o: '2' },
+        { out: 'var s Shape = Square{Side: 6}\nsq := s.(Square)\nfmt.Println(sq.Side + 1)', a: '7', w: ['6', '36', '37'], y: 's.(Square) gives the Square, whose Side is 6.' },
+        { k: 'When the type is wrong', x: ['If the value inside is a different type, the assertion panics:', 'panic: interface conversion: main.Shape is main.Square, not main.Rect'] },
+        { q: 's holds a Square. What happens on s.(Rect)?', a: 'The program panics', w: ['It gives an empty Rect', 'It turns the Square into a Rect', 'It returns nil'], y: 'A plain assertion to the wrong type panics.' },
+        { k: 'The safe form', x: ['Ask for a second value, ok. Then a wrong type gives ok as false and a zero value, with no panic. This is the form to use when you are not sure.'], c: 'var s Shape = Square{Side: 2}\nr, ok := s.(Rect)\nfmt.Println(r, ok)', o: '{0 0} false' },
+        { out: 'var s Shape = Rect{W: 1, H: 2}\n_, ok := s.(Square)\nfmt.Println(ok)', a: 'false', w: ['true', '{0}', 'panic: interface conversion'], y: 's holds a Rect, so asking for a Square gives ok false.' },
+        { out: 'var x any = "kodo"\nif s, ok := x.(string); ok {\n    fmt.Println(len(s))\n}', a: '4', w: ['kodo', 'true', 'Nothing'], y: 'x holds a string, so ok is true and len gives 4.' },
+        { k: 'Asking about behaviour', x: ['You can also assert to an interface, to ask: can this value do that? This checks whether x has a String method.'], c: 'if st, ok := x.(fmt.Stringer); ok {\n    fmt.Println("describes itself:", st.String())\n}' },
+        { fill: 'n, ok := x.(___)\nif ok {\n    fmt.Println(n * 2)\n}', p: 'Take an int out of x safely', a: 'int', w: ['any', 'number', 'Int'], y: 'x.(int) asks for the int inside x.' },
+        { tf: 'The form v, ok := x.(T) never panics.', a: true, y: 'With ok, a wrong type gives false instead of a panic.' },
+        { bug: ['var x any = 3.5', 'n := x.(int)', 'fmt.Println(n)'], a: 1, y: 'x holds a float64, not an int, so this assertion panics.' },
+        { build: 'r, ok := s.(Rect)', p: 'Safely take a Rect out of s, with ok saying whether it worked' }
+      ] },
+      { t: 'Type switches', s: [
+        { k: 'Switching on the type', x: ['A type switch picks a case by the type of the value inside an interface. In each case, v has that case\'s type.'], c: 'switch v := x.(type) {\ncase int:\n    fmt.Println("int", v*2)\ncase string:\n    fmt.Println("string", len(v))\ndefault:\n    fmt.Println("other")\n}' },
+        { out: 'var x any = 21\nswitch v := x.(type) {\ncase int:\n    fmt.Println("int", v*2)\ncase string:\n    fmt.Println("string", len(v))\n}', a: 'int 42', w: ['string 2', 'int 21', '42'], y: 'x holds an int, so the int case runs with v as 21.' },
+        { out: 'var x any = "Ada"\nswitch v := x.(type) {\ncase int:\n    fmt.Println("int", v*2)\ncase string:\n    fmt.Println("string", len(v))\n}', a: 'string 3', w: ['int 6', 'string Ada', 'Ada'], y: 'x holds a string, and len("Ada") is 3.' },
+        { out: 'var x any = true\nswitch x.(type) {\ncase int:\n    fmt.Println("number")\ndefault:\n    fmt.Println("something else")\n}', a: 'something else', w: ['number', 'true', 'Nothing'], y: 'A bool matches no case, so default runs.' },
+        { q: 'Inside case string:, what type is v?', a: 'string', w: ['any', 'int', 'interface{}'], y: 'Each case gives v the type it matched.' },
+        { k: 'Shapes by type', x: ['A type switch can tell interface values apart. Cases can be your own types.'], c: 'func kind(s Shape) string {\n    switch s.(type) {\n    case Rect:\n        return "rectangle"\n    case Square:\n        return "square"\n    }\n    return "unknown"\n}' },
+        { out: 'shapes := []Shape{Square{Side: 1}, Rect{W: 1, H: 2}}\nfor _, s := range shapes {\n    fmt.Println(kind(s))\n}', p: 'Using kind from the card, what does this print?', a: 'square\nrectangle', w: ['rectangle\nsquare', 'square\nsquare', 'unknown\nunknown'], y: 'The first holds a Square, the second a Rect.' },
+        { k: 'Prefer methods', x: ['If you find yourself switching on types to decide what to do, consider adding a method to the interface instead. Then each type does its own thing.'] },
+        { tf: 'Adding a method to an interface is often better than a type switch over many types.', a: true, y: 'Then new types bring their own behaviour.' },
+        { fill: 'switch v := x.___ {\ncase int:\n    fmt.Println(v)\n}', a: '(type)', w: ['type', '(any)', '.Type()'], y: 'x.(type) is the special form used only in a type switch.' },
+        { build: 'switch v := x.(type) {', p: 'Start a type switch on x, with v holding the value' }
+      ] },
+      { t: 'Your own error types', s: [
+        { k: 'error is an interface', x: ['error is an interface with one method: Error() string. Any type with that method is an error.', 'A struct can carry details that a plain message cannot.'], c: 'type NotFoundError struct {\n    Name string\n}\n\nfunc (e *NotFoundError) Error() string {\n    return e.Name + " not found"\n}' },
+        { k: 'Returning one', x: ['Return a pointer to your error type, as you would return errors.New. It prints using its Error method.'], c: 'func find(name string) error {\n    return &NotFoundError{Name: name}\n}\n\nfmt.Println(find("Sam"))', o: 'Sam not found' },
+        { out: 'err := fmt.Errorf("lookup: %w", &NotFoundError{Name: "Leo"})\nfmt.Println(err)', a: 'lookup: Leo not found', w: ['lookup: %w', 'Leo not found', 'lookup: &{Leo}'], y: 'The wrapped error\'s message comes from its Error method.' },
+        { q: 'What makes NotFoundError an error?', a: 'It has an Error() string method', w: ['Its name ends in Error', 'It has a Name field', 'It was made with errors.New'], y: 'error is an interface, and Error() string is its only method.' },
+        { k: 'errors.As', x: ['errors.As looks through the wrapping for an error of a particular type. If it finds one, it puts it in your variable so you can read its fields.', 'Pass a pointer to your variable: &nf.'], c: 'var nf *NotFoundError\nif errors.As(err, &nf) {\n    fmt.Println("missing:", nf.Name)\n}' },
+        { out: 'err := fmt.Errorf("load: %w", &NotFoundError{Name: "Mia"})\nvar nf *NotFoundError\nif errors.As(err, &nf) {\n    fmt.Println("missing:", nf.Name)\n}', a: 'missing: Mia', w: ['load: Mia not found', 'missing:', 'Nothing'], y: 'errors.As finds the NotFoundError inside and fills nf.' },
+        { out: 'err := errors.New("disk full")\nvar nf *NotFoundError\nfmt.Println(errors.As(err, &nf))', a: 'false', w: ['true', 'disk full', '<nil>'], y: 'There is no NotFoundError in this error.' },
+        { match: [['errors.Is', 'is it this exact error?'], ['errors.As', 'is there an error of this type?'], ['Error() string', 'the method every error has'], ['&NotFoundError{}', 'returns your own error type']] },
+        { q: 'When is your own error type better than a named error like ErrNotFound?', a: 'When the caller needs extra details, such as which name', w: ['Always', 'Never', 'When the message is short'], y: 'A struct can carry fields. A named error is just one fixed value.' },
+        { fill: 'var nf *NotFoundError\nif errors.As(err, ___) {\n    fmt.Println(nf.Name)\n}', a: '&nf', w: ['nf', '*nf', 'NotFoundError'], y: 'errors.As needs a pointer to your variable so it can fill it.' },
+        { bug: ['type BadAge struct{ Age int }', 'func (b BadAge) Error() int {', '    return b.Age', '}'], a: 1, y: 'Error must return a string to satisfy the error interface.' },
+        { build: 'if errors.As(err, &nf) {', p: 'Start an if that checks whether err holds a NotFoundError, filling nf' }
+      ] }
+    ] },
+    { t: 'Composition', d: 'Build types from smaller types with embedding and constructors.', lessons: [
+      { t: 'Embedding a struct', s: [
+        { k: 'A struct inside a struct', x: ['Write a type name alone inside a struct, with no field name, and it is embedded. Its fields and methods are promoted: you use them as if the outer struct had them.'], c: 'type Animal struct {\n    Name string\n}\nfunc (a Animal) Hello() string { return "I am " + a.Name }\ntype Dog struct {\n    Animal\n    Breed string\n}' },
+        { k: 'Using promoted fields', x: ['d.Name reaches into the embedded Animal. d.Animal.Name says the same thing in full.'], c: 'd := Dog{Animal: Animal{Name: "Rex"}, Breed: "pug"}\nfmt.Println(d.Name, d.Breed)\nfmt.Println(d.Hello())', o: 'Rex pug\nI am Rex' },
+        { out: 'd := Dog{Animal: Animal{Name: "Bo"}, Breed: "lab"}\nfmt.Println(d.Animal.Name)', a: 'Bo', w: ['lab', 'Animal', '{Bo}'], y: 'd.Animal is the embedded Animal, and its Name is Bo.' },
+        { out: 'd := Dog{Animal: Animal{Name: "Kodo"}}\nfmt.Println(d.Hello())', a: 'I am Kodo', w: ['I am', 'Hello', 'I am Dog'], y: 'Hello is promoted from Animal and uses its Name.' },
+        { q: 'What does embedding Animal in Dog give Dog?', a: 'Animal\'s fields and methods, usable directly', w: ['A copy of the Animal type\'s name only', 'Nothing until you call Animal()', 'A pointer to every Animal'], y: 'Embedded fields and methods are promoted to the outer struct.' },
+        { k: 'How it prints', x: ['Println shows the embedded struct inside its own curly brackets.'], c: 'd := Dog{Animal: Animal{Name: "Rex"}, Breed: "pug"}\nfmt.Println(d)', o: '{{Rex} pug}' },
+        { out: 'd := Dog{Animal: Animal{Name: "Zoe"}, Breed: "pug"}\nd.Name = "Mia"\nfmt.Println(d)', a: '{{Mia} pug}', w: ['{{Zoe} pug}', '{Mia pug}', '{{Zoe} Mia}'], y: 'd.Name changes the Name inside the embedded Animal.' },
+        { fill: 'type Cat struct {\n    ___\n    Lives int\n}', p: 'Embed Animal in Cat', a: 'Animal', w: ['Animal Animal{}', 'animal', '*Name'], y: 'An embedded type is written as just its name.' },
+        { tf: 'With Animal embedded, d.Name and d.Animal.Name mean the same field.', a: true, y: 'The short form is promoted from the full one.' },
+        { bug: ['d := Dog{Name: "Rex", Breed: "pug"}', 'fmt.Println(d.Hello())'], a: 0, y: 'When making a Dog, the embedded part is set as a whole: Animal: Animal{Name: "Rex"}.' },
+        { build: 'd := Dog{Animal: Animal{Name: "Rex"}}', p: 'Make a Dog d whose embedded Animal is named "Rex"' }
+      ] },
+      { t: 'Embedding and interfaces', s: [
+        { k: 'Promoted methods count', x: ['Promoted methods count towards interfaces. Animal has Hello, so a Dog that embeds Animal satisfies any interface that needs Hello.'], c: 'type Greeter interface {\n    Hello() string\n}\n\nvar g Greeter = Dog{Animal: Animal{Name: "Rex"}}\nfmt.Println(g.Hello())', o: 'I am Rex' },
+        { tf: 'Dog satisfies Greeter even though Dog has no Hello method of its own.', a: true, y: 'The Hello promoted from Animal counts.' },
+        { k: 'Your own version wins', x: ['If Dog has its own Hello, that one is used. The embedded one is still there as d.Animal.Hello().'], c: 'func (d Dog) Hello() string {\n    return "Woof, I am " + d.Name\n}\n\nd := Dog{Animal: Animal{Name: "Rex"}}\nfmt.Println(d.Hello())\nfmt.Println(d.Animal.Hello())', o: 'Woof, I am Rex\nI am Rex' },
+        { out: 'd := Dog{Animal: Animal{Name: "Bo"}}\nvar g Greeter = d\nfmt.Println(g.Hello())', p: 'Dog now has its own Hello, as in the card. What does this print?', a: 'Woof, I am Bo', w: ['I am Bo', 'Woof', 'I am Dog'], y: 'Dog\'s own Hello is used, even through the interface.' },
+        { q: 'With its own Hello, how can Dog still reach Animal\'s Hello?', a: 'd.Animal.Hello()', w: ['d.Hello()', 'super.Hello()', 'It cannot'], y: 'The embedded Animal is still a field named Animal.' },
+        { k: 'Not inheritance', x: ['A Dog is not an Animal. A function that takes an Animal will not accept a Dog. Pass d.Animal instead.', 'Embedding means: a Dog has an Animal inside it.'], c: 'func greet(a Animal) string { return a.Hello() }\n\nd := Dog{Animal: Animal{Name: "Rex"}}\nfmt.Println(greet(d.Animal))' },
+        { bug: ['func greet(a Animal) string { return a.Hello() }', 'd := Dog{Animal: Animal{Name: "Rex"}}', 'fmt.Println(greet(d))'], a: 2, y: 'greet takes an Animal, and a Dog is a different type. Pass d.Animal.' },
+        { k: 'Embedding interfaces', x: ['An interface can embed other interfaces. io.ReadWriter is simply a Reader and a Writer together.'], c: 'type ReadWriter interface {\n    Reader\n    Writer\n}' },
+        { q: 'Which types satisfy io.ReadWriter?', a: 'Types with both a Read and a Write method', w: ['Types with either method', 'Only files', 'Every type'], y: 'Embedding the two interfaces means it needs both methods.' },
+        { match: [['embedding', 'has-a, with promoted parts'], ['d.Animal.Hello()', 'the embedded version'], ['d.Hello()', 'Dog\'s own version if it has one'], ['ReadWriter', 'an interface made of two']] },
+        { tf: 'A function that takes an Animal will accept a Dog that embeds Animal.', a: false, y: 'Dog and Animal are different types. Pass d.Animal instead.' },
+        { build: 'fmt.Println(d.Animal.Hello())', p: 'Print the result of the embedded Animal\'s Hello on d' }
+      ] },
+      { t: 'Constructors', s: [
+        { k: 'New functions', x: ['Go has no special constructor. By custom, a function named New plus the type name makes and returns a ready-to-use value.', 'It is the right place to set defaults and make maps.'], c: 'type Counter struct {\n    counts map[string]int\n}\n\nfunc NewCounter() *Counter {\n    return &Counter{counts: map[string]int{}}\n}' },
+        { q: 'What does NewCounter return?', a: 'A pointer to a new Counter with its map made', w: ['A copy of a Counter', 'An empty map', 'nil'], y: '&Counter{...} makes a Counter and gives a pointer to it.' },
+        { k: 'Why a pointer', x: ['Returning a pointer means every user shares one Counter, and methods with a pointer receiver change it in place.'], c: 'func (c *Counter) Add(word string) {\n    c.counts[word]++\n}\n\nfunc (c *Counter) Get(word string) int {\n    return c.counts[word]\n}' },
+        { out: 'c := NewCounter()\nc.Add("go")\nc.Add("go")\nc.Add("hi")\nfmt.Println(c.Get("go"), c.Get("yo"))', p: 'Using Counter from the cards, what does this print?', a: '2 0', w: ['3 0', '2 1', '1 0'], y: '"go" was added twice. "yo" was never added, so it gives 0.' },
+        { bug: ['c := Counter{}', 'c.Add("go")', 'fmt.Println(c.Get("go"))'], a: 1, y: 'Counter{} leaves counts as a nil map, so Add panics. Use NewCounter().' },
+        { k: 'Checking inputs', x: ['A constructor can refuse bad input by also returning an error. Then a value that exists is always a valid one.'], c: 'func NewShop(name string) (*Shop, error) {\n    if name == "" {\n        return nil, errors.New("shop needs a name")\n    }\n    return &Shop{Name: name}, nil\n}' },
+        { out: 's, err := NewShop("")\nfmt.Println(s, err)', p: 'Using NewShop from the card, what does this print?', a: '<nil> shop needs a name', w: ['{} shop needs a name', 'nil shop needs a name', '<nil> <nil>'], y: 'An empty name returns a nil pointer, which prints as <nil>, and the error.' },
+        { out: 's, err := NewShop("Kodo Cakes")\nif err == nil {\n    fmt.Println(s.Name)\n}', p: 'Using NewShop from the card, what does this print?', a: 'Kodo Cakes', w: ['shop needs a name', '<nil>', '&{Kodo Cakes}'], y: 'The name is not empty, so a Shop is returned and err is nil.' },
+        { fill: 'func NewCounter() ___ {\n    return &Counter{counts: map[string]int{}}\n}', a: '*Counter', w: ['Counter', '&Counter', 'map[string]int'], y: '&Counter{...} is a pointer, so the return type is *Counter.' },
+        { tf: 'Go requires every type to have a New function.', a: false, y: 'It is only a custom, used when a value needs setting up.' },
+        { build: 'return &Counter{counts: map[string]int{}}', p: 'Return a pointer to a new Counter whose counts map is made empty' }
+      ] },
+      { t: 'Building from parts', s: [
+        { k: 'Small parts', x: ['Go builds big types from small ones. A Logger knows how to log. Anything that needs logging can embed it.'], c: 'type Logger struct {\n    Prefix string\n}\n\nfunc (l Logger) Log(msg string) {\n    fmt.Println(l.Prefix + msg)\n}' },
+        { k: 'Putting them together', x: ['Server embeds Logger, so a server can call s.Log directly.'], c: 'type Server struct {\n    Logger\n    Port int\n}\n\ns := Server{Logger: Logger{Prefix: "[web] "}, Port: 8080}\ns.Log("starting")', o: '[web] starting' },
+        { out: 's := Server{Logger: Logger{Prefix: "> "}, Port: 80}\ns.Log("ready")\ns.Log("up")', p: 'Using Server and Logger from the cards, what does this print?', a: '> ready\n> up', w: ['ready\nup', '>ready\n>up', '> ready up'], y: 'Each Log call prints the prefix, which ends in a space, then the message.' },
+        { q: 'Server embeds Logger. Which is true?', a: 'A Server has a Logger and can use its Log method', w: ['A Server is a kind of Logger', 'A Logger has a Port', 'Server must write its own Log'], y: 'Embedding gives has-a, with the methods promoted.' },
+        { k: 'Seeing the parts with %+v', x: ['%+v prints a struct with its field names. It shows how a value is built.'], c: 'd := Dog{Animal: Animal{Name: "Rex"}, Breed: "pug"}\nfmt.Printf("%+v\\n", d)', o: '{Animal:{Name:Rex} Breed:pug}' },
+        { out: 'p := Pet{Name: "Kodo", Age: 3}\nfmt.Printf("%+v\\n", p)', p: 'Pet here is the plain struct, with no String method. What does this print?', a: '{Name:Kodo Age:3}', w: ['{Kodo 3}', '{Name: Kodo, Age: 3}', 'Pet{Kodo 3}'], y: '%+v puts each field name before its value.' },
+        { k: 'A field or embedding?', x: ['Embed when the outer type should offer the inner type\'s methods as its own. Use a named field, like log Logger, when the parts are private helpers.', 'Many Go programmers prefer named fields unless promotion clearly helps.'], c: 'type Shop struct {\n    log  Logger // s.log.Log("..."), not s.Log\n    Name string\n}' },
+        { tf: 'With a named field log Logger, you call s.log.Log, not s.Log.', a: true, y: 'Only embedded fields promote their methods.' },
+        { fill: 'type Server struct {\n    ___\n    Port int\n}', p: 'Embed Logger so a Server can call Log directly', a: 'Logger', w: ['log Logger', 'Log()', '*Port'], y: 'Writing the type name alone embeds it.' },
+        { match: [['embedding', 'promotes methods'], ['named field', 'keeps the part private'], ['%+v', 'prints field names'], ['small types', 'building blocks']] },
+        { q: 'Which prints each field name next to its value?', a: 'fmt.Printf("%+v\\n", p)', w: ['fmt.Println(p)', 'fmt.Printf("%T\\n", p)', 'fmt.Printf("%d\\n", p)'], y: '%+v adds the field names. %T prints only the type.' },
+        { build: 'fmt.Printf("%+v\\n", d)', p: 'Print d with its field names, then a new line' }
+      ] }
+    ] },
+    { t: 'Generics', d: 'Write one function or type that works for many types.', lessons: [
+      { t: 'Type parameters', s: [
+        { k: 'The same code for many types', x: ['A function that finds the larger of two ints needs a copy for strings, another for floats. Generics let one function work for all of them.', 'The built-in max already does this. Here is how you would write it yourself.'] },
+        { k: 'A type parameter', x: ['Square brackets after the name list type parameters. T stands for a type the caller chooses. cmp.Ordered says T must be a type that < and > work on.'], c: 'func Bigger[T cmp.Ordered](a, b T) T {\n    if a > b {\n        return a\n    }\n    return b\n}' },
+        { out: 'fmt.Println(Bigger(3, 7))\nfmt.Println(Bigger("ant", "bee"))', p: 'Using Bigger from the card, what does this print?', a: '7\nbee', w: ['3\nant', '7\nant', 'An error'], y: 'With ints T is int, with strings T is string. "bee" comes after "ant".' },
+        { q: 'In func Bigger[T cmp.Ordered](a, b T) T, what is T?', a: 'A type parameter the caller fills in', w: ['A variable holding a number', 'The name of a package', 'A struct'], y: 'T is replaced by a real type, such as int, when Bigger is called.' },
+        { k: 'Naming the type', x: ['Go usually works out T from the arguments. You can also give it in square brackets when you call.'], c: 'fmt.Println(Bigger[float64](2, 3.5))', o: '3.5' },
+        { out: 'fmt.Println(Bigger[int](10, 4))', p: 'Using Bigger from the card, what does this print?', a: '10', w: ['4', '14', 'int'], y: 'T is int, and 10 is bigger.' },
+        { bug: ['func Bigger[T cmp.Ordered](a, b T) T {', '    if a > b {', '        return a', '    }', '    return b', '}', 'x := Bigger(2, "two")'], a: 6, y: 'a and b must have the same type T, and 2 and "two" do not.' },
+        { tf: 'One generic function can work with ints and with strings.', a: true, y: 'Each call fills in T with its own type.' },
+        { fill: 'func Smaller[T cmp.___](a, b T) T {\n    if a < b {\n        return a\n    }\n    return b\n}', a: 'Ordered', w: ['Any', 'Compare', 'Number'], y: 'cmp.Ordered allows < on T.' },
+        { match: [['[T cmp.Ordered]', 'a type parameter list'], ['T', 'stands for a real type'], ['cmp.Ordered', 'types that < and > work on'], ['Bigger[int](1, 2)', 'names T when calling']] },
+        { build: 'x := Bigger(3, 7)', p: 'Store in x the bigger of 3 and 7, using Bigger' }
+      ] },
+      { t: 'Constraints', s: [
+        { k: 'What T is allowed to be', x: ['The part after T is a constraint. It says which types may fill T, and so what you may do with a T.', 'any allows every type, but then you can only store, pass and return T values.'], c: 'func First[T any](s []T) T {\n    return s[0]\n}\n\nfmt.Println(First([]string{"x", "y"}))', o: 'x' },
+        { k: 'comparable', x: ['comparable allows types that == works on. Map keys need it too.'], c: 'func Index[T comparable](s []T, x T) int {\n    for i, v := range s {\n        if v == x {\n            return i\n        }\n    }\n    return -1\n}' },
+        { out: 'fmt.Println(Index([]string{"a", "b", "c"}, "c"))', p: 'Using Index from the card, what does this print?', a: '2', w: ['3', '-1', 'c'], y: '"c" is at index 2.' },
+        { out: 'fmt.Println(Index([]int{4, 5}, 9))', p: 'Using Index from the card, what does this print?', a: '-1', w: ['0', '2', 'false'], y: '9 is not there, so the loop ends and -1 is returned.' },
+        { q: 'Why does Index use comparable and not any?', a: 'It uses ==, which any does not allow', w: ['comparable is shorter', 'any cannot be used in loops', 'It returns an int'], y: 'With any, v == x would not compile.' },
+        { k: 'Your own constraint', x: ['A constraint is an interface. It can list types joined with |. ~int means int, or any type made from int, such as type Score int.'], c: 'type Number interface{ ~int | ~float64 }\n\nfunc Sum[T Number](nums []T) T {\n    var total T\n    for _, n := range nums {\n        total += n\n    }\n    return total\n}' },
+        { out: 'fmt.Println(Sum([]int{1, 2, 3}))\nfmt.Println(Sum([]float64{1.5, 2}))', p: 'Using Sum from the card, what does this print?', a: '6\n3.5', w: ['6\n3', '6.0\n3.5', '123\n1.52'], y: 'The ints add to 6 and the floats to 3.5.' },
+        { q: 'In Sum, what does var total T start as?', a: 'The zero value of T, such as 0', w: ['nil', 'The first number', 'An error'], y: 'Every type has a zero value, and for numbers it is 0.' },
+        { bug: ['func Sum[T any](nums []T) T {', '    var total T', '    for _, n := range nums {', '        total += n', '    }', '    return total', '}'], a: 0, y: 'any does not allow +=. The constraint must allow numbers, such as Number.' },
+        { match: [['any', 'every type, few operations'], ['comparable', '== and !='], ['cmp.Ordered', '< and >'], ['~int | ~float64', 'only these kinds of number']] },
+        { build: 'func Sum[T Number](nums []T) T {', p: 'Start a generic Sum with T constrained by Number, taking a slice of T and returning T' }
+      ] },
+      { t: 'Generic types', s: [
+        { k: 'A type with a type parameter', x: ['Types can have type parameters too. A Stack holds values of one type, whichever the user picks. Push puts a value on top.'], c: 'type Stack[T any] struct {\n    items []T\n}\n\nfunc (s *Stack[T]) Push(v T) {\n    s.items = append(s.items, v)\n}' },
+        { k: 'Taking from the top', x: ['Pop takes the last value pushed. If the stack is empty it returns the zero value of T and false. var zero T makes that zero value.'], c: 'func (s *Stack[T]) Pop() (T, bool) {\n    var zero T\n    if len(s.items) == 0 {\n        return zero, false\n    }\n    v := s.items[len(s.items)-1]\n    s.items = s.items[:len(s.items)-1]\n    return v, true\n}' },
+        { out: 's := Stack[int]{}\ns.Push(1)\ns.Push(2)\nv, _ := s.Pop()\nfmt.Println(v)', p: 'Using Stack from the cards, what does this print?', a: '2', w: ['1', '[1 2]', '0'], y: 'A stack gives back the last value pushed first.' },
+        { out: 's := Stack[string]{}\ns.Push("a")\ns.Pop()\nv, ok := s.Pop()\nfmt.Println(v == "", ok)', p: 'Using Stack from the cards, what does this print?', a: 'true false', w: ['false true', 'true true', 'a false'], y: 'The second Pop finds the stack empty, so it gives "" and false.' },
+        { q: 'What does Stack[string]{} make?', a: 'An empty stack that holds strings', w: ['A stack holding one string', 'A string called Stack', 'An error'], y: 'The type in square brackets fills in T.' },
+        { k: 'Why var zero T', x: ['Pop cannot write return 0 or return "" because it does not know what T is. var zero T works for every type: 0, "", nil or an empty struct.'] },
+        { fill: 'func (s *Stack[T]) Pop() (T, bool) {\n    var ___ T\n    if len(s.items) == 0 {\n        return zero, false\n    }', a: 'zero', w: ['nil', '0', 'T'], y: 'var zero T makes the zero value of whatever T is.' },
+        { tf: 'Methods on Stack[T] write the receiver as (s *Stack[T]).', a: true, y: 'The type parameter is repeated in the receiver.' },
+        { out: 's := Stack[int]{}\nfor i := 1; i <= 3; i++ {\n    s.Push(i * 10)\n}\na, _ := s.Pop()\nb, _ := s.Pop()\nfmt.Println(a, b)', p: 'Using Stack from the cards, what does this print?', a: '30 20', w: ['10 20', '20 30', '30 10'], y: '30 was pushed last, so it comes out first, then 20.' },
+        { bug: ['type Box[T any] struct {', '    item T', '}', 'b := Box{item: 5}'], a: 3, y: 'Making a value of a generic type needs the type: Box[int]{item: 5}.' },
+        { build: 's.items = append(s.items, v)', p: 'Add v to the end of the stack\'s items' }
+      ] },
+      { t: 'When to use generics', s: [
+        { k: 'Helpers for any slice', x: ['Generics shine for helpers that do the same thing to slices of any type. Filter keeps the values a function says yes to.'], c: 'func Filter[T any](s []T, keep func(T) bool) []T {\n    out := []T{}\n    for _, v := range s {\n        if keep(v) {\n            out = append(out, v)\n        }\n    }\n    return out\n}' },
+        { out: 'even := func(n int) bool { return n%2 == 0 }\nfmt.Println(Filter([]int{1, 2, 3, 4}, even))', p: 'Using Filter from the card, what does this print?', a: '[2 4]', w: ['[1 3]', '[1 2 3 4]', '2'], y: 'Only 2 and 4 make even return true.' },
+        { out: 'long := func(s string) bool { return len(s) > 2 }\nfmt.Println(Filter([]string{"go", "cat", "hi"}, long))', p: 'Using Filter from the card, what does this print?', a: '[cat]', w: ['[go hi]', '[go cat hi]', 'cat'], y: 'Only "cat" is longer than 2.' },
+        { k: 'Two type parameters', x: ['Map turns a slice of one type into a slice of another, so it needs two type parameters.'], c: 'func Map[T, U any](s []T, f func(T) U) []U {\n    out := make([]U, 0, len(s))\n    for _, v := range s {\n        out = append(out, f(v))\n    }\n    return out\n}' },
+        { out: 'size := func(s string) int { return len(s) }\nfmt.Println(Map([]string{"a", "bb", "ccc"}, size))', p: 'Using Map from the card, what does this print?', a: '[1 2 3]', w: ['[a bb ccc]', '[3 2 1]', '6'], y: 'Each string becomes its length.' },
+        { k: 'The standard library uses them', x: ['slices.Contains, slices.Sort and slices.Index are generic. That is why they work on any slice of a suitable type.'] },
+        { k: 'When not to', x: ['If code needs a value to do something, such as Area or Write, an interface says that more clearly.', 'Use generics when the code is the same for every type and only the type differs. Do not add them just because you can.'] },
+        { q: 'You need a function that works on any shape by calling its Area method. Which fits best?', a: 'An interface parameter, Shape', w: ['A type parameter T any', 'any with a type switch', 'Two copies of the function'], y: 'The function needs behaviour, which is what interfaces describe.' },
+        { q: 'You need a function that reverses a slice of any type. Which fits best?', a: 'A generic function with T any', w: ['An interface with a Reverse method', 'One copy for each type', 'A map'], y: 'The steps are the same whatever the type, so generics fit.' },
+        { tf: 'slices.Contains is a generic function.', a: true, y: 'It has a type parameter, so it works for slices of any comparable type.' },
+        { fill: 'func Map[T, ___ any](s []T, f func(T) U) []U {', a: 'U', w: ['T', 'V', 'any'], y: 'U is the second type parameter, used for the results.' },
+        { build: 'out = append(out, f(v))', p: 'Add the result of calling f on v to out' }
+      ] }
+    ] },
+    { t: 'Laying out a project', d: 'Packages, folders, hidden details and documentation for code that grows.', lessons: [
+      { t: 'Packages by idea', s: [
+        { k: 'One job per package', x: ['Group code by what it is about: a package for money, one for storage, one for the web. Each should have one clear job.', 'Avoid catch-all packages named utils, helpers or common. They grow into a heap no one understands.'] },
+        { q: 'Which package name follows Go advice best?', a: 'money', w: ['utils', 'helpers', 'misc'], y: 'A name that says what the package is about is best.' },
+        { k: 'Good names', x: ['Package names are short, small letters, one word, no underscores.', 'Callers write the package name every time, so do not repeat it. money.Add reads well. money.AddMoney stutters.'], c: 'total := money.Add(a, b)  // good\ntotal := money.AddMoney(a, b)  // stutters' },
+        { q: 'Inside package store, what is a good name for the main type?', a: 'Store', w: ['StoreStore', 'StoreType', 'TheStore'], y: 'Callers write store.Store, which is clear without extra words.' },
+        { q: 'Which is a well-formed package name?', a: 'shop', w: ['Shop_Tools', 'shopTools', 'shop-tools'], y: 'Small letters, one word, no underscores or dashes.' },
+        { k: 'No circles', x: ['If package a imports b, then b cannot import a. Go refuses with import cycle not allowed.', 'A cycle usually means the two packages should be one, or a third package should hold what they share.'] },
+        { tf: 'Two packages may import each other.', a: false, y: 'Go does not allow import cycles.' },
+        { q: 'Package order imports package money, and money imports order. What does Go say?', a: 'import cycle not allowed', w: ['Nothing, it works', 'declared and not used', 'undefined: money'], y: 'Imports must not form a circle.' },
+        { match: [['money.Add', 'a clear name'], ['money.AddMoney', 'stutters'], ['utils', 'a vague package name'], ['import cycle', 'two packages importing each other']] },
+        { fill: 'package ___', p: 'Name a package that handles prices', a: 'price', w: ['Price', 'price_tools', 'utils'], y: 'A short word in small letters that says what it is about.' },
+        { build: 'total := money.Add(a, b)', p: 'Store in total the result of Add from package money on a and b' }
+      ] },
+      { t: 'The usual folders', s: [
+        { k: 'Start flat', x: ['A small program needs only go.mod and main.go in one folder. Add folders when the code really grows.'], c: 'hello/\n    go.mod\n    main.go' },
+        { k: 'A bigger layout', x: ['A common layout: cmd/ holds one folder per program, each with its main.go. internal/ holds the packages that do the work.'], c: 'shop/\n    go.mod\n    cmd/\n        shop/main.go\n        admin/main.go\n    internal/\n        store/store.go\n        money/money.go' },
+        { q: 'In this layout, where does the main function of the admin program live?', a: 'cmd/admin/main.go', w: ['internal/admin.go', 'go.mod', 'admin/store.go'], y: 'Each program has its own folder under cmd.' },
+        { q: 'How many programs does the shop module build?', a: 'Two: shop and admin', w: ['One', 'Four', 'None'], y: 'There are two folders under cmd, each a program.' },
+        { k: 'internal is private', x: ['Packages inside a folder named internal can only be imported by code inside the folder that holds internal. The go tool enforces it.', 'Use it for code that other modules must not depend on.'] },
+        { tf: 'Another module can import shop/internal/store.', a: false, y: 'internal packages can only be imported from inside the shop tree.' },
+        { q: 'Why put packages under internal?', a: 'So you can change them freely without breaking other modules', w: ['To make them run faster', 'Because Go requires it', 'To hide them from your own programs'], y: 'Nothing outside can depend on them.' },
+        { k: 'Where go.mod goes', x: ['go.mod sits at the top folder, the module root. Commands like go build ./... work on every package below it. The ./... means this folder and everything under it.'], c: '$ go build ./...\n$ go vet ./...' },
+        { q: 'What does ./... mean in go build ./...?', a: 'This folder and every folder below it', w: ['Only this folder', 'The folder above', 'Every module on the computer'], y: 'The three dots mean all packages below.' },
+        { match: [['cmd/', 'one folder per program'], ['internal/', 'private packages'], ['go.mod', 'the top of the module'], ['./...', 'every package below']] },
+        { q: 'A module has one small program of 200 lines. Which layout suits it?', a: 'go.mod and main.go in one folder', w: ['cmd/ and internal/ with many packages', 'One folder per function', 'No go.mod at all'], y: 'Start flat, and add folders only when the code grows.' },
+        { type: 'go build ./...', p: 'Build every package in this module' }
+      ] },
+      { t: 'Hiding the inside', s: [
+        { k: 'Keeping values valid', x: ['If a field is exported, any code can set it to anything, even a negative balance. Hide it, and offer methods that check each change.', 'Here Account is a struct with one hidden field: balance int.'], c: 'func (a *Account) Deposit(n int) error {\n    if n <= 0 {\n        return errors.New("deposit must be positive")\n    }\n    a.balance += n\n    return nil\n}' },
+        { k: 'Reading through a method', x: ['Give read access with a method named after the field. In Go it is Balance(), not GetBalance().'], c: 'func (a *Account) Balance() int {\n    return a.balance\n}' },
+        { out: 'acc := &Account{}\nacc.Deposit(10)\nerr := acc.Deposit(-5)\nfmt.Println(acc.Balance(), err)', p: 'Using Account from the cards, what does this print?', a: '10 deposit must be positive', w: ['5 <nil>', '10 <nil>', '5 deposit must be positive'], y: 'The first deposit works. The second is refused, so the balance stays 10.' },
+        { q: 'What would a Go programmer name the method that reads the balance?', a: 'Balance', w: ['GetBalance', 'balance', 'ReadBalanceValue'], y: 'Go leaves off Get. A setter would be SetBalance.' },
+        { q: 'Why is balance unexported?', a: 'So only the methods, which check values, can change it', w: ['Small letters make it faster', 'Ints cannot be exported', 'To save memory'], y: 'Every change goes through Deposit, which refuses bad amounts.' },
+        { k: 'A promise', x: ['Hidden fields let a type keep a promise, such as the balance is never negative. This promise is called an invariant.', 'The fewer ways to change a value, the easier it is to keep the promise.'] },
+        { tf: 'Code in another package can write acc.balance = -100.', a: false, y: 'balance is unexported, so only package code can touch it.' },
+        { fill: 'func (a *Account) ___() int {\n    return a.balance\n}', p: 'Name the method that reads the balance, Go style', a: 'Balance', w: ['GetBalance', 'balance', 'Get'], y: 'Go names a getter after the field, with a capital letter.' },
+        { bug: ['func (a *Account) Withdraw(n int) error {', '    a.balance -= n', '    if a.balance < 0 {', '        return errors.New("not enough money")', '    }', '    return nil', '}'], a: 1, y: 'The money is taken before the check, so a refused withdrawal still leaves a negative balance. Check first.' },
+        { match: [['balance', 'hidden field'], ['Balance()', 'getter'], ['Deposit', 'checked change'], ['invariant', 'a promise the type keeps']] },
+        { build: 'func (a *Account) Balance() int {', p: 'Start a method Balance on *Account that returns an int' }
+      ] },
+      { t: 'Documentation', s: [
+        { k: 'Doc comments', x: ['A comment just above a declaration documents it. It starts with the name and says what the thing does, as a full sentence.'], c: '// Add returns the total of a and b in pence.\nfunc Add(a, b int) int {\n    return a + b\n}' },
+        { q: 'How should the doc comment for a function Split begin?', a: '// Split ...', w: ['// This function ...', '// split ...', '/* Split'], y: 'Doc comments start with the exact name.' },
+        { k: 'Package comments', x: ['Above the package line, one file has a comment starting Package and the name. It says what the whole package is for.'], c: '// Package money handles prices stored in pence.\npackage money' },
+        { fill: '// ___ money handles prices stored in pence.\npackage money', a: 'Package', w: ['Module', 'This', 'money'], y: 'A package comment starts with Package and the name.' },
+        { k: 'go doc', x: ['go doc prints documentation from the code, for your packages and for the standard library. pkg.go.dev shows the same comments as web pages.'], c: '$ go doc strings.Fields\nfunc Fields(s string) []string\n    Fields splits the string s around each\n    instance of one or more consecutive\n    white space characters...' },
+        { q: 'Where does go doc get its text?', a: 'From the doc comments in the code', w: ['From a separate manual file', 'From the internet only', 'From the go.mod file'], y: 'The comments are the documentation.' },
+        { tf: 'Doc comments matter mostly for exported names, which other packages use.', a: true, y: 'Unexported names are only seen inside the package.' },
+        { q: 'Which is the best doc comment for func Count(s []string) int?', a: '// Count returns how many strings in s are not empty.', w: ['// counts', '// This is Count.', '// TODO'], y: 'It starts with the name and says exactly what the function does.' },
+        { bug: ['// add up a and b', 'func Add(a, b int) int {', '    return a + b', '}'], a: 0, y: 'A doc comment should start with the name: // Add returns...' },
+        { match: [['// Add returns ...', 'a doc comment'], ['// Package money ...', 'a package comment'], ['go doc', 'prints docs in the terminal'], ['pkg.go.dev', 'docs on the web']] },
+        { type: 'go doc strings.Fields', p: 'Show the documentation for Fields in the strings package' }
+      ] }
+    ] }
+  ]
+});

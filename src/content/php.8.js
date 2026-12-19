@@ -1,0 +1,285 @@
+'use strict';
+K.section('php', {
+  t: 'Quality', d: 'Read error messages, debug with a method, test with PHPUnit, refactor, and use the standard tools.',
+  units: [
+    { t: 'Reading error messages', d: 'Understand what PHP tells you when something goes wrong.', lessons: [
+      { t: 'Warnings and fatal errors', s: [
+        { k: 'Two kinds of message', x: ['A warning means PHP met a problem but carried on. A fatal error means PHP had to stop.', 'Every message says what went wrong, in which file, and on which line. Read all three.'], c: '$name = "Ada";\necho $nmae;\n\n// Warning: Undefined variable $nmae in /app/index.php on line 3' },
+        { q: 'In that message, what went wrong?', a: 'The variable $nmae was never given a value', w: ['$name is empty', 'index.php is missing', 'echo is spelt wrong'], y: 'Undefined variable means the name was never set, here because of a typo.' },
+        { q: 'After a warning, does the rest of the script run?', a: 'Yes, PHP carries on', w: ['No, it stops at once', 'Only the next line', 'Only if the file is short'], y: 'A warning is reported, then the script continues.' },
+        { k: 'Common warnings', x: ['Undefined array key means you read a key that is not in the array. The key is shown in the message.'], c: '$user = ["name" => "Ada"];\necho $user["age"];\n\n// Warning: Undefined array key "age" in /app/index.php on line 3' },
+        { q: 'Which line would avoid that warning?', a: 'echo $user["age"] ?? "unknown";', w: ['echo $user[age];', 'echo $user->age;', 'echo "age";'], y: '?? gives a fallback for a missing key without a warning.' },
+        { k: 'Fatal errors', x: ['Calling a function that does not exist is fatal: PHP throws an Error, nothing catches it, and the script stops.'], c: 'echo gret("Ada");\n\n// Fatal error: Uncaught Error: Call to undefined function gret()\n//   in /app/index.php:2' },
+        { q: 'What is the most likely cause of Call to undefined function gret()?', a: 'A typo, or the file that defines it was not loaded', w: ['The function has too many lines', 'Ada is not a valid name', 'echo cannot print functions'], y: 'Either the name is wrong or the code that defines it never ran.' },
+        { k: 'Parse errors point late', x: ['A parse error means PHP could not read the code at all, so nothing runs. The line it names is where it got confused, which is often the line after the real mistake.'], c: '$a = 1\necho $a;\n\n// Parse error: syntax error, unexpected token "echo"\n//   in /app/index.php on line 3' },
+        { q: 'The parse error above names line 3. Where is the real mistake?', a: 'Line 2, which has no semicolon', w: ['Line 3, echo is wrong', 'The file name', 'There is no mistake'], y: 'PHP only noticed when it met echo on the next line.' },
+        { match: [['Warning', 'a problem, but PHP carries on'], ['Fatal error', 'PHP stops'], ['Parse error', 'the code could not be read at all'], ['Undefined array key', 'reading a key that is not there']] },
+        { tf: 'A parse error always names the exact line with the mistake.', a: false, y: 'It names where PHP got confused, often the line after.' },
+        { bug: ['$prices = ["tea" => 2];', '$total = $prices["tea"] * 2', 'echo $total;'], a: 1, y: 'Line 2 is missing its semicolon, although PHP would report the error on line 3.' }
+      ] },
+      { t: 'Reading an uncaught exception', s: [
+        { k: 'The parts of the message', x: ['When an exception is never caught, PHP prints it and stops. The first line holds the class, the message, and the file and line where it was thrown.'], c: 'Fatal error: Uncaught InvalidArgumentException:\n  Age cannot be negative in /app/src/User.php:14' },
+        { q: 'In that message, what kind of exception was it?', a: 'InvalidArgumentException', w: ['Fatal error', 'Uncaught', 'User'], y: 'The class name comes straight after Uncaught.' },
+        { q: 'In that message, where was it thrown?', a: 'Line 14 of /app/src/User.php', w: ['Line 1 of the program', 'Inside the error log', 'Nowhere, it was caught'], y: 'The file and line come at the end, after a colon.' },
+        { q: 'In that message, what does Uncaught tell you?', a: 'No catch block handled the exception', w: ['The exception has no message', 'The file could not be read', 'It is only a warning'], y: 'Nothing caught it, so it reached the top and stopped the script.' },
+        { k: 'Asking the exception', x: ['An exception object knows where it was made. getFile() gives the file and getLine() the line. getMessage() you already know.'], c: 'try {\n    setAge(-1);\n} catch (InvalidArgumentException $e) {\n    echo $e->getMessage() . " at line " . $e->getLine();\n}\n// Age cannot be negative at line 14' },
+        { match: [['getMessage()', 'the text of the problem'], ['getFile()', 'the file it was made in'], ['getLine()', 'the line it was made on'], ['get_class($e)', 'the kind of exception']] },
+        { k: 'Wrapping, without losing the cause', x: ['Code often catches a low level exception and throws a clearer one. Pass the original as previous, so the real cause is not lost.', 'getPrevious() gives it back.'], c: 'try {\n    throw new RuntimeException("Disk full");\n} catch (RuntimeException $e) {\n    $outer = new Exception("Could not save order", previous: $e);\n}\necho $outer->getMessage() . " / " . $outer->getPrevious()->getMessage();', o: 'Could not save order / Disk full' },
+        { out: '$low = new RuntimeException("Timeout");\n$high = new Exception("Payment failed", previous: $low);\necho $high->getPrevious()->getMessage();', a: 'Timeout', w: ['Payment failed', 'RuntimeException', 'Nothing'], y: 'getPrevious gives the wrapped exception, whose message is Timeout.' },
+        { tf: 'Passing previous keeps the original exception inside the new one.', a: true, y: 'The cause stays available through getPrevious.' },
+        { fill: 'throw new RuntimeException("Import failed", ___: $e);', p: 'Keep $e as the cause of the new exception', a: 'previous', w: ['cause', 'parent', 'inner'], y: 'The parameter is called previous.' },
+        { build: 'echo $e->getPrevious()->getMessage();', p: 'Print the message of the exception that $e wraps' }
+      ] },
+      { t: 'Stack traces', s: [
+        { k: 'How did we get here?', x: ['Below the message, PHP prints a stack trace: the chain of function calls that led to the problem, newest first.', '#0 is the call to the function that threw. The last line, {main}, is the top level of the script.'], c: 'Fatal error: Uncaught Exception: Odd number in /app/half.php:4\nStack trace:\n#0 /app/report.php(9): half(7)\n#1 /app/main.php(3): report()\n#2 {main}\n  thrown in /app/half.php on line 4' },
+        { q: 'In that trace, which function threw the exception?', a: 'half', w: ['report', 'main', 'Exception'], y: '#0 shows the call to half, and the message says line 4 of half.php.' },
+        { q: 'In that trace, where was half called from?', a: 'Line 9 of /app/report.php', w: ['Line 4 of half.php', 'Line 3 of main.php', 'Nowhere'], y: 'Each line shows the file and line of the call, then the call itself.' },
+        { q: 'What value was passed to half?', a: '7', w: ['4', '9', '3'], y: 'The trace shows half(7): the call with its value.' },
+        { k: 'Reading a trace', x: ['Start at the top: the message and the place it was thrown. Then walk down the trace until you reach a file you wrote. In a big project, the top lines are often inside vendor.', 'The bug is usually in your code that passed the bad value, not in the library that noticed it.'] },
+        { q: 'The top three lines of a trace are inside vendor, the fourth is src/Cart.php(31). Where should you look first?', a: 'Line 31 of src/Cart.php', w: ['The first vendor file', 'The last line, {main}', 'composer.json'], y: 'Your own code most likely passed something wrong into the library.' },
+        { k: 'Traces in your own code', x: ['getTraceAsString() gives the same trace as a string, handy for writing to a log.'], c: '} catch (Exception $e) {\n    error_log($e->getMessage() . "\\n" . $e->getTraceAsString());\n}' },
+        { match: [['#0', 'the newest call'], ['{main}', 'the top level of the script'], ['thrown in', 'where the exception began'], ['getTraceAsString()', 'the trace as a string']] },
+        { tf: 'In a stack trace, {main} is the call closest to the problem.', a: false, y: '{main} is the furthest away: the top level where everything started.' },
+        { fill: 'error_log($e->___());', p: 'Log the full stack trace of $e', a: 'getTraceAsString', w: ['getTrace', 'getLine', 'getStack'], y: 'getTraceAsString gives the trace ready to write out.' },
+        { build: 'error_log($e->getTraceAsString());', p: 'Write the stack trace of $e to the error log' }
+      ] },
+      { t: 'Error settings', s: [
+        { k: 'Show everything while building', x: ['error_reporting(E_ALL) asks PHP to report every kind of problem. display_errors decides whether messages appear on the page.', 'While you build, turn both on, so nothing is hidden.'], c: 'error_reporting(E_ALL);\nini_set("display_errors", "1");' },
+        { q: 'Why report every warning while developing?', a: 'Small warnings often point to real bugs', w: ['Warnings make code faster', 'PHP needs them to run', 'To fill the log'], y: 'An undefined variable warning is usually a typo waiting to cause trouble.' },
+        { k: 'Hide them from visitors', x: ['On a live site, never show errors on the page. They confuse visitors and give away file paths and details to attackers.', 'Instead, log them: log_errors on, and error_log names the file.'], c: '; php.ini on the live server\ndisplay_errors = Off\nlog_errors = On\nerror_log = /var/log/php/errors.log' },
+        { q: 'On a live website, where should error messages go?', a: 'Into a log file, not onto the page', w: ['Onto the page in red', 'Into an email to every visitor', 'Nowhere, turn them off'], y: 'Logging keeps the details for you and away from visitors.' },
+        { tf: 'Showing full error messages to visitors of a live site is a security risk.', a: true, y: 'Paths, queries and settings in messages help attackers.' },
+        { k: 'php.ini', x: ['Settings live in a file called php.ini. ini_set changes some of them for one script only.', 'php --ini in a terminal shows which php.ini file is being used.'], c: '$ php --ini\nLoaded Configuration File: /etc/php/8.3/cli/php.ini' },
+        { match: [['E_ALL', 'report every kind of problem'], ['display_errors', 'show messages in the output'], ['log_errors', 'write messages to a log'], ['php.ini', 'the settings file']] },
+        { q: 'A live site shows a white page and no message. Where do you look?', a: 'The error log', w: ['The browser history', 'composer.lock', 'The vendor folder'], y: 'With display_errors off, the details are in the log.' },
+        { fill: 'ini_set("___", "1");', p: 'Show errors in the output while developing', a: 'display_errors', w: ['log_errors', 'error_reporting', 'show_errors'], y: 'display_errors controls whether messages appear.' },
+        { bug: ['; php.ini for the live shop', 'display_errors = On', 'log_errors = On', 'error_log = /var/log/php/errors.log'], a: 1, y: 'On a live site, display_errors should be Off.' },
+        { build: 'error_reporting(E_ALL);', p: 'Ask PHP to report every kind of problem' }
+      ] }
+    ] },
+    { t: 'A debugging method', d: 'Find bugs calmly with a method, and the tools to look inside your program.', lessons: [
+      { t: 'A method for bugs', s: [
+        { k: 'Do not guess wildly', x: ['Changing lines at random until a bug goes away wastes time and causes new bugs. Experienced developers follow steps.', 'First reproduce: find a way to make the bug happen every time.'] },
+        { k: 'The steps', x: ['Reproduce the bug. Narrow down where it happens. Make a guess about the cause. Test the guess. Fix it. Check the fix, ideally with a test so it never comes back.'] },
+        { q: 'What is the first step when a bug is reported?', a: 'Make it happen again on purpose', w: ['Rewrite the function', 'Delete the newest code', 'Add more features'], y: 'You cannot check a fix for a bug you cannot reproduce.' },
+        { match: [['reproduce', 'make the bug happen every time'], ['narrow down', 'find where it goes wrong'], ['guess', 'an idea about the cause'], ['test the guess', 'check the idea is right'], ['check', 'confirm the fix works']] },
+        { k: 'Narrowing down', x: ['Check the values halfway through. If they are right there, the bug is later; if wrong, earlier. Halving like this finds the bad line fast.'], c: '$items = loadItems();\nvar_dump(count($items));    // right here?\n$total = addUp($items);\nvar_dump($total);           // wrong here?' },
+        { q: 'count($items) is right, but $total is wrong. Where is the bug?', a: 'In addUp, or in what it does with $items', w: ['In loadItems', 'In var_dump', 'In count'], y: 'The data was right going in and wrong coming out.' },
+        { out: '$scores = [3, 5, 4];\n$total = 0;\nfor ($i = 1; $i < count($scores); $i++) {\n    $total += $scores[$i];\n}\necho $total;', a: '9', w: ['12', '7', '8'], y: 'The loop starts at 1, so the first score, 3, is skipped: 5 + 4 is 9.' },
+        { q: 'The code above should print 12. What is the bug?', a: 'The loop starts at 1 and skips index 0', w: ['count is wrong', '$total should start at 1', 'The array is too short'], y: 'Starting one too late is a classic off-by-one bug.' },
+        { bug: ['$names = ["Ada", "Leo", "Mia"];', 'for ($i = 0; $i <= count($names); $i++) {', '    echo $names[$i];', '}'], a: 1, y: '<= runs one round too many and reads a missing key. It should be $i < count($names).' },
+        { tf: 'Once a bug is fixed, a test for it helps stop it coming back.', a: true, y: 'The test fails if anyone brings the bug back.' },
+        { bug: ['$age = "18";', 'if ($age === 18) {', '    echo "Adult";', '}'], a: 1, y: '"18" is a string, so === 18 is false. Cast first, or compare with the right type.' },
+        { build: 'for ($i = 0; $i < $n; $i++) {', p: 'Start a for loop where $i visits every index from 0 up to but not including $n' }
+      ] },
+      { t: 'Looking inside values', s: [
+        { k: 'print_r', x: ['print_r prints an array in a readable shape: each key in square brackets and its value after an arrow.'], c: 'print_r(["tea", "jam"]);', o: 'Array\n(\n    [0] => tea\n    [1] => jam\n)' },
+        { out: 'print_r(["a" => 1, "b" => 2]);', a: 'Array\n(\n    [a] => 1\n    [b] => 2\n)', w: ['Array\n(\n    [0] => 1\n    [1] => 2\n)', 'a => 1, b => 2', '1 2'], y: 'print_r shows each key and its value.' },
+        { k: 'var_dump on arrays', x: ['var_dump shows more: the number of items and the type of each value. That makes it better for hunting type bugs.'], c: 'var_dump(["age" => "12"]);', o: 'array(1) {\n  ["age"]=>\n  string(2) "12"\n}' },
+        { out: 'var_dump([5]);', a: 'array(1) {\n  [0]=>\n  int(5)\n}', w: ['Array\n(\n    [0] => 5\n)', 'array(5)', 'int(5)'], y: 'var_dump shows the count, the key, then the type and value.' },
+        { q: 'You suspect an age is a string, not an int. Which tool shows that?', a: 'var_dump', w: ['print_r', 'echo', 'implode'], y: 'Only var_dump shows the type of each value.' },
+        { k: 'Booleans and null', x: ['print_r and echo print true as 1, and false and null as nothing at all. So var_dump is the tool for checking those.'], c: 'print_r(false);\necho "|";\nvar_dump(false);', o: '|bool(false)' },
+        { out: 'print_r(null);\necho "[";\nprint_r(true);\necho "]";', a: '[1]', w: ['null[true]', '[true]', '[]'], y: 'null prints nothing, and true prints as 1.' },
+        { k: 'As a string', x: ['print_r($x, true) gives the text back instead of printing it, ready for a log. var_export prints valid PHP code for a value.'], c: 'var_export([1, 2]);', o: 'array (\n  0 => 1,\n  1 => 2,\n)' },
+        { match: [['print_r', 'readable keys and values'], ['var_dump', 'types and counts too'], ['var_export', 'the value as PHP code'], ['print_r($x, true)', 'the text, not printed']] },
+        { tf: 'print_r(false) prints the word false.', a: false, y: 'It prints nothing at all, which is why var_dump suits booleans.' },
+        { fill: 'error_log(print_r($order, ___));', p: 'Write $order into the log as text', a: 'true', w: ['false', '1 + 1', '"log"'], y: 'The second value true makes print_r give back the text.' },
+        { build: 'error_log(print_r($cart, true));', p: 'Write the readable form of $cart into the log' }
+      ] },
+      { t: 'Logging', s: [
+        { k: 'Leaving notes for later', x: ['Bugs on a live site happen when you are not watching. Logs are notes the program writes as it runs, so you can see afterwards what happened.', 'error_log writes one line to the PHP error log.'], c: 'error_log("Payment failed for order 42");' },
+        { q: 'Why log on a live site rather than echo?', a: 'Visitors should not see it, but you need to read it later', w: ['echo does not work on live sites', 'Logs are faster to read than code', 'To make pages load faster'], y: 'Logs keep details for you and away from visitors.' },
+        { k: 'Levels and context', x: ['A logger such as Monolog adds a level to each line, from debug up to critical, so serious problems stand out.', 'Pass details as an array of context, not glued into the message. Tools can then search and filter them.'], c: '$log->info("Order placed", ["order" => 42]);\n$log->error("Payment failed", ["order" => 42, "code" => "card_declined"]);\n// shop.ERROR: Payment failed {"order":42,"code":"card_declined"} []' },
+        { q: 'Which level fits "a customer could not pay"?', a: 'error', w: ['debug', 'info', 'notice'], y: 'A failed payment is a real problem that needs attention.' },
+        { q: 'Which level fits "loaded 3 items from the cache" while developing?', a: 'debug', w: ['critical', 'error', 'warning'], y: 'debug is for detailed notes useful only while hunting problems.' },
+        { k: 'What not to log', x: ['Never log passwords, card numbers or secret keys. Logs are read by many people and kept for a long time.', 'Log enough to understand the problem: what was being done, for which order or user, and what went wrong.'] },
+        { tf: 'It is fine to log a password if the login fails.', a: false, y: 'Passwords must never reach a log.' },
+        { match: [['debug', 'detail for developers'], ['info', 'normal events'], ['warning', 'odd but not broken'], ['error', 'something failed'], ['critical', 'the system is in trouble']] },
+        { q: 'Which log line is most useful?', a: 'Payment failed {"order":42,"code":"card_declined"}', w: ['Error', 'Something went wrong', 'Payment failed {"card":"4111 1111 1111 1111"}'], y: 'It says what failed and why, without secrets.' },
+        { bug: ['$log->info("User logged in", [', '    "user" => $user->id,', '    "password" => $password,', ']);'], a: 2, y: 'A password must never be logged.' },
+        { build: '$log->error("Payment failed", ["order" => $id]);', p: 'Log an error Payment failed with the order id $id as context' }
+      ] },
+      { t: 'Step debugging', s: [
+        { k: 'Pausing the program', x: ['Xdebug is a PHP extension that lets an editor such as VS Code or PhpStorm pause your program on a chosen line. That line is called a breakpoint.', 'While paused, you can see the value of every variable without adding any var_dump lines.'] },
+        { q: 'What is a breakpoint?', a: 'A line where the debugger pauses the program', w: ['A line with a bug in it', 'The last line of the file', 'A kind of exception'], y: 'Execution stops there so you can look around.' },
+        { k: 'Turning it on', x: ['Xdebug is set up in php.ini. xdebug.mode = debug turns on step debugging. The editor then listens for PHP to connect.'], c: '; php.ini\nzend_extension = xdebug\nxdebug.mode = debug\nxdebug.start_with_request = yes' },
+        { q: 'Which setting turns on step debugging in Xdebug?', a: 'xdebug.mode = debug', w: ['display_errors = On', 'error_reporting = E_ALL', 'xdebug.debug = true'], y: 'The mode setting chooses which Xdebug features are on.' },
+        { k: 'Moving through the code', x: ['Step over runs the current line and stops on the next one. Step into goes inside a function call on this line. Step out runs to the end of the current function. Continue runs to the next breakpoint.'] },
+        { match: [['step over', 'run this line, stop at the next'], ['step into', 'go inside the function called here'], ['step out', 'finish this function'], ['continue', 'run to the next breakpoint']] },
+        { q: 'You are paused on $total = addUp($items); and want to see inside addUp. Which button?', a: 'Step into', w: ['Step over', 'Step out', 'Continue'], y: 'Step into follows the call inside the function.' },
+        { k: 'Watching and the call stack', x: ['The variables panel shows every variable in scope. A watch shows the value of an expression you choose at every step. The call stack panel shows the same chain as a stack trace.'] },
+        { tf: 'A debugger lets you see variable values without editing the code.', a: true, y: 'That is its big advantage over var_dump.' },
+        { q: 'When is var_dump still handy?', a: 'For a quick look when no debugger is set up', w: ['Never', 'Only on live sites', 'Only for strings'], y: 'Both tools are useful. A debugger shines for harder bugs.' },
+        { fill: 'xdebug.mode = ___', p: 'Turn on step debugging', a: 'debug', w: ['on', 'step', 'trace_all'], y: 'debug is the mode for step debugging.' },
+        { tf: 'Step out runs the rest of the current function and pauses where it was called from.', a: true, y: 'It finishes the function, then stops back in the caller.' }
+      ] }
+    ] },
+    { t: 'Testing with PHPUnit', d: 'Write code that checks your code, and run it with PHPUnit.', lessons: [
+      { t: 'Why test', s: [
+        { k: 'Code that checks code', x: ['A test is a small piece of code that runs your code with known values and checks the answer. If a later change breaks something, the test fails and tells you.', 'PHPUnit is the standard testing tool for PHP. It is installed with Composer as a development package.'], c: '$ composer require --dev phpunit/phpunit' },
+        { q: 'What does a test do?', a: 'Runs your code with known values and checks the answer', w: ['Makes your code run faster', 'Checks spelling in comments', 'Deploys the site'], y: 'It compares what the code gives with what it should give.' },
+        { q: 'Why is PHPUnit installed with --dev?', a: 'It is only needed while developing, not on the live site', w: ['It only works with --dev', 'To make it free', 'So it runs first'], y: 'Development tools go in require-dev.' },
+        { k: 'Arrange, act, assert', x: ['Most tests have three parts. Arrange: set up the values. Act: call the code. Assert: check the result.'], c: '// arrange\n$amount = 50;\n// act\n$result = discount($amount, 10);\n// assert\n// the result should be exactly 45' },
+        { match: [['arrange', 'set up the values'], ['act', 'call the code'], ['assert', 'check the result']] },
+        { q: 'In a test, $result = discount(50, 10); is which part?', a: 'Act', w: ['Arrange', 'Assert', 'None of them'], y: 'Calling the code under test is the act step.' },
+        { k: 'What tests give you', x: ['With tests, you can change and tidy code without fear: if every test still passes, the behaviour is the same.', 'Tests are also examples of how the code is meant to be used.'] },
+        { tf: 'Passing tests prove the code has no bugs at all.', a: false, y: 'They only show the cases you tested work. Good tests cover the important cases.' },
+        { q: 'Which is the most useful case to test for discount($amount, $percent)?', a: 'A normal case, plus edge cases like 0 percent and 100 percent', w: ['Only discount(50, 10)', 'Only very large numbers', 'No cases, it is a short function'], y: 'Edges are where bugs hide.' },
+        { tf: 'A test runs your code and compares the answer with what you expect.', a: true, y: 'That comparison is the assert step.' },
+        { fill: '$ composer require ___ phpunit/phpunit', p: 'Add PHPUnit as a development package', a: '--dev', w: ['--test', '-t', 'dev'], y: '--dev adds it under require-dev.' },
+        { build: 'composer require --dev phpunit/phpunit', p: 'Write the command that installs PHPUnit for development' }
+      ] },
+      { t: 'A first test class', s: [
+        { k: 'A test class', x: ['Tests live in the tests folder. A test class extends TestCase, and each test is a public method whose name starts with test.', '$this->assertSame(expected, actual) checks the two are identical.'], c: 'use PHPUnit\\Framework\\TestCase;\n\nfinal class DiscountTest extends TestCase {\n    public function testTenPercentOffFifty(): void {\n        $this->assertSame(45, discount(50, 10));\n    }\n}' },
+        { q: 'Which class does every PHPUnit test class extend?', a: 'TestCase', w: ['Test', 'PHPUnit', 'Assert'], y: 'TestCase gives you the assert methods.' },
+        { q: 'Which method name will PHPUnit run as a test?', a: 'testEmptyBasket', w: ['emptyBasket', 'checkEmptyBasket', 'TestEmpty_basket_'], y: 'Test methods start with test, in camelCase.' },
+        { k: 'Running the tests', x: ['Run vendor/bin/phpunit with the tests folder. A dot means a test passed. OK at the end means all of them did.'], c: '$ vendor/bin/phpunit tests\n\n..                                  2 / 2 (100%)\n\nOK (2 tests, 2 assertions)' },
+        { q: 'In that output, what does each dot mean?', a: 'One test that passed', w: ['One file loaded', 'One second of time', 'One failure'], y: 'A dot is a passing test. F marks a failure.' },
+        { k: 'When a test fails', x: ['A failing test shows F, then which test failed and why. With assertSame, the message is "Failed asserting that actual is identical to expected".'], c: 'F                                   1 / 1 (100%)\n\n1) DiscountTest::testTenPercentOffFifty\nFailed asserting that 40 is identical to 45.\n\nFAILURES!\nTests: 1, Assertions: 1, Failures: 1.' },
+        { q: 'In that failure, what did discount(50, 10) give back?', a: '40', w: ['45', '50', '10'], y: 'The message names the actual value first: 40, where 45 was expected.' },
+        { q: 'In assertSame(45, discount(50, 10)), which value is the expected one?', a: '45', w: ['discount(50, 10)', '50', '10'], y: 'The expected value comes first, then the actual.' },
+        { tf: 'The output OK (3 tests, 3 assertions) means every test passed.', a: true, y: 'OK appears only when nothing failed.' },
+        { bug: ['final class CartTest extends TestCase {', '    public function emptyCartHasNoItems(): void {', '        $this->assertSame(0, (new Cart())->count());', '    }', '}'], a: 1, y: 'PHPUnit only runs methods whose names start with test: testEmptyCartHasNoItems.' },
+        { fill: '$this->___(10, add(4, 6));', p: 'Check that add(4, 6) is exactly 10', a: 'assertSame', w: ['assert', 'equals', 'checkSame'], y: 'assertSame checks value and type.' },
+        { build: '$this->assertSame(45, discount(50, 10));', p: 'Assert that discount(50, 10) is exactly 45' }
+      ] },
+      { t: 'Assertions', s: [
+        { k: 'Same or equal', x: ['assertSame is strict, like ===: the type must match too. assertEquals is loose, like ==.', 'Prefer assertSame. It catches a function that gives back "5" when it should give 5.'], c: '$this->assertEquals(5, "5"); // passes\n$this->assertSame(5, "5");   // fails' },
+        { q: 'A function should return the int 5 but returns "5". Which assertion catches it?', a: 'assertSame', w: ['assertEquals', 'assertTrue', 'Neither'], y: 'assertSame checks the type as well as the value.' },
+        { k: 'Other everyday assertions', x: ['assertTrue and assertFalse check a boolean. assertNull checks for null. assertCount checks how many items an array has. assertContains checks a value is in an array.'], c: '$basket = ["tea", "jam"];\n$this->assertCount(2, $basket);\n$this->assertContains("tea", $basket);\n$this->assertTrue(in_array("jam", $basket));' },
+        { q: 'Which assertion passes for $basket = ["tea", "jam"]?', a: '$this->assertCount(2, $basket);', w: ['$this->assertCount(1, $basket);', '$this->assertContains("egg", $basket);', '$this->assertNull($basket);'], y: 'The basket has two items.' },
+        { q: 'Which assertion passes when isEmpty() gives false?', a: '$this->assertFalse($cart->isEmpty());', w: ['$this->assertTrue($cart->isEmpty());', '$this->assertNull($cart->isEmpty());', '$this->assertSame(true, $cart->isEmpty());'], y: 'assertFalse checks for false.' },
+        { k: 'Text', x: ['assertStringContainsString checks that one string appears inside another: the piece first, then the whole.'], c: '$this->assertStringContainsString("Ada", greet("Ada"));' },
+        { match: [['assertSame', 'identical value and type'], ['assertEquals', 'equal after loose comparison'], ['assertCount', 'number of items'], ['assertContains', 'a value is in an array'], ['assertNull', 'the value is null']] },
+        { tf: 'assertEquals(1, true) passes.', a: true, y: 'With loose comparison 1 == true, which is why assertSame is safer.' },
+        { q: 'A test checks a list of three names. Which pair of assertions fits best?', a: 'assertCount(3, $names) and assertSame("Ada", $names[0])', w: ['assertTrue($names)', 'assertNull($names)', 'assertEquals(3, "three")'], y: 'Check the size, then check a value exactly.' },
+        { fill: '$this->___(3, $items);', p: 'Check that $items holds exactly three items', a: 'assertCount', w: ['assertSame', 'assertLength', 'assertSize'], y: 'assertCount checks how many items there are.' },
+        { build: '$this->assertContains("tea", $basket);', p: 'Assert that tea is in $basket' }
+      ] },
+      { t: 'Exceptions and many cases', s: [
+        { k: 'Expecting an exception', x: ['To test that code throws, tell PHPUnit first with expectException, then run the code. The test fails if nothing is thrown.'], c: 'public function testNegativeAgeIsRefused(): void {\n    $this->expectException(InvalidArgumentException::class);\n    setAge(-1);\n}' },
+        { q: 'Why does expectException come before setAge(-1)?', a: 'The throw stops the test method, so nothing after it would run', w: ['PHPUnit reads methods backwards', 'It is only a style choice', 'setAge must be last in every test'], y: 'Once setAge throws, the rest of the method never runs.' },
+        { q: 'With expectException set, setAge(5) throws nothing. What happens?', a: 'The test fails', w: ['The test passes', 'The test is skipped', 'PHPUnit crashes'], y: 'The test promised an exception, and none came.' },
+        { k: 'Checking the message', x: ['expectExceptionMessage also checks the message contains the given text.'], c: '$this->expectException(InvalidArgumentException::class);\n$this->expectExceptionMessage("negative");\nsetAge(-1);' },
+        { k: 'Many cases, one test', x: ['A data provider is a static method that gives back rows of values. PHPUnit runs the test once per row, passing the values in as parameters.', 'The DataProvider attribute links them.'], c: 'use PHPUnit\\Framework\\Attributes\\DataProvider;\n\npublic static function prices(): array {\n    return [[50, 10, 45], [80, 25, 60], [20, 0, 20]];\n}\n#[DataProvider(\'prices\')]\npublic function testDiscount(int $amount, int $percent, int $expected): void {\n    $this->assertSame($expected, discount($amount, $percent));\n}' },
+        { q: 'How many times does testDiscount run with that provider?', a: '3', w: ['1', '9', '0'], y: 'Once for each row the provider gives back.' },
+        { q: 'For the row [80, 25, 60], what is $expected?', a: '60', w: ['80', '25', '45'], y: 'The values fill the parameters in order: amount, percent, expected.' },
+        { tf: 'A data provider method in current PHPUnit must be public and static.', a: true, y: 'PHPUnit calls it before making the test object.' },
+        { match: [['expectException', 'the code should throw'], ['expectExceptionMessage', 'the message should contain this'], ['data provider', 'rows of values for one test'], ['#[DataProvider]', 'links a test to its provider']] },
+        { bug: ['public function testEmptyNameIsRefused(): void {', '    new User("");', '    $this->expectException(InvalidArgumentException::class);', '}'], a: 1, y: 'The exception is thrown before PHPUnit is told to expect it. expectException must come first.' },
+        { fill: '$this->expectException(InvalidArgumentException::___);', p: 'Give the full class name as a string', a: 'class', w: ['name', 'type', 'self'], y: '::class gives the full name of the class.' },
+        { build: '$this->expectException(RuntimeException::class);', p: 'Tell PHPUnit the code under test should throw a RuntimeException' }
+      ] }
+    ] },
+    { t: 'Refactoring', d: 'Improve the shape of code without changing what it does.', lessons: [
+      { t: 'Extracting a function', s: [
+        { k: 'What refactoring means', x: ['Refactoring is changing the shape of code without changing what it does: clearer names, smaller functions, less repetition.', 'Tests are the safety net. Run them before you start and after every small step.'] },
+        { q: 'After a refactor, what should have changed?', a: 'Only how the code is written, not what it does', w: ['What the code prints', 'The results of the tests', 'The features of the program'], y: 'Behaviour stays the same. Only the shape improves.' },
+        { k: 'Pulling out a piece', x: ['When part of a function does one clear job, move it into its own function with a good name. The old code calls it.', 'The name now explains what the lines did, and the piece can be reused and tested alone.'], c: '// before\n$total = 0;\nforeach ($items as $i) { $total += $i["price"] * $i["qty"]; }\necho "Total: " . $total;\n\n// after\nfunction basketTotal(array $items): int { /* the loop */ }\necho "Total: " . basketTotal($items);' },
+        { out: 'function basketTotal(array $items): int {\n    $total = 0;\n    foreach ($items as $i) {\n        $total += $i["price"] * $i["qty"];\n    }\n    return $total;\n}\necho basketTotal([["price" => 3, "qty" => 2], ["price" => 1, "qty" => 4]]);', a: '10', w: ['6', '4', '8'], y: '3 times 2 is 6, 1 times 4 is 4, and 6 + 4 is 10.' },
+        { q: 'Why is basketTotal easier to test than the loop inside a page?', a: 'It takes values in and gives a value back, with no printing', w: ['It has fewer lines', 'Functions cannot have bugs', 'PHPUnit only tests functions'], y: 'A function with inputs and a return value can be checked with assertSame.' },
+        { k: 'Small steps', x: ['Make one small change, run the tests, then the next change. If a test fails, you know exactly which step broke it.'] },
+        { tf: 'It is best to refactor a whole program in one go, then run the tests once at the end.', a: false, y: 'Small steps with tests between them make mistakes easy to find.' },
+        { q: 'Which sign suggests a function should be split?', a: 'Comments that label sections, like // now work out tax', w: ['It has a return type', 'It uses foreach', 'It has two parameters'], y: 'Each labelled section is a candidate for its own named function.' },
+        { bug: ['function tax(int $pence): int {', '    return intdiv($pence * 20, 100);', '}', 'function total(int $pence): int {', '    return $pence + intdiv($pence * 20, 100);', '}'], a: 4, y: 'This repeats the tax sum. After extracting tax, total should call it: $pence + tax($pence).' },
+        { fill: 'function total(int $pence): int {\n    return $pence + ___($pence);\n}', p: 'Reuse the tax function from the bug above', a: 'tax', w: ['intdiv', 'total', 'return'], y: 'Calling tax keeps the rule in one place.' },
+        { out: 'function tax(int $pence): int {\n    return intdiv($pence * 20, 100);\n}\necho 500 + tax(500);', a: '600', w: ['500', '100', '520'], y: '20 percent of 500 is 100, so the total is 600.' },
+        { build: 'echo "Total: " . basketTotal($items);', p: 'Print Total: followed by the result of basketTotal on $items' }
+      ] },
+      { t: 'Guard clauses', s: [
+        { k: 'Deep nesting', x: ['An if inside an if inside an if pushes the real work far to the right and is hard to follow.'], c: 'function ship($order) {\n    if ($order !== null) {\n        if ($order["paid"]) {\n            if (count($order["items"]) > 0) { return "Shipped"; }\n        }\n    }\n    return "Cannot ship";\n}' },
+        { k: 'Leave early', x: ['A guard clause checks for a bad case at the top and returns straight away. The main work then sits at the left, with no nesting.'], c: 'function ship(?array $order): string {\n    if ($order === null) return "No order";\n    if (!$order["paid"]) return "Not paid";\n    if (count($order["items"]) === 0) return "Empty";\n    return "Shipped";\n}' },
+        { out: 'echo ship(["paid" => false, "items" => ["pen"]]);', p: 'Using ship with guard clauses, what does this print?', a: 'Not paid', w: ['Shipped', 'Empty', 'No order'], y: 'The second guard sees the order is not paid and returns.' },
+        { out: 'echo ship(["paid" => true, "items" => []]);', p: 'Using ship with guard clauses, what does this print?', a: 'Empty', w: ['Shipped', 'Not paid', 'Cannot ship'], y: 'Paid, but no items, so the third guard returns Empty.' },
+        { out: 'echo ship(["paid" => true, "items" => ["pen"]]);', p: 'Using ship with guard clauses, what does this print?', a: 'Shipped', w: ['Empty', 'Not paid', 'No order'], y: 'Every guard passes, so the last line runs.' },
+        { q: 'What else did the guard version improve, besides less nesting?', a: 'Each failure now has its own clear message', w: ['It runs a loop fewer times', 'It no longer needs a return type', 'It accepts more types'], y: 'The nested version gave one vague answer for every problem.' },
+        { tf: 'Guard clauses put the main work at the bottom, with no extra indent.', a: true, y: 'Bad cases leave early, so the happy path reads straight down.' },
+        { k: 'Guards that throw', x: ['When a bad value means the caller made a mistake, a guard can throw instead of returning.'], c: 'function setQty(int $qty): void {\n    if ($qty < 1) {\n        throw new InvalidArgumentException("Quantity must be at least 1");\n    }\n    // main work here\n}' },
+        { match: [['guard clause', 'checks a bad case and leaves early'], ['nesting', 'ifs inside ifs'], ['happy path', 'the main work when all is well'], ['throw in a guard', 'refuse a bad value loudly']] },
+        { fill: 'if ($user === null) ___ "Guest";', p: 'Leave the function early with Guest', a: 'return', w: ['echo', 'break', 'continue'], y: 'return leaves the function at once.' },
+        { build: 'if (!$order["paid"]) return "Not paid";', p: 'Write a guard that returns Not paid when the order is not paid' }
+      ] },
+      { t: 'Names and magic numbers', s: [
+        { k: 'Names that explain', x: ['$d, $x2 and data tell a reader nothing. $daysLate, $priceWithTax and $orders tell the story.', 'Renaming is the cheapest refactor and often the most useful. Editors can rename a name everywhere at once.'], c: '// before\n$d = $t - $u;\n// after\n$daysLate = $today - $dueDay;' },
+        { q: 'Which is the best name for the number of items in a basket?', a: '$itemCount', w: ['$n', '$data', '$x'], y: 'It says exactly what the value is.' },
+        { k: 'Magic numbers', x: ['A bare number in code, such as 20 or 86400, is called a magic number: the reader has to guess what it means.', 'Give it a name with a constant. If it ever changes, there is one place to edit.'], c: '// before\n$price = $net + intdiv($net * 20, 100);\n\n// after\nconst VAT_PERCENT = 20;\n$price = $net + intdiv($net * VAT_PERCENT, 100);' },
+        { out: 'const VAT_PERCENT = 20;\n$net = 250;\necho $net + intdiv($net * VAT_PERCENT, 100);', a: '300', w: ['270', '250', '50'], y: '20 percent of 250 is 50, and 250 + 50 is 300.' },
+        { q: 'What is a magic number?', a: 'A bare number whose meaning the reader has to guess', w: ['A number PHP chooses at random', 'A very large number', 'Any constant'], y: 'Naming it removes the guessing.' },
+        { k: 'Booleans that hide meaning', x: ['A call like send($msg, true, false) says nothing about what true and false mean. Named arguments or an enum make it clear.'], c: '// unclear\nsend($msg, true, false);\n// clear\nsend($msg, urgent: true, copyAdmin: false);' },
+        { tf: 'Renaming a variable changes what the program does.', a: false, y: 'Done everywhere at once, a rename only changes how the code reads.' },
+        { match: [['$daysLate', 'a clear variable name'], ['86400', 'a magic number'], ['SECONDS_PER_DAY', 'a named constant'], ['urgent: true', 'a clear boolean argument']] },
+        { bug: ['const MAX_LOGIN_TRIES = 5;', 'if ($tries > 5) {', '    lockAccount($user);', '}'], a: 1, y: 'The magic number 5 is still used. It should be $tries > MAX_LOGIN_TRIES.' },
+        { fill: 'const ___ = 60;\n$seconds = $minutes * SECONDS_PER_MINUTE;', a: 'SECONDS_PER_MINUTE', w: ['60', 'sixty', 'secondsPerMinute'], y: 'The constant must have the name the code uses.' },
+        { build: 'const VAT_PERCENT = 20;', p: 'Make a constant VAT_PERCENT with the value 20' }
+      ] },
+      { t: 'Replacing long conditionals', s: [
+        { k: 'A chain of ifs', x: ['Long if and elseif chains that only map one value to another are hard to scan. match does the same job in a compact table.'], c: '// before\nif ($code === "GB") { $name = "United Kingdom"; }\nelseif ($code === "FR") { $name = "France"; }\nelse { $name = "Unknown"; }\n\n// after\n$name = match ($code) { "GB" => "United Kingdom", "FR" => "France", default => "Unknown" };' },
+        { out: '$code = "FR";\n$name = match ($code) { "GB" => "United Kingdom", "FR" => "France", default => "Unknown" };\necho $name;', a: 'France', w: ['United Kingdom', 'Unknown', 'FR'], y: 'The FR arm matches.' },
+        { k: 'A lookup array', x: ['When the mapping is just data, a keyed array is even simpler, and it could later come from a file or a database.'], c: 'const COUNTRIES = ["GB" => "United Kingdom", "FR" => "France"];\necho COUNTRIES["GB"] ?? "Unknown";', o: 'United Kingdom' },
+        { out: 'const COUNTRIES = ["GB" => "United Kingdom", "FR" => "France"];\necho COUNTRIES["DE"] ?? "Unknown";', a: 'Unknown', w: ['France', 'DE', 'An error'], y: 'There is no DE key, so ?? gives the fallback.' },
+        { k: 'Letting objects decide', x: ['When the same match on a type appears in many places, move the choice into the classes: each class answers for itself. This is called replacing a conditional with polymorphism.'], c: '// before, repeated across the code\n$fee = match ($method) { "card" => 20, "bank" => 0 };\n\n// after\ninterface PaymentMethod { public function fee(): int; }\nclass Card implements PaymentMethod { public function fee(): int { return 20; } }\nclass Bank implements PaymentMethod { public function fee(): int { return 0; } }' },
+        { q: 'Why move the fee into the classes?', a: 'A new payment method is then one new class, not edits in many places', w: ['match is slower than classes', 'Interfaces cannot use numbers', 'So fees are hidden from everyone'], y: 'Each class carries its own answer.' },
+        { match: [['match', 'a compact value table'], ['lookup array', 'mapping kept as data'], ['polymorphism', 'each class answers for itself'], ['elseif chain', 'what these replace']] },
+        { tf: 'Refactoring an elseif chain into match should change the results.', a: false, y: 'A refactor keeps the behaviour the same.' },
+        { bug: ['$size = match ($n) {', '    1 => "one";', '    2 => "two",', '    default => "many",', '};'], a: 1, y: 'The arms of a match are separated by commas, not semicolons: 1 => "one",' },
+        { fill: '$label = match ($status) {\n    "paid" => "Paid",\n    ___ => "Pending",\n};', p: 'Make every other status give Pending', a: 'default', w: ['else', 'other', '_'], y: 'default is the arm for everything else.' },
+        { build: 'echo COUNTRIES[$code] ?? "Unknown";', p: 'Print the name for $code from COUNTRIES, or Unknown' }
+      ] }
+    ] },
+    { t: 'The PHP toolbox', d: 'Format, check and run code with the tools professionals use every day.', lessons: [
+      { t: 'Formatting', s: [
+        { k: 'Let a tool do layout', x: ['Arguing about spaces and brackets wastes time. A formatter rewrites the layout of your code to follow PSR-12 automatically.', 'PHP CS Fixer is a popular one. It is added to a project with Composer.'], c: '$ composer require --dev friendsofphp/php-cs-fixer\n$ vendor/bin/php-cs-fixer fix src' },
+        { q: 'What does php-cs-fixer fix src do?', a: 'Rewrites the layout of the code in src to follow the style rules', w: ['Fixes bugs in src', 'Deletes src', 'Runs the tests'], y: 'It changes spacing, brackets and the like, not behaviour.' },
+        { k: 'Checking without changing', x: ['PHP_CodeSniffer has two commands. phpcs reports style problems. phpcbf fixes the ones it can.'], c: '$ vendor/bin/phpcs --standard=PSR12 src\nFILE: src/Cart.php\nFOUND 1 ERROR AFFECTING 1 LINE\n 12 | ERROR | Opening brace should be on a new line\n\n$ vendor/bin/phpcbf --standard=PSR12 src' },
+        { q: 'In that output, what is wrong with line 12?', a: 'The opening brace should be on a new line', w: ['A variable is undefined', 'A test failed', 'A file is missing'], y: 'phpcs reports style problems, here the PSR-12 brace rule.' },
+        { match: [['php-cs-fixer fix', 'rewrites layout'], ['phpcs', 'reports style problems'], ['phpcbf', 'fixes style problems'], ['PSR-12', 'the shared style rules']] },
+        { tf: 'A formatter changes what the code does.', a: false, y: 'It only changes layout. Behaviour stays the same.' },
+        { k: 'In the editor too', x: ['Most editors can run the formatter every time you save. Then the code is always tidy and nobody has to think about it.'] },
+        { q: 'Why do teams agree on one formatter?', a: 'All code looks the same, and reviews focus on what matters', w: ['It makes code run faster', 'PHP refuses untidy code', 'Formatters find every bug'], y: 'Consistent layout removes a whole kind of argument.' },
+        { q: 'Which flag tells phpcs to use the PSR-12 rules?', a: '--standard=PSR12', w: ['--psr12', '--rules=psr', '-12'], y: 'The --standard option picks the rule set.' },
+        { fill: '$ vendor/bin/___ fix src', p: 'Run PHP CS Fixer on the src folder', a: 'php-cs-fixer', w: ['phpcs', 'phpunit', 'composer'], y: 'php-cs-fixer is the fixer command.' },
+        { build: 'vendor/bin/phpcs --standard=PSR12 src', p: 'Check the src folder against the PSR-12 style rules' }
+      ] },
+      { t: 'Static analysis', s: [
+        { k: 'Finding bugs without running', x: ['A static analyser reads your code without running it and finds mistakes: wrong types, missing methods, values that might be null.', 'PHPStan is the most widely used one for PHP.'], c: '$ composer require --dev phpstan/phpstan\n$ vendor/bin/phpstan analyse src --level=6' },
+        { q: 'What does static analysis mean?', a: 'Checking code by reading it, without running it', w: ['Running the code many times', 'Testing with fixed values', 'Formatting the code'], y: 'Static means the code is not executed.' },
+        { k: 'Reading its findings', x: ['PHPStan lists each problem with the file and line. It uses your types and docblocks to know what should be there.'], c: ' ------ ----------------------------------------------\n  Line   src/Cart.php\n ------ ----------------------------------------------\n  12     Method App\\Cart::total() should return int\n         but returns string.\n ------ ----------------------------------------------\n [ERROR] Found 1 error' },
+        { q: 'What did PHPStan find?', a: 'total() says it returns int, but line 12 returns a string', w: ['A failing test', 'A missing semicolon', 'A layout problem'], y: 'The declared return type and the real value disagree.' },
+        { k: 'Levels', x: ['PHPStan has levels. Low levels check only obvious mistakes; each higher level checks more strictly.', 'Teams start at a level the code passes and raise it over time. A file called phpstan.neon holds the settings.'], c: '# phpstan.neon\nparameters:\n    level: 6\n    paths:\n        - src\n        - tests' },
+        { q: 'A project fails PHPStan at level 8 with 400 errors. What is a sensible plan?', a: 'Start at a level it passes, then raise it step by step', w: ['Stop using PHPStan', 'Fix all 400 in one huge change', 'Delete the files with errors'], y: 'Raising the level gradually keeps the work manageable.' },
+        { tf: 'PHPStan reads docblock types such as list<string>.', a: true, y: 'It uses them to check what arrays hold.' },
+        { match: [['PHPStan', 'finds bugs by reading code'], ['level', 'how strict the checks are'], ['phpstan.neon', 'the settings file'], ['analyse', 'the command that runs the checks']] },
+        { q: 'Which finds a mistake a formatter never would?', a: 'PHPStan', w: ['php-cs-fixer', 'phpcbf', 'Neither tool'], y: 'Formatters only change layout. PHPStan understands types.' },
+        { fill: '$ vendor/bin/phpstan ___ src', p: 'Run PHPStan on the src folder', a: 'analyse', w: ['check', 'fix', 'test'], y: 'The command is analyse.' },
+        { build: 'vendor/bin/phpstan analyse src --level=6', p: 'Run PHPStan on src at level 6' }
+      ] },
+      { t: 'The php command', s: [
+        { k: 'Which PHP?', x: ['php -v prints the version of PHP that will run your scripts. Check it first when something behaves strangely.'], c: '$ php -v\nPHP 8.3.14 (cli) (built: Nov 19 2024 15:14:44) (NTS)' },
+        { q: 'What does php -v show?', a: 'The PHP version', w: ['The files in the folder', 'The tests that pass', 'The Composer packages'], y: '-v stands for version.' },
+        { k: 'Checking syntax', x: ['php -l reads a file and reports syntax errors without running it. l stands for lint.'], c: '$ php -l src/Cart.php\nNo syntax errors detected in src/Cart.php' },
+        { q: 'What does php -l do?', a: 'Checks a file for syntax errors without running it', w: ['Lists the files in a folder', 'Logs every error', 'Loads a package'], y: 'It is a quick check that the file can be read.' },
+        { k: 'Quick code and a quick server', x: ['php -r runs a line of code given on the command line. php -S starts a small web server for development, here serving the public folder.'], c: '$ php -r \'echo 2 + 3;\'\n5\n$ php -S localhost:8000 -t public\nDevelopment Server (http://localhost:8000) started' },
+        { q: 'What does php -S localhost:8000 -t public start?', a: 'A small development web server for the public folder', w: ['A live production server', 'The test runner', 'A database'], y: 'The built-in server is for development only.' },
+        { tf: 'The php -S server is meant for running a busy live website.', a: false, y: 'It is a simple server for development. Live sites use a real web server.' },
+        { k: 'Extensions and settings', x: ['php -m lists the extensions that are loaded, such as pdo_mysql or mbstring. php --ini shows which settings files are used.'], c: '$ php -m\n[PHP Modules]\nctype\njson\nmbstring\npdo_sqlite\n...' },
+        { match: [['php -v', 'the version'], ['php -l', 'check syntax'], ['php -r', 'run one line of code'], ['php -S', 'a development server'], ['php -m', 'loaded extensions']] },
+        { q: 'Code needs the mbstring extension. How do you check it is loaded?', a: 'php -m', w: ['php -v', 'php -l', 'php -S'], y: 'php -m lists every loaded extension.' },
+        { fill: '$ php ___ src/Order.php', p: 'Check src/Order.php for syntax errors', a: '-l', w: ['-v', '-r', '-S'], y: '-l lints the file.' },
+        { build: 'php -S localhost:8000 -t public', p: 'Start the development server on localhost port 8000 serving the public folder' }
+      ] },
+      { t: 'Scripts and continuous integration', s: [
+        { k: 'Composer scripts', x: ['composer.json can hold short names for commands in a scripts section. composer test then runs PHPUnit, and nobody has to remember the full commands.'], c: '"scripts": {\n    "test": "phpunit",\n    "lint": "phpcs --standard=PSR12 src",\n    "stan": "phpstan analyse",\n    "check": ["@lint", "@stan", "@test"]\n}' },
+        { q: 'With those scripts, what does composer check run?', a: 'lint, then stan, then test', w: ['Only the tests', 'composer install', 'Nothing, check is not a command'], y: 'The @ names call the other scripts in order.' },
+        { q: 'Why does "test": "phpunit" work without vendor/bin?', a: 'Composer adds vendor/bin to the path while running scripts', w: ['phpunit is part of PHP', 'Scripts ignore folders', 'It does not work'], y: 'Inside Composer scripts, package commands can be named directly.' },
+        { k: 'Checks on every push', x: ['Continuous integration, or CI, is a server that runs your checks every time code is pushed. GitHub Actions and GitLab CI are common.', 'If a check fails, the change is flagged before it reaches the live site.'], c: '# .github/workflows/ci.yml\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: composer install\n      - run: composer check' },
+        { q: 'What does CI do with the file above?', a: 'Installs packages and runs composer check on every push', w: ['Deploys every push to the live site', 'Formats the code on your computer', 'Deletes failing code'], y: 'Each push triggers the install and the checks.' },
+        { tf: 'CI catches problems even when a developer forgot to run the tests.', a: true, y: 'The checks run on the server for every push.' },
+        { k: 'The whole safety net', x: ['Put together: the formatter keeps layout tidy, PHPStan finds type mistakes, PHPUnit checks behaviour, and CI runs them all on every change.', 'This is how professional teams change code often without fear.'] },
+        { match: [['composer test', 'runs the test script'], ['@lint', 'calls another script'], ['CI', 'runs checks on every push'], ['composer check', 'runs every check in order']] },
+        { q: 'Which order makes sense in a check script?', a: 'Fast checks first, such as lint, then slower tests', w: ['Slowest first, always', 'Random order', 'Tests only, never lint'], y: 'Fast checks fail quickly and save waiting.' },
+        { fill: '$ composer ___', p: 'Run the test script from composer.json', a: 'test', w: ['phpunit', 'run', 'install'], y: 'composer test runs the script called test.' },
+        { build: '"check": ["@lint", "@stan", "@test"]', p: 'Write a check script that runs lint, stan and test in order' }
+      ] }
+    ] }
+  ]
+});

@@ -1,0 +1,295 @@
+'use strict';
+K.section('swift', {
+  t: 'Data and algorithms', d: 'Closures, collection tools, the right collection for the job, sorting, searching, recursion and speed.',
+  units: [
+    { t: 'Closures', d: 'Treat functions as values and write small functions inline.', lessons: [
+      { t: 'Functions are values', s: [
+        { k: 'A function in a constant', x: ['A function is a value, like a number or a string. You can store it in a constant without calling it: write its name with no brackets.', 'Then call the constant with brackets, just like the function.'], c: 'func double(_ n: Int) -> Int {\n  return n * 2\n}\nlet f = double\nprint(f(4))', o: '8' },
+        { out: 'func double(_ n: Int) -> Int {\n  return n * 2\n}\nlet f = double\nprint(f(10))', a: '20', w: ['10', 'double', '102'], y: 'f holds the double function, so f(10) is 10 times 2.' },
+        { q: 'What does let f = double do, with no brackets after double?', a: 'Stores the function itself so it can be called later', w: ['Calls double and stores the answer', 'Makes a copy of the number 2', 'Reports an error'], y: 'Without brackets the function is not run. It is passed around as a value.' },
+        { k: 'Function types', x: ['A function value has a type too. double takes an Int and hands back an Int, so its type is written (Int) -> Int.', 'The brackets hold the parameter types and the arrow points at the result type.'], c: 'let f: (Int) -> Int = double\nprint(f(3))', o: '6' },
+        { q: 'What is the type of a function that takes a String and hands back a Bool?', a: '(String) -> Bool', w: ['(Bool) -> String', 'String -> Bool', '[String: Bool]'], y: 'Parameter types go in brackets, then the arrow and the result type.' },
+        { fill: 'func half(_ n: Int) -> Int { return n / 2 }\nlet f: ___ = half', a: '(Int) -> Int', w: ['Int', '(Int)', 'Int -> (Int)'], y: 'half takes an Int and hands back an Int.' },
+        { k: 'Passing a function in', x: ['A parameter can have a function type. Then the caller chooses what the function does.'], c: 'func apply(_ f: (Int) -> Int, to n: Int) -> Int {\n  return f(n)\n}\nfunc square(_ n: Int) -> Int {\n  return n * n\n}\nprint(apply(square, to: 5))', o: '25' },
+        { p: 'apply and square are from the card above, and double is from the first card. What does this code print?', out: 'print(apply(double, to: 7))', a: '14', w: ['49', '7', '27'], y: 'apply calls whatever function it is given, here double.' },
+        { p: 'apply and square are from the card above. What does this code print?', out: 'print(apply(square, to: 3) + 1)', a: '10', w: ['16', '9', '7'], y: 'square of 3 is 9, and 9 add 1 is 10.' },
+        { bug: ['func double(_ n: Int) -> Int {', '  return n * 2', '}', 'let f = double', 'print(f)(4)'], a: 4, y: 'The call needs the value inside: print(f(4)).' },
+        { tf: 'A parameter can have a function as its type.', a: true, y: 'That lets the caller pass in the behaviour they want.' },
+        { build: 'print(apply(square, to: 5))', p: 'Print the result of applying square to 5' }
+      ] },
+      { t: 'Writing a closure', s: [
+        { k: 'A function with no name', x: ['A closure is a function written inline, in curly brackets, without func or a name. The parameters and result type come first, then the word in, then the body.'], c: 'let triple = { (n: Int) -> Int in\n  return n * 3\n}\nprint(triple(4))', o: '12' },
+        { out: 'let triple = { (n: Int) -> Int in\n  return n * 3\n}\nprint(triple(5))', a: '15', w: ['8', '53', '5'], y: 'triple multiplies by 3, and 5 times 3 is 15.' },
+        { fill: 'let add1 = { (n: Int) -> Int ___\n  return n + 1\n}', a: 'in', w: ['->', 'do', ':'], y: 'in separates the parameters from the body of a closure.' },
+        { q: 'What is a closure?', a: 'A function written inline, without a name', w: ['A struct with one property', 'The end of a loop', 'A kind of error'], y: 'Closures let you write a small function right where it is needed.' },
+        { k: 'Closures as arguments', x: ['The best use of a closure is to pass it straight into a function, instead of writing a named function you only use once.'], c: 'print(apply({ (n: Int) -> Int in\n  return n - 1\n}, to: 10))', o: '9' },
+        { p: 'apply(_:to:) is the function from the last lesson. What does this code print?', out: 'print(apply({ (n: Int) -> Int in\n  return n * 10\n}, to: 4))', a: '40', w: ['14', '410', '4'], y: 'The closure multiplies by 10, and apply runs it on 4.' },
+        { k: 'Swift fills in the types', x: ['apply already says the closure takes an Int and gives an Int, so you can leave the types out. And when the body is a single expression, return can go too.'], c: 'print(apply({ n in n + 100 }, to: 5))', o: '105' },
+        { p: 'apply(_:to:) is the function from the last lesson. What does this code print?', out: 'print(apply({ n in n * n }, to: 6))', a: '36', w: ['12', '66', '6'], y: 'The closure squares its value, and 6 times 6 is 36.' },
+        { q: 'Why can { n in n + 100 } leave out return?', a: 'Its body is one expression, so Swift returns it', w: ['Closures never return anything', 'n is a constant', 'return is only used in loops'], y: 'A body that is a single expression hands back its value without return.' },
+        { bug: ['let triple = { (n: Int) -> Int', '  return n * 3', '}', 'print(triple(2))'], a: 0, y: 'The parameters must be followed by in: { (n: Int) -> Int in.' },
+        { build: 'let triple = { (n: Int) -> Int in', p: 'Start a closure called triple that takes an Int n and hands back an Int' }
+      ] },
+      { t: 'Shorter closures', s: [
+        { k: 'Numbered parameters', x: ['Swift gives every closure shorthand names for its parameters: $0 for the first, $1 for the second. With them you can skip naming the parameters and the word in.'], c: 'print(apply({ $0 * 3 }, to: 7))', o: '21' },
+        { p: 'apply(_:to:) is the function from the first lesson. What does this code print?', out: 'print(apply({ $0 + 5 }, to: 5))', a: '10', w: ['55', '5', '0'], y: '$0 is the value 5, and 5 add 5 is 10.' },
+        { q: 'In a closure, what is $0?', a: 'The first parameter', w: ['The number zero', 'The result', 'The closure itself'], y: '$0 is shorthand for the first value passed in.' },
+        { k: 'Trailing closures', x: ['When the last parameter of a function is a function, the closure can go after the brackets. This is called a trailing closure, and Swift code uses it everywhere.'], c: 'func twice(_ n: Int, _ f: (Int) -> Int) -> Int {\n  return f(f(n))\n}\nprint(twice(3) { $0 + 10 })', o: '23' },
+        { p: 'twice is the function from the card above. What does this code print?', out: 'print(twice(2) { $0 * 3 })', a: '18', w: ['6', '12', '9'], y: '2 times 3 is 6, and 6 times 3 is 18.' },
+        { p: 'twice is the function from the card above. What does this code print?', out: 'print(twice(1) { $0 + $0 })', a: '4', w: ['2', '1', '3'], y: '1 add 1 is 2, and 2 add 2 is 4.' },
+        { k: 'Single expression functions', x: ['Named functions get the same shortcut. When the body is a single expression, return can be left out.'], c: 'func square(_ n: Int) -> Int {\n  n * n\n}\nprint(square(9))', o: '81' },
+        { out: 'func greet(_ name: String) -> String {\n  "Hi \\(name)"\n}\nprint(greet("Zoe"))', a: 'Hi Zoe', w: ['Hi name', 'Zoe', 'Nothing, return is missing'], y: 'The single expression is handed back without return.' },
+        { tf: 'A trailing closure is written after the closing bracket of the call.', a: true, y: 'twice(3) { $0 + 10 } puts the closure after the brackets.' },
+        { match: [['$0', 'the first parameter'], ['$1', 'the second parameter'], ['in', 'ends the parameter list'], ['(Int) -> Int', 'a function type']] },
+        { build: 'print(twice(3) { $0 + 10 })', p: 'Print the result of twice with 3 and a trailing closure that adds 10' }
+      ] },
+      { t: 'Closures you will meet everywhere', s: [
+        { k: 'Two parameters', x: ['A closure can take several values. With shorthand names, $0 is the first and $1 the second.'], c: 'let add: (Int, Int) -> Int = { $0 + $1 }\nprint(add(2, 3))', o: '5' },
+        { out: 'let sub: (Int, Int) -> Int = { $0 - $1 }\nprint(sub(10, 4))', a: '6', w: ['-6', '14', '104'], y: '$0 is 10 and $1 is 4, and 10 take away 4 is 6.' },
+        { k: 'Sorting with a closure', x: ['sorted(by:) takes a closure that gets two items and answers: should the first come before the second? $0 > $1 means bigger first.'], c: 'let nums = [3, 9, 1]\nprint(nums.sorted(by: { $0 > $1 }))', o: '[9, 3, 1]' },
+        { out: 'let nums = [5, 2, 8]\nprint(nums.sorted(by: { $0 > $1 }))', a: '[8, 5, 2]', w: ['[2, 5, 8]', '[5, 2, 8]', '[8, 2, 5]'], y: 'Bigger values go first, so the order is from biggest to smallest.' },
+        { out: 'let words = ["kiwi", "fig", "banana"]\nprint(words.sorted { $0.count < $1.count })', a: '["fig", "kiwi", "banana"]', w: ['["banana", "fig", "kiwi"]', '["banana", "kiwi", "fig"]', '["kiwi", "fig", "banana"]'], y: 'Shorter words come first: 3, then 4, then 6 letters.' },
+        { k: 'Operators are functions', x: ['An operator such as > or + is a function too. When it fits the type a parameter wants, you can pass it on its own.'], c: 'let nums = [3, 9, 1]\nprint(nums.sorted(by: >))\nprint(nums.sorted(by: <))', o: '[9, 3, 1]\n[1, 3, 9]' },
+        { out: 'let names = ["Mia", "Ada", "Zoe"]\nprint(names.sorted(by: >))', a: '["Zoe", "Mia", "Ada"]', w: ['["Ada", "Mia", "Zoe"]', '["Mia", "Ada", "Zoe"]', '["Zoe", "Ada", "Mia"]'], y: 'With > text goes from Z to A.' },
+        { q: 'What does the closure given to sorted(by:) answer?', a: 'Whether the first item should come before the second', w: ['Which item is biggest in the whole list', 'How many items there are', 'The new position of an item'], y: 'sorted asks the closure about pairs of items, many times.' },
+        { bug: ['let nums = [4, 1, 7]', 'let big = nums.sorted(by: { $0 > })', 'print(big)'], a: 1, y: 'The closure must compare two values: { $0 > $1 }.' },
+        { tf: 'nums.sorted(by: >) gives the biggest number first.', a: true, y: '> says the first of a pair goes first when it is bigger.' },
+        { build: 'let big = nums.sorted(by: >)', p: 'Store nums sorted biggest first in big, passing the > operator' }
+      ] }
+    ] },
+    { t: 'Transforming collections', d: 'map, filter, reduce and friends: work on whole collections at once.', lessons: [
+      { t: 'map', s: [
+        { k: 'Changing every item', x: ['map runs a closure on every item and gives back a new array of the results. The original array is not changed.'], c: 'let nums = [1, 2, 3]\nlet doubled = nums.map { $0 * 2 }\nprint(doubled)\nprint(nums)', o: '[2, 4, 6]\n[1, 2, 3]' },
+        { out: 'let nums = [5, 10]\nprint(nums.map { $0 + 1 })', a: '[6, 11]', w: ['[5, 10]', '[6, 10]', '17'], y: 'Every item has 1 added.' },
+        { out: 'let prices = [2, 3, 4]\nprint(prices.map { $0 * 10 })', a: '[20, 30, 40]', w: ['[2, 3, 4]', '90', '[20, 3, 4]'], y: 'map multiplies every price by 10.' },
+        { q: 'How many items does map give back?', a: 'The same number as the original array', w: ['Always one', 'Only the items that pass a test', 'Twice as many'], y: 'map makes exactly one result for each item.' },
+        { k: 'A different type out', x: ['The closure can hand back a different type. Here numbers go in and strings come out.'], c: 'let scores = [7, 9]\nlet labels = scores.map { "Score \\($0)" }\nprint(labels)', o: '["Score 7", "Score 9"]' },
+        { out: 'let names = ["ada", "sam"]\nprint(names.map { $0.uppercased() })', a: '["ADA", "SAM"]', w: ['["ada", "sam"]', '["Ada", "Sam"]', 'ADA SAM'], y: 'Each name is turned into capitals.' },
+        { out: 'let words = ["hi", "hello"]\nprint(words.map { $0.count })', a: '[2, 5]', w: ['2', '[7]', '["2", "5"]'], y: 'Each word becomes its number of characters.' },
+        { k: 'Reaching into structs', x: ['map is a quick way to pull one property out of every struct in an array.'], c: 'struct Pet { var name: String; var age: Int }\nlet pets = [Pet(name: "Kodo", age: 3), Pet(name: "Mia", age: 5)]\nprint(pets.map { $0.name })', o: '["Kodo", "Mia"]' },
+        { p: 'Pet is the struct from the card above. What does this code print?', out: 'let pets = [Pet(name: "Sam", age: 7), Pet(name: "Zoe", age: 2)]\nprint(pets.map { $0.age })', a: '[7, 2]', w: ['[2, 7]', '9', '["Sam", "Zoe"]'], y: 'map takes the age of each pet, in order.' },
+        { bug: ['let nums = [1, 2, 3]', 'nums.map { $0 * 2 }', 'print(nums)'], a: 1, y: 'map does not change nums. Its result is thrown away, so store it: let doubled = nums.map { $0 * 2 }.' },
+        { build: 'let doubled = nums.map { $0 * 2 }', p: 'Store every number in nums times 2 in doubled' }
+      ] },
+      { t: 'filter', s: [
+        { k: 'Keeping some items', x: ['filter runs a closure on every item and keeps only those where it answers true.'], c: 'let nums = [1, 2, 3, 4, 5, 6]\nprint(nums.filter { $0 % 2 == 0 })', o: '[2, 4, 6]' },
+        { out: 'let nums = [3, 8, 1, 9]\nprint(nums.filter { $0 > 2 })', a: '[3, 8, 9]', w: ['[8, 9]', '[1]', '[3, 8, 1, 9]'], y: '3, 8 and 9 are greater than 2.' },
+        { out: 'let names = ["Ada", "Sam", "Al"]\nprint(names.filter { $0.hasPrefix("A") })', a: '["Ada", "Al"]', w: ['["Sam"]', '["Ada"]', '["Ada", "Sam", "Al"]'], y: 'Only the names that start with A are kept.' },
+        { q: 'What must the closure given to filter hand back?', a: 'A Bool: true to keep the item', w: ['The new item', 'An index', 'A count'], y: 'filter asks a yes or no question about each item.' },
+        { k: 'Counting matches', x: ['Put .count after filter to find how many items pass the test.'], c: 'let marks = [45, 80, 62, 30]\nlet passed = marks.filter { $0 >= 50 }.count\nprint(passed)', o: '2' },
+        { out: 'let marks = [90, 49, 50, 12]\nprint(marks.filter { $0 >= 50 }.count)', a: '2', w: ['1', '3', '[90, 50]'], y: '90 and 50 are at least 50.' },
+        { out: 'let words = ["sun", "sea", "sky", "moon"]\nprint(words.filter { $0.count == 3 }.count)', a: '3', w: ['1', '4', '9'], y: 'sun, sea and sky have three letters.' },
+        { k: 'Filtering structs', x: ['The test can use any property of a struct.'], c: 'let pets = [Pet(name: "Kodo", age: 3), Pet(name: "Mia", age: 5), Pet(name: "Leo", age: 8)]\nlet older = pets.filter { $0.age > 4 }\nprint(older.count)', o: '2' },
+        { p: 'pets holds Kodo aged 3, Mia aged 5 and Leo aged 8. What does this code print?', out: 'print(pets.filter { $0.age < 6 }.map { $0.name })', a: '["Kodo", "Mia"]', w: ['["Leo"]', '["Kodo"]', '[3, 5]'], y: 'filter keeps Kodo and Mia, and map takes their names.' },
+        { bug: ['let nums = [1, 2, 3]', 'let big = nums.filter { $0 * 2 }', 'print(big)'], a: 1, y: 'The closure must answer true or false, such as { $0 > 1 }.' },
+        { tf: 'filter can give back fewer items than it started with.', a: true, y: 'Only items that pass the test are kept.' },
+        { build: 'let passed = marks.filter { $0 >= 50 }', p: 'Keep only the marks of at least 50 in passed' }
+      ] },
+      { t: 'reduce and compactMap', s: [
+        { k: 'Combining into one value', x: ['reduce combines every item into one answer. You give a starting value and a closure that joins the answer so far ($0) with the next item ($1).'], c: 'let nums = [1, 2, 3, 4]\nlet total = nums.reduce(0) { $0 + $1 }\nprint(total)', o: '10' },
+        { out: 'let nums = [5, 5, 5]\nprint(nums.reduce(0) { $0 + $1 })', a: '15', w: ['5', '555', '0'], y: 'Starting at 0, each 5 is added: 15.' },
+        { out: 'let nums = [2, 3, 4]\nprint(nums.reduce(1) { $0 * $1 })', a: '24', w: ['9', '10', '0'], y: 'Starting at 1, it multiplies: 1, 2, 6, 24.' },
+        { k: 'The short way', x: ['As with sorted, an operator can stand in for the closure.'], c: 'print([1, 2, 3].reduce(0, +))\nprint(["a", "b", "c"].reduce("", +))', o: '6\nabc' },
+        { out: 'print([10, 20].reduce(5, +))', a: '35', w: ['30', '1020', '5'], y: 'The start is 5, then 10 and 20 are added: 35.' },
+        { q: 'In reduce(0) { $0 + $1 }, what is $0?', a: 'The answer so far', w: ['Always zero', 'The last item', 'The number of items'], y: '$0 is the running answer and $1 is the next item.' },
+        { k: 'compactMap', x: ['compactMap is map that throws away nils. It is perfect for turning text into numbers and dropping the ones that fail.'], c: 'let input = ["4", "x", "7"]\nlet numbers = input.compactMap { Int($0) }\nprint(numbers)', o: '[4, 7]' },
+        { out: 'let input = ["1", "2", "three"]\nprint(input.compactMap { Int($0) })', a: '[1, 2]', w: ['[1, 2, nil]', '[1, 2, 3]', '["1", "2"]'], y: 'Int("three") is nil, so it is dropped.' },
+        { out: 'let input = ["10", "a", "5"]\nprint(input.compactMap { Int($0) }.reduce(0, +))', a: '15', w: ['105', '10', '0'], y: 'compactMap gives [10, 5], and reduce adds them.' },
+        { match: [['map', 'changes every item'], ['filter', 'keeps some items'], ['reduce', 'combines into one value'], ['compactMap', 'changes items and drops nils']] },
+        { bug: ['let input = ["1", "x"]', 'let nums: [Int] = input.map { Int($0) }', 'print(nums)'], a: 1, y: 'map keeps the nils, giving [Int?]. Use compactMap to drop them.' },
+        { build: 'let total = nums.reduce(0, +)', p: 'Add up every number in nums and store it in total' }
+      ] },
+      { t: 'Finding and checking', s: [
+        { k: 'The first match', x: ['first(where:) finds the first item that passes a test. There may be none, so it gives an optional.'], c: 'let nums = [3, 8, 12, 5]\nprint(nums.first(where: { $0 > 6 }) ?? 0)\nprint(nums.first(where: { $0 > 20 }) ?? 0)', o: '8\n0' },
+        { out: 'let names = ["Sam", "Mia", "Max"]\nprint(names.first(where: { $0.hasPrefix("M") }) ?? "none")', a: 'Mia', w: ['Max', 'none', '["Mia", "Max"]'], y: 'Mia is the first name that starts with M.' },
+        { q: 'Why does first(where:) give an optional?', a: 'There might be no item that passes the test', w: ['Arrays are always optional', 'It can give many items', 'To make it faster'], y: 'If nothing matches, the answer is nil.' },
+        { k: 'Yes or no questions', x: ['contains(where:) asks whether any item passes. allSatisfy asks whether every item passes. Both stop as soon as they know the answer.'], c: 'let ages = [12, 15, 19]\nprint(ages.contains(where: { $0 >= 18 }))\nprint(ages.allSatisfy { $0 >= 18 })', o: 'true\nfalse' },
+        { out: 'let marks = [60, 72, 55]\nprint(marks.allSatisfy { $0 >= 50 })', a: 'true', w: ['false', '3', '[60, 72, 55]'], y: 'Every mark is at least 50.' },
+        { out: 'let words = ["cat", "dog"]\nprint(words.contains(where: { $0.count > 3 }))', a: 'false', w: ['true', 'dog', '2'], y: 'Neither word has more than three letters.' },
+        { k: 'Chains', x: ['These tools can be joined into a chain, each working on the result of the one before. Read it from left to right.'], c: 'let nums = [1, 2, 3, 4, 5]\nlet result = nums.filter { $0 % 2 == 1 }.map { $0 * 10 }.reduce(0, +)\nprint(result)', o: '90' },
+        { out: 'let nums = [1, 2, 3, 4]\nprint(nums.map { $0 * $0 }.filter { $0 > 5 })', a: '[9, 16]', w: ['[1, 4]', '[3, 4]', '[1, 4, 9, 16]'], y: 'Squares are [1, 4, 9, 16], and only 9 and 16 are above 5.' },
+        { out: 'let prices = [4, 12, 7, 20]\nprint(prices.filter { $0 < 10 }.reduce(0, +))', a: '11', w: ['43', '4', '7'], y: 'filter keeps 4 and 7, and they add up to 11.' },
+        { bug: ['let nums = [1, 2, 3]', 'let first = nums.first(where: { $0 > 1 })', 'print(first + 1)'], a: 2, y: 'first is an optional Int. Unwrap it, for example with (first ?? 0) + 1.' },
+        { tf: 'allSatisfy is true only if every item passes the test.', a: true, y: 'One failing item makes it false.' },
+        { build: 'ages.contains(where: { $0 >= 18 })', p: 'Ask whether any age is at least 18' }
+      ] }
+    ] },
+    { t: 'Choosing a collection', d: 'Tuples, sets and nested data, and how to choose between them.', lessons: [
+      { t: 'Tuples', s: [
+        { k: 'A few values together', x: ['A tuple groups a few values without making a struct. Write them in brackets with commas. Read them by position: .0, .1 and so on.'], c: 'let point = (3, 4)\nprint(point.0)\nprint(point)', o: '3\n(3, 4)' },
+        { out: 'let pair = ("Ada", 36)\nprint(pair.1)', a: '36', w: ['Ada', '(Ada, 36)', '1'], y: '.1 is the second value, because positions start at 0.' },
+        { k: 'Names inside a tuple', x: ['Each value can have a name, which is clearer than a number.'], c: 'let point = (x: 3, y: 4)\nprint(point.x + point.y)\nprint(point)', o: '7\n(x: 3, y: 4)' },
+        { out: 'let size = (width: 5, height: 2)\nprint(size.width * size.height)', a: '10', w: ['7', '52', '(5, 2)'], y: 'width is 5 and height is 2, so the product is 10.' },
+        { k: 'Handing back two values', x: ['A function can hand back a tuple, giving two answers at once. Unpack it with let and names in brackets.'], c: 'func minMax(_ a: [Int]) -> (low: Int, high: Int) {\n  return (a.min() ?? 0, a.max() ?? 0)\n}\nlet (lo, hi) = minMax([4, 9, 1])\nprint(lo, hi)', o: '1 9' },
+        { p: 'minMax is the function from the card above. What does this code print?', out: 'let r = minMax([7, 3, 5])\nprint(r.high - r.low)', a: '4', w: ['7', '3', '10'], y: 'The highest is 7 and the lowest is 3.' },
+        { p: 'minMax is the function from the card above. What does this code print?', out: 'let (lo, hi) = minMax([2, 8])\nprint(hi)\nprint(lo)', a: '8\n2', w: ['2\n8', '8', '(2, 8)'], y: 'hi is the second value, 8, and it is printed first.' },
+        { q: 'When is a struct better than a tuple?', a: 'When the group of values is used in many places or needs methods', w: ['Never, tuples are always better', 'When there are exactly two values', 'When the values are numbers'], y: 'Tuples suit quick, local groups. A struct gives a named type with methods.' },
+        { bug: ['let point = (x: 3, y: 4)', 'print(point.z)'], a: 1, y: 'The tuple only has x and y.' },
+        { tf: 'You have used tuples before, in for (word, n) in counts.', a: true, y: 'Each pair from a dictionary is a tuple of a key and a value.' },
+        { build: 'let (lo, hi) = minMax(nums)', p: 'Unpack the low and high values from minMax of nums into lo and hi' }
+      ] },
+      { t: 'Sets', s: [
+        { k: 'No repeats, no order', x: ['A Set holds values with no repeats and no order. Adding something that is already there does nothing.', 'Write the type as Set<String>, or let Swift work it out from Set(...).'], c: 'let s = Set([1, 2, 2, 3, 3, 3])\nprint(s.count)', o: '3' },
+        { out: 'let s = Set(["a", "b", "a"])\nprint(s.count)', a: '2', w: ['3', '1', '0'], y: 'The second "a" is a repeat, so only a and b are kept.' },
+        { out: 'let nums = [4, 4, 5, 6, 6]\nprint(Set(nums).count)', a: '3', w: ['5', '2', '4'], y: 'Set(nums) keeps 4, 5 and 6 once each.' },
+        { k: 'Adding and checking', x: ['insert adds a value. contains asks whether it is there, and on a set that is very fast however big the set grows.', 'A set has no order, so to print it neatly, sort it first.'], c: 'var seen: Set<String> = []\nseen.insert("Ada")\nseen.insert("Sam")\nseen.insert("Ada")\nprint(seen.contains("Sam"))\nprint(seen.sorted())', o: 'true\n["Ada", "Sam"]' },
+        { out: 'var seen: Set<String> = []\nseen.insert("Mia")\nseen.insert("Mia")\nprint(seen.count)', a: '1', w: ['2', '0', 'Mia'], y: 'The second insert is a repeat, so it changes nothing.' },
+        { out: 'var tags: Set<String> = ["red"]\ntags.insert("blue")\nprint(tags.contains("green"))', a: 'false', w: ['true', 'green', '2'], y: 'green was never added.' },
+        { q: 'Why does the card call sorted() before printing a set?', a: 'A set has no order, so printing it directly could show any order', w: ['Sets cannot be printed', 'sorted removes repeats', 'To make the set smaller'], y: 'Sorting turns it into an array in a fixed, predictable order.' },
+        { k: 'Spotting repeats', x: ['A set is the natural tool for remembering what you have already seen.'], c: 'var seen: Set<String> = []\nfor name in ["Ada", "Sam", "Ada"] {\n  if seen.contains(name) {\n    print("Repeat: \\(name)")\n  }\n  seen.insert(name)\n}', o: 'Repeat: Ada' },
+        { out: 'var seen: Set<Int> = []\nfor n in [1, 2, 1, 3, 2] {\n  if seen.contains(n) {\n    print(n)\n  }\n  seen.insert(n)\n}', a: '1\n2', w: ['1\n2\n3', '2\n1', '1'], y: 'The second 1 and the second 2 are repeats, in that order.' },
+        { bug: ['let s: Set<Int> = [3, 1, 2]', 'print(s[0])'], a: 1, y: 'A set has no order, so it has no index 0. Use contains, or sort it first.' },
+        { tf: 'A set can hold the same value twice.', a: false, y: 'Every value in a set is unique.' },
+        { build: 'var seen: Set<String> = []', p: 'Make an empty set of strings called seen that can change' }
+      ] },
+      { t: 'Set maths and choosing', s: [
+        { k: 'Combining sets', x: ['union gives everything in either set. intersection gives only what is in both. subtracting gives what is in the first but not the second.'], c: 'let a: Set = [1, 2, 3]\nlet b: Set = [2, 3, 4]\nprint(a.union(b).sorted())\nprint(a.intersection(b).sorted())\nprint(a.subtracting(b).sorted())', o: '[1, 2, 3, 4]\n[2, 3]\n[1]' },
+        { out: 'let a: Set = [1, 5]\nlet b: Set = [5, 9]\nprint(a.union(b).sorted())', a: '[1, 5, 9]', w: ['[1, 5, 5, 9]', '[5]', '[1, 9]'], y: 'union keeps everything, with 5 only once.' },
+        { out: 'let mia: Set = ["tea", "cake", "jam"]\nlet sam: Set = ["jam", "tea", "eggs"]\nprint(mia.intersection(sam).sorted())', a: '["jam", "tea"]', w: ['["cake", "eggs"]', '["tea", "jam"]', '["cake", "jam", "tea", "eggs"]'], y: 'jam and tea are in both, and sorted puts them A to Z.' },
+        { out: 'let all: Set = [1, 2, 3, 4]\nlet done: Set = [2, 4]\nprint(all.subtracting(done).sorted())', a: '[1, 3]', w: ['[2, 4]', '[1, 2, 3, 4]', '[]'], y: 'subtracting removes 2 and 4, leaving 1 and 3.' },
+        { k: 'Which collection?', x: ['Use an array when order matters or repeats are allowed. Use a dictionary to look values up by a key. Use a set for unique values and fast "is it in there?" checks.'], c: 'let queue = ["Ada", "Sam"]       // order\nlet ages = ["Ada": 36]           // lookup\nlet visited: Set = ["home"]      // unique' },
+        { q: 'You need a list of songs to play, in order, possibly with repeats. Which collection fits?', a: 'An array', w: ['A set', 'A dictionary', 'A tuple'], y: 'Arrays keep order and allow repeats.' },
+        { q: 'You need to look up a price by product name. Which collection fits?', a: 'A dictionary', w: ['An array', 'A set', 'A tuple'], y: 'A dictionary maps a key, the name, to a value, the price.' },
+        { q: 'You need to remember which usernames are taken, and check quickly. Which collection fits?', a: 'A set', w: ['An array', 'A tuple', 'A dictionary of Bools'], y: 'A set holds unique values and answers contains quickly.' },
+        { match: [['union', 'in either set'], ['intersection', 'in both sets'], ['subtracting', 'in the first only'], ['contains', 'is it in the set']] },
+        { tf: 'Checking contains on a big array is just as fast as on a big set.', a: false, y: 'An array checks item by item. A set jumps straight to the answer.' },
+        { build: 'print(a.intersection(b).sorted())', p: 'Print what a and b have in common, sorted' }
+      ] },
+      { t: 'Nested data', s: [
+        { k: 'Arrays of arrays', x: ['An array can hold arrays. A grid is an array of rows. The first index picks the row, the second picks the item in it.'], c: 'let grid = [\n  [1, 2, 3],\n  [4, 5, 6]\n]\nprint(grid[1][0])\nprint(grid[0])', o: '4\n[1, 2, 3]' },
+        { out: 'let grid = [[1, 2], [3, 4], [5, 6]]\nprint(grid[2][1])', a: '6', w: ['5', '3', '4'], y: 'Row 2 is [5, 6], and index 1 in it is 6.' },
+        { out: 'let grid = [[1, 2], [3, 4]]\nvar total = 0\nfor row in grid {\n  for n in row {\n    total += n\n  }\n}\nprint(total)', a: '10', w: ['3', '7', '4'], y: 'The loops visit every number: 1 + 2 + 3 + 4.' },
+        { q: 'What is the type of [[1, 2], [3, 4]]?', a: '[[Int]]', w: ['[Int]', '[Int: Int]', 'Set<Int>'], y: 'It is an array whose items are arrays of Int.' },
+        { k: 'Dictionaries of arrays', x: ['A dictionary can hold an array for each key. The default: form of a lookup gives an empty array when the key is new, so you can append straight away.'], c: 'var groups: [String: [String]] = [:]\ngroups["fruit", default: []].append("apple")\ngroups["fruit", default: []].append("pear")\ngroups["veg", default: []].append("leek")\nprint(groups["fruit"] ?? [])', o: '["apple", "pear"]' },
+        { out: 'var groups: [String: [String]] = [:]\ngroups["a", default: []].append("ant")\ngroups["b", default: []].append("bee")\ngroups["a", default: []].append("ape")\nprint(groups["a"] ?? [])', a: '["ant", "ape"]', w: ['["ant"]', '["ant", "bee", "ape"]', '["ape"]'], y: 'Two words were added under the key a.' },
+        { k: 'default: for counting', x: ['The same trick makes counting shorter than the ?? 0 way you saw before.'], c: 'var counts: [String: Int] = [:]\nfor word in ["red", "blue", "red"] {\n  counts[word, default: 0] += 1\n}\nprint(counts["red"] ?? 0)', o: '2' },
+        { out: 'var counts: [String: Int] = [:]\nfor ch in ["x", "y", "x", "x"] {\n  counts[ch, default: 0] += 1\n}\nprint(counts["x"] ?? 0)', a: '3', w: ['1', '4', '2'], y: 'x appears three times.' },
+        { out: 'let classes = ["A": [70, 80], "B": [90]]\nprint(classes["A"]?.count ?? 0)', a: '2', w: ['1', '150', '0'], y: 'The A key holds two marks.' },
+        { bug: ['var groups: [String: [String]] = [:]', 'groups["fruit"].append("apple")', 'print(groups)'], a: 1, y: 'groups["fruit"] is an optional. Use groups["fruit", default: []].append("apple").' },
+        { build: 'counts[word, default: 0] += 1', p: 'Add 1 to the count for word, starting from 0' }
+      ] }
+    ] },
+    { t: 'Sorting and searching', d: 'Put data in order and find things in it.', lessons: [
+      { t: 'Sorting structs', s: [
+        { k: 'Sorting by a property', x: ['Structs have no natural order, so tell sorted which property to compare. The closure gets two pets and answers whether the first comes first.'], c: 'struct Pet { var name: String; var age: Int }\nlet pets = [Pet(name: "Kodo", age: 3), Pet(name: "Mia", age: 1), Pet(name: "Leo", age: 6)]\nlet young = pets.sorted { $0.age < $1.age }\nprint(young.map { $0.name })', o: '["Mia", "Kodo", "Leo"]' },
+        { p: 'pets is the array from the card above. What does this code print?', out: 'let old = pets.sorted { $0.age > $1.age }\nprint(old.map { $0.name })', a: '["Leo", "Kodo", "Mia"]', w: ['["Mia", "Kodo", "Leo"]', '["Kodo", "Mia", "Leo"]', '["Leo", "Mia", "Kodo"]'], y: 'Bigger ages first: Leo 6, Kodo 3, Mia 1.' },
+        { p: 'pets is the array from the card above. What does this code print?', out: 'let byName = pets.sorted { $0.name < $1.name }\nprint(byName.map { $0.name })', a: '["Kodo", "Leo", "Mia"]', w: ['["Mia", "Leo", "Kodo"]', '["Kodo", "Mia", "Leo"]', '["Leo", "Kodo", "Mia"]'], y: 'Names in order from A to Z.' },
+        { k: 'Sorting in place', x: ['sorted() makes a new array. sort() changes the array itself, so it needs var. The same goes for sort(by:).'], c: 'var nums = [3, 1, 2]\nnums.sort()\nprint(nums)\nnums.sort(by: >)\nprint(nums)', o: '[1, 2, 3]\n[3, 2, 1]' },
+        { out: 'var nums = [9, 4, 6]\nnums.sort()\nprint(nums)', a: '[4, 6, 9]', w: ['[9, 4, 6]', '[9, 6, 4]', 'Nothing'], y: 'sort() changes nums itself into order.' },
+        { bug: ['let nums = [5, 2, 7]', 'nums.sort()', 'print(nums)'], a: 1, y: 'sort() changes the array, so nums must be made with var.' },
+        { k: 'Reversing', x: ['reversed() gives the items backwards. Wrap it in Array(...) to get an ordinary array, for example to print it.'], c: 'let nums = [1, 2, 3]\nprint(Array(nums.reversed()))', o: '[3, 2, 1]' },
+        { out: 'let names = ["Ada", "Sam", "Zoe"]\nprint(Array(names.reversed()))', a: '["Zoe", "Sam", "Ada"]', w: ['["Ada", "Sam", "Zoe"]', '["Zoe", "Ada", "Sam"]', '["Sam", "Zoe", "Ada"]'], y: 'The order is turned backwards.' },
+        { q: 'What is the difference between sorted() and sort()?', a: 'sorted() makes a new array, sort() changes the array itself', w: ['sort() is for numbers only', 'sorted() is slower', 'There is none'], y: 'The ed form hands back a new value, as with reversed() and uppercased().' },
+        { match: [['sorted()', 'new array in order'], ['sort()', 'puts this array in order'], ['sorted(by: >)', 'new array, biggest first'], ['reversed()', 'items backwards']] },
+        { build: 'pets.sorted { $0.age < $1.age }', p: 'Sort pets youngest first' }
+      ] },
+      { t: 'Sorting by two things', s: [
+        { k: 'Breaking ties', x: ['When two items are equal on the first property, compare a second one. Write the closure out in full with named parameters.'], c: 'struct Player { var name: String; var score: Int }\nlet players = [Player(name: "Sam", score: 5), Player(name: "Ada", score: 9), Player(name: "Mia", score: 5)]\nlet table = players.sorted { a, b in\n  if a.score != b.score { return a.score > b.score }\n  return a.name < b.name\n}\nprint(table.map { $0.name })', o: '["Ada", "Mia", "Sam"]' },
+        { q: 'In the card, why does Mia come before Sam?', a: 'They have the same score, so names are compared A to Z', w: ['Mia has a higher score', 'Mia was added first', 'Sorting is random for ties'], y: 'Equal scores fall through to the name comparison.' },
+        { p: 'Player and the sorting closure are from the card above. What does this code print?', out: 'let players = [Player(name: "Zoe", score: 3), Player(name: "Leo", score: 3), Player(name: "Kodo", score: 8)]\nlet table = players.sorted { a, b in\n  if a.score != b.score { return a.score > b.score }\n  return a.name < b.name\n}\nprint(table.map { $0.name })', a: '["Kodo", "Leo", "Zoe"]', w: ['["Kodo", "Zoe", "Leo"]', '["Leo", "Zoe", "Kodo"]', '["Zoe", "Leo", "Kodo"]'], y: 'Kodo has the top score. Leo and Zoe tie, so Leo comes first by name.' },
+        { k: 'Named closure parameters', x: ['{ a, b in ... } names the two parameters a and b instead of $0 and $1. For a closure longer than one line, names are much easier to read.'], c: 'let sorted1 = nums.sorted { $0 > $1 }\nlet sorted2 = nums.sorted { a, b in a > b }' },
+        { q: 'Which closure is the same as { $0 < $1 }?', a: '{ a, b in a < b }', w: ['{ a, b in b < a }', '{ a in a < 1 }', '{ $1 < $0 }'], y: 'a is the first parameter and b the second.' },
+        { out: 'let words = ["bb", "a", "cc", "b"]\nlet sortedWords = words.sorted { a, b in\n  if a.count != b.count { return a.count < b.count }\n  return a < b\n}\nprint(sortedWords)', a: '["a", "b", "bb", "cc"]', w: ['["a", "b", "cc", "bb"]', '["bb", "cc", "a", "b"]', '["a", "bb", "b", "cc"]'], y: 'Shorter words first, and words of the same length A to Z.' },
+        { k: 'Comparing text', x: ['< on strings compares them like a dictionary does, but capital letters all come before small ones. Compare lowercased() versions when case should not matter.'], c: 'print("Zoe" < "ada")\nprint("Zoe".lowercased() < "ada".lowercased())', o: 'true\nfalse' },
+        { out: 'print("Mia" < "Sam")', a: 'true', w: ['false', 'Mia', 'Sam'], y: 'M comes before S.' },
+        { bug: ['let table = players.sorted { a, b in', '  if a.score != b.score { a.score > b.score }', '  return a.name < b.name', '}'], a: 1, y: 'Inside a longer closure each answer needs return: { return a.score > b.score }.' },
+        { tf: 'In Swift, "Zoe" < "ada" is true.', a: true, y: 'Capital letters come before small letters when strings are compared.' },
+        { build: 'return a.name < b.name', p: 'Break a tie by answering whether the name of a comes first' }
+      ] },
+      { t: 'Finding things', s: [
+        { k: 'Where is it?', x: ['firstIndex(of:) gives the position of the first matching item, or nil if it is not there.'], c: 'let names = ["Ada", "Sam", "Mia"]\nprint(names.firstIndex(of: "Sam") ?? -1)\nprint(names.firstIndex(of: "Leo") ?? -1)', o: '1\n-1' },
+        { out: 'let nums = [4, 7, 7, 2]\nprint(nums.firstIndex(of: 7) ?? -1)', a: '1', w: ['2', '7', '-1'], y: 'The first 7 is at index 1.' },
+        { k: 'Searching with a test', x: ['firstIndex(where:) uses a closure instead of a value, just like first(where:).'], c: 'let temps = [12, 18, 25, 30]\nif let i = temps.firstIndex(where: { $0 > 20 }) {\n  print("Day \\(i) was hot")\n}', o: 'Day 2 was hot' },
+        { out: 'let temps = [5, 9, 3, 11]\nif let i = temps.firstIndex(where: { $0 > 10 }) {\n  print(i)\n} else {\n  print("none")\n}', a: '3', w: ['11', '2', 'none'], y: '11 is the first value above 10, and it sits at index 3.' },
+        { k: 'How it works inside', x: ['These tools do a linear search: they look at the items one at a time from the start. Here is the same idea by hand.'], c: 'func find(_ target: Int, in items: [Int]) -> Int? {\n  for (i, item) in items.enumerated() {\n    if item == target { return i }\n  }\n  return nil\n}\nprint(find(9, in: [3, 9, 4]) ?? -1)', o: '1' },
+        { p: 'find(_:in:) is the function from the card above. What does this code print?', out: 'print(find(5, in: [1, 2, 3]) ?? -1)', a: '-1', w: ['5', '0', 'nil'], y: '5 is not in the array, so find hands back nil and the fallback is used.' },
+        { q: 'For an array of 1,000 items, how many checks might a linear search need at worst?', a: '1,000', w: ['1', '10', '500,000'], y: 'If the item is last or missing, every item is checked.' },
+        { q: 'Why does find hand back Int? rather than plain Int?', a: 'The item may not be in the array', w: ['Indexes can be negative', 'enumerated needs it', 'Ints cannot be returned from loops'], y: 'nil means not found, which is safer than a made up number.' },
+        { bug: ['let names = ["Ada", "Sam"]', 'let i = names.firstIndex(of: "Sam")', 'print(names[i])'], a: 2, y: 'i is an optional. Unwrap it with if let before using it as an index.' },
+        { tf: 'firstIndex(of:) gives nil when the item is missing.', a: true, y: 'There is no position to give, so it gives nil.' },
+        { build: 'if let i = names.firstIndex(of: "Sam") {', p: 'Start an if let that finds the index of Sam in names' }
+      ] },
+      { t: 'Binary search', s: [
+        { k: 'Halving the problem', x: ['If an array is sorted, there is a faster way to search. Look at the middle item. If the target is bigger, it can only be in the top half. If smaller, the bottom half.', 'Each step throws away half of what is left.'], c: '// looking for 7 in [1, 3, 5, 7, 9, 11, 13]\n// middle is 7: found in one step' },
+        { q: 'What must be true of an array before binary search works?', a: 'It must be sorted', w: ['It must hold strings', 'It must have an even count', 'It must have no repeats'], y: 'Halving only works if bigger items are always on one side.' },
+        { q: 'Searching for 11 in [1, 3, 5, 7, 9, 11, 13], the middle is 7. Which half is kept?', a: 'The top half: 9, 11, 13', w: ['The bottom half: 1, 3, 5', 'Both halves', 'Neither, 11 is not there'], y: '11 is bigger than 7, so it can only be above it.' },
+        { k: 'Binary search in Swift', x: ['low and high mark the part still being searched. var low = 0, high = a.count - 1 makes two variables on one line.'], c: 'func search(_ a: [Int], for t: Int) -> Int? {\n  var low = 0, high = a.count - 1\n  while low <= high {\n    let mid = (low + high) / 2\n    if a[mid] == t { return mid }\n    if a[mid] < t { low = mid + 1 } else { high = mid - 1 }\n  }\n  return nil\n}' },
+        { p: 'search is the function from the card above. What does this code print?', out: 'print(search([2, 4, 6, 8, 10], for: 8) ?? -1)', a: '3', w: ['8', '4', '-1'], y: '8 sits at index 3.' },
+        { p: 'search is the function from the card above. What does this code print?', out: 'print(search([2, 4, 6, 8, 10], for: 5) ?? -1)', a: '-1', w: ['2', '5', '3'], y: '5 is not in the array, so low passes high and search gives nil.' },
+        { q: 'In search, why is it low = mid + 1 and not low = mid?', a: 'mid has already been checked, so the search starts just after it', w: ['To count the steps', 'Because indexes start at 1', 'It makes no difference'], y: 'Moving past mid stops the same item being checked forever.' },
+        { k: 'Why it is fast', x: ['Each step halves what is left. 1,000 items need about 10 steps. A million need about 20. Doubling the data adds only one more step.'], c: '// items      steps at most\n// 1,000      about 10\n// 1,000,000  about 20' },
+        { q: 'About how many steps does binary search need for 2,000 items?', a: 'About 11', w: ['About 2,000', 'About 1,000', 'About 200'], y: 'Doubling from 1,000 adds one step to about 10.' },
+        { tf: 'Binary search works on an array in any order.', a: false, y: 'It only works on sorted data.' },
+        { bug: ['var low = 0, high = a.count - 1', 'while low <= high {', '  let mid = (low + high) / 2', '  if a[mid] == t { return mid }', '  if a[mid] < t { low = mid } else { high = mid - 1 }', '}'], a: 4, y: 'low must move past mid: low = mid + 1. Otherwise the loop can check the same item forever.' },
+        { build: 'let mid = (low + high) / 2', p: 'Store the index halfway between low and high in mid' }
+      ] }
+    ] },
+    { t: 'Recursion and speed', d: 'Functions that call themselves, and how to tell fast code from slow.', lessons: [
+      { t: 'A function that calls itself', s: [
+        { k: 'Recursion', x: ['A function may call itself. This is called recursion. Each call works on a smaller piece of the problem.', 'It must have a base case: a point where it stops calling itself.'], c: 'func countdown(_ n: Int) {\n  if n == 0 {\n    print("Go")\n    return\n  }\n  print(n)\n  countdown(n - 1)\n}\ncountdown(3)', o: '3\n2\n1\nGo' },
+        { p: 'countdown is the function from the card above. What does this code print?', out: 'countdown(2)', a: '2\n1\nGo', w: ['2\n1\n0\nGo', 'Go\n1\n2', '2\nGo'], y: 'It prints 2, calls itself with 1, prints 1, then 0 hits the base case.' },
+        { q: 'What is the base case in countdown?', a: 'n == 0, where it prints Go and stops', w: ['print(n)', 'countdown(n - 1)', 'The first call, countdown(3)'], y: 'The base case is where the function stops calling itself.' },
+        { k: 'Without a base case', x: ['If nothing stops it, the function calls itself forever. Each call uses some memory, so the program soon crashes with a stack overflow.'], c: 'func forever(_ n: Int) {\n  print(n)\n  forever(n + 1) // never stops\n}' },
+        { bug: ['func countdown(_ n: Int) {', '  print(n)', '  countdown(n - 1)', '}'], a: 2, y: 'There is no base case, so countdown calls itself forever. It needs a check such as if n == 0 { return }.' },
+        { tf: 'Every recursive function needs a way to stop.', a: true, y: 'Without a base case it never ends and crashes.' },
+        { k: 'Work after the call', x: ['Code after the recursive call runs as each call finishes, from the deepest one back out. This prints in the opposite order.'], c: 'func countUp(_ n: Int) {\n  if n == 0 { return }\n  countUp(n - 1)\n  print(n)\n}\ncountUp(3)', o: '1\n2\n3' },
+        { out: 'func show(_ n: Int) {\n  if n == 0 { return }\n  print("in \\(n)")\n  show(n - 1)\n  print("out \\(n)")\n}\nshow(2)', a: 'in 2\nin 1\nout 1\nout 2', w: ['in 2\nout 2\nin 1\nout 1', 'in 2\nin 1\nout 2\nout 1', 'in 1\nin 2\nout 1\nout 2'], y: 'Both ins print on the way down. The outs print on the way back, deepest first.' },
+        { q: 'Why does countUp(3) print 1 first?', a: 'The print comes after the call, so the deepest call prints first', w: ['Swift sorts the output', 'n starts at 1', 'The base case prints 1'], y: 'Each call waits for the smaller call to finish before printing.' },
+        { tf: 'In countUp, the numbers print on the way back out of the calls.', a: true, y: 'print comes after the recursive call, so it runs as each call finishes.' },
+        { build: 'countdown(n - 1)', p: 'Call countdown again with one less than n' }
+      ] },
+      { t: 'Recursion that gives answers', s: [
+        { k: 'Factorial', x: ['The factorial of 4 is 4 times 3 times 2 times 1. Put another way: the factorial of n is n times the factorial of n - 1, and the factorial of 1 is 1.', 'That sentence turns straight into code.'], c: 'func factorial(_ n: Int) -> Int {\n  if n <= 1 { return 1 }\n  return n * factorial(n - 1)\n}\nprint(factorial(4))', o: '24' },
+        { p: 'factorial is the function from the card above. What does this code print?', out: 'print(factorial(3))', a: '6', w: ['3', '9', '24'], y: '3 times 2 times 1 is 6.' },
+        { p: 'factorial is the function from the card above. What does this code print?', out: 'print(factorial(5))', a: '120', w: ['24', '15', '60'], y: '5 times factorial(4), which is 24, gives 120.' },
+        { k: 'Shrinking a number', x: ['n % 10 is the last digit of n, and n / 10 is n without its last digit. Adding the last digit to the sum of the rest gives the sum of all digits.'], c: 'func digitSum(_ n: Int) -> Int {\n  if n < 10 { return n }\n  return n % 10 + digitSum(n / 10)\n}\nprint(digitSum(123))', o: '6' },
+        { p: 'digitSum is the function from the card above. What does this code print?', out: 'print(digitSum(405))', a: '9', w: ['405', '45', '0'], y: '4 + 0 + 5 is 9.' },
+        { p: 'digitSum is the function from the card above. What does this code print?', out: 'print(digitSum(7))', a: '7', w: ['0', '14', '1'], y: '7 is below 10, so the base case hands it straight back.' },
+        { k: 'Powers', x: ['The same pattern gives powers: 2 to the 5 is 2 times 2 to the 4, and anything to the 0 is 1.'], c: 'func power(_ base: Int, _ exp: Int) -> Int {\n  if exp == 0 { return 1 }\n  return base * power(base, exp - 1)\n}\nprint(power(2, 5))', o: '32' },
+        { p: 'power is the function from the card above. What does this code print?', out: 'print(power(3, 3))', a: '27', w: ['9', '6', '81'], y: '3 times 3 times 3 is 27.' },
+        { fill: 'func factorial(_ n: Int) -> Int {\n  if n <= 1 { return 1 }\n  return n * ___(n - 1)\n}', a: 'factorial', w: ['return', 'n', 'self'], y: 'The function calls itself with a smaller number.' },
+        { bug: ['func power(_ base: Int, _ exp: Int) -> Int {', '  if exp == 0 { return 0 }', '  return base * power(base, exp - 1)', '}'], a: 1, y: 'Anything to the power 0 is 1. Returning 0 makes every answer 0.' },
+        { build: 'return n * factorial(n - 1)', p: 'Hand back n times the factorial of n - 1' }
+      ] },
+      { t: 'Recursion over lists', s: [
+        { k: 'First and the rest', x: ['A list is its first item followed by the rest of the list. dropFirst() gives the rest, and Array(...) turns it back into an array.', 'The base case is an empty list.'], c: 'func sum(_ a: [Int]) -> Int {\n  guard let first = a.first else { return 0 }\n  return first + sum(Array(a.dropFirst()))\n}\nprint(sum([4, 5, 6]))', o: '15' },
+        { p: 'sum is the function from the card above. What does this code print?', out: 'print(sum([]))', a: '0', w: ['nil', 'An error', '1'], y: 'The list is empty, so first is nil and the base case gives 0.' },
+        { out: 'print(Array([1, 2, 3].dropFirst()))', a: '[2, 3]', w: ['[1, 2]', '[1]', '[3]'], y: 'dropFirst leaves out the first item.' },
+        { k: 'Counting matches', x: ['The same shape can count, or build up any answer from the first item and the rest.'], c: 'func countEven(_ a: [Int]) -> Int {\n  guard let first = a.first else { return 0 }\n  let rest = countEven(Array(a.dropFirst()))\n  if first % 2 == 0 { return 1 + rest }\n  return rest\n}\nprint(countEven([2, 3, 4]))', o: '2' },
+        { p: 'countEven is the function from the card above. What does this code print?', out: 'print(countEven([1, 6, 8, 10]))', a: '3', w: ['4', '1', '24'], y: '6, 8 and 10 are even.' },
+        { k: 'Fibonacci', x: ['In the Fibonacci numbers each one is the sum of the two before: 0, 1, 1, 2, 3, 5, 8. This function calls itself twice.'], c: 'func fib(_ n: Int) -> Int {\n  if n < 2 { return n }\n  return fib(n - 1) + fib(n - 2)\n}\nprint(fib(6))', o: '8' },
+        { p: 'fib is the function from the card above. What does this code print?', out: 'print(fib(7))', a: '13', w: ['8', '21', '7'], y: 'The sequence goes 0, 1, 1, 2, 3, 5, 8, 13, and fib(7) is 13.' },
+        { q: 'fib(4) calls fib 9 times in all, and fib(10) calls it 177 times. What does that suggest?', a: 'The same values are worked out again and again, so it gets slow very quickly', w: ['Recursion is always fast', 'fib(10) is broken', 'Swift caches every answer'], y: 'fib(n - 1) and fib(n - 2) repeat each other\'s work, and the waste grows quickly.' },
+        { bug: ['func sum(_ a: [Int]) -> Int {', '  let first = a.first', '  return first + sum(Array(a.dropFirst()))', '}'], a: 1, y: 'first is optional and there is no base case. Use guard let first = a.first else { return 0 }.' },
+        { tf: 'A loop could do the same job as sum.', a: true, y: 'Most recursion can be written as a loop. Pick whichever is clearer.' },
+        { build: 'return first + sum(Array(a.dropFirst()))', p: 'Hand back the first item plus the sum of the rest' }
+      ] },
+      { t: 'How fast is it?', s: [
+        { k: 'Counting steps', x: ['Speed is about how the work grows as the data grows. Programmers write this with big O.', 'O(n) means the work grows in step with the number of items, n. Doubling the items doubles the work. A loop over an array is O(n).'], c: 'for item in items { // O(n)\n  print(item)\n}' },
+        { q: 'A loop looks at each of n items once. What is its big O?', a: 'O(n)', w: ['O(1)', 'O(n squared)', 'O(log n)'], y: 'The work grows in step with the number of items.' },
+        { k: 'Constant and squared', x: ['O(1) means the work does not grow at all: reading array[5], or looking a key up in a dictionary or a set.', 'O(n squared) means a loop inside a loop over the same data. Ten times the items is a hundred times the work.'], c: 'let x = items[5]          // O(1)\nfor a in items {          // O(n squared)\n  for b in items { }\n}' },
+        { q: 'What is the big O of looking up a key in a dictionary?', a: 'O(1)', w: ['O(n)', 'O(n squared)', 'O(log n)'], y: 'A dictionary jumps straight to the key, however big it is.' },
+        { q: 'A loop inside a loop compares every item with every other. What is its big O?', a: 'O(n squared)', w: ['O(n)', 'O(1)', 'O(log n)'], y: 'n items times n items is n squared.' },
+        { k: 'Halving', x: ['O(log n) means each step halves the problem, like binary search. It grows very slowly. Sorting a list is O(n log n): more work than a single pass, but far less than n squared.'], c: '// binary search: O(log n)\n// sorted():      O(n log n)' },
+        { match: [['O(1)', 'dictionary lookup'], ['O(log n)', 'binary search'], ['O(n)', 'one loop over an array'], ['O(n squared)', 'a loop inside a loop']] },
+        { q: 'Which is usually fastest for a very large n?', a: 'O(log n)', w: ['O(n)', 'O(n squared)', 'O(n log n)'], y: 'Halving shrinks the work faster than going through every item.' },
+        { q: 'array.contains(x) checks items one by one. What is its big O?', a: 'O(n)', w: ['O(1)', 'O(log n)', 'O(n squared)'], y: 'In the worst case every item is checked.' },
+        { tf: 'For small data, the difference between O(n) and O(n squared) rarely matters.', a: true, y: 'Big O matters as data grows. For ten items both are instant.' },
+        { tf: 'Doubling the data for an O(n squared) task makes it twice as slow.', a: false, y: 'It makes it about four times as slow, because 2 times 2 is 4.' }
+      ] },
+      { t: 'Picking a faster way', s: [
+        { k: 'A set instead of an array', x: ['Checking contains on an array is O(n). Inside a loop over another array, the whole job becomes O(n squared). Turning one side into a set makes each check O(1).'], c: 'let banned = Set(bannedNames)  // made once\nfor name in names {\n  if banned.contains(name) {   // O(1)\n    print("Blocked \\(name)")\n  }\n}' },
+        { q: 'Why build the set once, before the loop?', a: 'Making a set is O(n), so doing it on every pass would waste the gain', w: ['Sets can only be made at the top of a file', 'The loop cannot see sets', 'It changes the output'], y: 'Make it once, then each check inside the loop is cheap.' },
+        { k: 'Counting with a dictionary', x: ['To find repeats, comparing every item with every other is O(n squared). One pass with a dictionary of counts is O(n).'], c: 'var counts: [Int: Int] = [:]\nfor n in [3, 1, 3, 2, 3] {\n  counts[n, default: 0] += 1\n}\nprint(counts[3] ?? 0)', o: '3' },
+        { out: 'var counts: [Int: Int] = [:]\nfor n in [5, 5, 1, 5, 1] {\n  counts[n, default: 0] += 1\n}\nprint(counts[1] ?? 0)', a: '2', w: ['3', '1', '5'], y: '1 appears twice.' },
+        { k: 'Remembering answers', x: ['fib was slow because it worked out the same values again. Storing each answer in a dictionary the first time, and reusing it after, is called memoisation. It turns fib into O(n).', 'Here memo is a property of a struct, so the mutating method can add to it. It starts with the two base cases: 0 gives 0 and 1 gives 1.'], c: 'struct FastFib {\n  var memo: [Int: Int] = [0: 0, 1: 1]\n  mutating func fib(_ n: Int) -> Int {\n    if let known = memo[n] { return known }\n    let answer = fib(n - 1) + fib(n - 2)\n    memo[n] = answer\n    return answer\n  }\n}' },
+        { p: 'FastFib is the struct from the card above. What does this code print?', out: 'var f = FastFib()\nprint(f.fib(8))', a: '21', w: ['13', '34', '8'], y: 'The sequence goes 0, 1, 1, 2, 3, 5, 8, 13, 21, and fib(8) is 21.' },
+        { q: 'What does memo[n] = answer do in FastFib?', a: 'Saves the answer so later calls can reuse it', w: ['Prints the answer', 'Deletes old answers', 'Starts the recursion again'], y: 'The next call for the same n finds it in memo and skips the work.' },
+        { q: 'You must check 10,000 order numbers against 10,000 paid ones. What is the best plan?', a: 'Put the paid numbers in a set, then check each order against it', w: ['Loop over orders, and inside that loop over every paid number', 'Sort both lists every time you check one order', 'Print them all and compare by eye'], y: 'The set makes the job O(n) instead of O(n squared).' },
+        { bug: ['for name in names {', '  let banned = Set(bannedNames)', '  if banned.contains(name) {', '    print(name)', '  }', '}'], a: 1, y: 'The set is rebuilt on every pass. Make it once, before the loop.' },
+        { tf: 'Measure before you speed code up, because slow spots are often not where you expect.', a: true, y: 'Clear code first. Optimise where measurement shows it matters.' },
+        { build: 'if let known = memo[n] { return known }', p: 'Hand back the stored answer for n if there is one' }
+      ] }
+    ] }
+  ]
+});

@@ -158,6 +158,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .node.locked { border-color: var(--lock); border-style: dashed; color: var(--lock); border-width: 2px; } .node.locked:hover { background: var(--panel2); }
 .node.current { background: var(--pri-btn); border-color: var(--pri-btn); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--pri-btn) 24%, transparent); animation: beacon 2.2s var(--ease) infinite; }
 .node.legend { background: var(--gold); color: var(--on-gold); }
+.node .ring { position: absolute; inset: -12.6px; width: auto; height: auto; pointer-events: none; overflow: visible; } .ring path { fill: none; stroke: var(--lock); stroke-width: 2.6; stroke-linecap: round; opacity: .7; } .ring path.on { stroke: var(--pri); opacity: 1; }
+.node.current .ring path { stroke: var(--pri); opacity: .38; } .node.current .ring path.on { opacity: 1; } .node.legend .ring path.on { stroke: var(--gold-ink); }
+.kd.parts { width: 12px; height: 12px; margin: 4px; } .kd.parts .ring { position: absolute; inset: -6px; } .kd.parts .ring path { stroke-width: 5; } .mapkey li.wide { grid-column: 1 / -1; } .node.current.ringed { box-shadow: none; animation: none; }
+.node.ringed .ctl-n { left: calc(100% + 10px); bottom: calc(100% - 2px); } .node.ringed .ctl-n.nw, .node.ringed .ctl-n.sw { left: auto; right: calc(100% + 10px); } .node.ringed .ctl-n.se, .node.ringed .ctl-n.sw { bottom: auto; top: calc(100% - 2px); }
 .node.chest::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2.6px solid currentColor; pointer-events: none; } .node.chest.locked::after { border-style: dashed; border-width: 2px; }
 .node.chest.ready { background: var(--gold); color: var(--on-gold); border-color: var(--pri); } .node.chest.ready::after { border-color: var(--pri); }
 .node.chest.opened { color: var(--good); border-color: var(--good); }
@@ -393,7 +397,7 @@ h2 + .card:has(+ :not(.card)), h2 + .card:last-child { border-radius: 0; }
 @keyframes b-beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1); } 54% { transform: scale(1.14); } }
 @keyframes b-zap { 0%, 100% { transform: translateY(0) scale(1); opacity: 1; } 45% { transform: translateY(-2px) scale(1.12); opacity: 1; } 50% { opacity: .55; } 55% { opacity: 1; } }
 .bflag { isolation: isolate; } .bflag > .ic, .bflag > .lang-badge { z-index: 1; }
-.bpips { display: flex; gap: 3px; margin: 1px 0 2px; } .bpips i { width: 10px; height: 4px; background: var(--line); } .btile.has .bpips i.on { background: var(--text); }
+.bpips { display: flex; gap: 3px; margin: 1px 0 2px; } .bpips.many { gap: 2px; } .bpips.many i { width: 5px; } .bpips i { width: 10px; height: 4px; background: var(--line); } .btile.has .bpips i.on { background: var(--text); }
 .spk { position: absolute; z-index: 3; width: 11px; height: 11px; background: #ffc93c; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: b-twinkle 2.4s ease-in-out infinite; pointer-events: none; }
 .spk:nth-of-type(1) { top: -7px; left: -7px; } .spk:nth-of-type(2) { top: -3px; right: -9px; animation-delay: .8s; } .spk:nth-of-type(3) { bottom: -8px; left: 4px; animation-delay: 1.6s; } .spk:nth-of-type(4) { bottom: 2px; right: -10px; animation-delay: 1.2s; }
 .btile.has .bflag .bmark .ic { width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; background: none; animation: none; }

@@ -1,0 +1,298 @@
+'use strict';
+K.section('kotlin', {
+  t: 'Real programs', d: 'Handle errors, read input and files, split code across files and use libraries.',
+  units: [
+    { t: 'Exceptions', d: 'What happens when a program hits a problem, and how to deal with it.', lessons: [
+      { t: 'When things go wrong', s: [
+        { k: 'Programs that stop', x: ['Some mistakes only show up while a program runs. "abc".toInt() cannot turn abc into a number, so Kotlin stops the program and reports the problem.', 'The report is called an exception. An exception is an object that describes what went wrong.'], c: 'println("Start")\nval n = "abc".toInt()   // stops here\nprintln("End")' },
+        { q: 'Which lines are printed before the program stops?', c: 'println("Start")\nval n = "abc".toInt()\nprintln("End")', a: 'Only Start', w: ['Start and End', 'Only End', 'Nothing at all'], y: 'Start prints first. toInt fails on the next line, so End never runs.' },
+        { tf: 'An exception stops the program unless something deals with it.', a: true, y: 'Without code to handle it, the exception ends the program.' },
+        { k: 'toInt and toIntOrNull', x: ['You met toIntOrNull in section 3. It gives null for bad text. toInt() gives the number for good text, but throws an exception for bad text.', 'Throwing is the word for raising an exception.'], c: 'println("42".toInt())\nprintln("x".toIntOrNull())\nprintln("x".toInt())   // throws', o: '42\nnull' },
+        { out: 'println("7".toInt() + 1)', a: '8', w: ['71', '7', 'An exception'], y: '"7" is a whole number, so toInt gives 7, and 7 + 1 is 8.' },
+        { q: 'What does "ten".toIntOrNull() give?', a: 'null', w: ['10', 'An exception', '0'], y: 'toIntOrNull gives null when the text is not a whole number.' },
+        { q: 'What does "ten".toInt() do?', a: 'Throws an exception', w: ['Gives null', 'Gives 10', 'Gives 0'], y: 'toInt has no way to say no, so it throws.' },
+        { k: 'Exceptions have types', x: ['The type of an exception names the problem. Bad text for a number throws NumberFormatException. An index past the end throws IndexOutOfBoundsException, or a more exact kind of it.', 'Dividing a whole number by zero throws ArithmeticException. Using !! on null throws NullPointerException.'], c: 'val pets = listOf("cat", "dog")\nprintln(pets[5])   // IndexOutOfBoundsException' },
+        { match: [['"abc".toInt()', 'NumberFormatException'], ['listOf(1)[3]', 'IndexOutOfBoundsException'], ['10 / 0', 'ArithmeticException'], ['x!! when x is null', 'NullPointerException']] },
+        { q: 'Which exception does this throw?', c: 'val nums = listOf(4, 5, 6)\nprintln(nums[3])', a: 'IndexOutOfBoundsException', w: ['NumberFormatException', 'ArithmeticException', 'NullPointerException'], y: 'The indexes are 0 to 2, so index 3 is past the end.' },
+        { bug: ['val prices = listOf(3, 5)', 'val total = prices.sum()', 'val each = total / 0', 'println(each)'], a: 2, y: 'Dividing a whole number by zero throws ArithmeticException.' },
+        { build: 'val n = "42".toInt()', p: 'Turn the text "42" into a number with toInt and store it in n' }
+      ] },
+      { t: 'try and catch', s: [
+        { k: 'Catching an exception', x: ['Put code that might throw inside try { }. After it, catch says which exception to handle and what to do instead.', 'If nothing throws, the catch part is skipped.'], c: 'try {\n    val n = "12".toInt()\n    println(n + 1)\n} catch (e: NumberFormatException) {\n    println("Not a number")\n}', o: '13' },
+        { out: 'try {\n    val n = "x".toInt()\n    println(n + 1)\n} catch (e: NumberFormatException) {\n    println("Not a number")\n}', a: 'Not a number', w: ['x', '1', 'Not a number\n1'], y: '"x" makes toInt throw, so the catch part runs instead.' },
+        { q: 'When does the catch part run?', a: 'Only when the try part throws that exception', w: ['Always, after the try part', 'Never', 'Before the try part'], y: 'catch is skipped when nothing goes wrong.' },
+        { k: 'The rest of try is skipped', x: ['As soon as a line in try throws, Kotlin jumps to catch. The lines after it in try do not run. After catch, the program carries on as normal.'], c: 'try {\n    println("A")\n    "x".toInt()\n    println("B")\n} catch (e: NumberFormatException) {\n    println("C")\n}\nprintln("D")', o: 'A\nC\nD' },
+        { out: 'try {\n    println("one")\n    "5".toInt()\n    println("two")\n} catch (e: NumberFormatException) {\n    println("three")\n}', a: 'one\ntwo', w: ['one\nthree', 'one\ntwo\nthree', 'three'], y: '"5" is a fine number, so nothing throws and catch is skipped.' },
+        { out: 'try {\n    println("one")\n    "five".toInt()\n    println("two")\n} catch (e: NumberFormatException) {\n    println("three")\n}', a: 'one\nthree', w: ['one\ntwo\nthree', 'three', 'one\ntwo'], y: 'toInt throws, so two is skipped and three is printed.' },
+        { k: 'What went wrong?', x: ['e is the exception object. e.message is its description. It is a String?, because some exceptions have no message.', 'catch (e: Exception) catches any kind of exception. Catch the exact type when you can, so other problems still show up.'], c: 'try {\n    "abc".toInt()\n} catch (e: NumberFormatException) {\n    println(e.message)\n}', o: 'For input string: "abc"' },
+        { out: 'try {\n    "pie".toInt()\n} catch (e: NumberFormatException) {\n    println(e.message)\n}', a: 'For input string: "pie"', w: ['pie', 'NumberFormatException', 'null'], y: 'The message of a NumberFormatException quotes the bad text.' },
+        { fill: 'try {\n    "x".toInt()\n} ___ (e: NumberFormatException) {\n    println("Oops")\n}', a: 'catch', w: ['else', 'except', 'error'], y: 'catch follows try and names the exception to handle.' },
+        { bug: ['try {', '    val n = "4".toInt()', '    println(n)', '} catch (NumberFormatException) {', '    println("Bad")', '}'], a: 3, y: 'catch needs a name and a type: catch (e: NumberFormatException).' },
+        { tf: 'catch (e: Exception) only catches NumberFormatException.', a: false, y: 'Exception covers every kind of exception.' },
+        { build: '} catch (e: NumberFormatException) {', p: 'Close the try block and start catching a NumberFormatException called e' }
+      ] },
+      { t: 'try gives a value', s: [
+        { k: 'try is an expression', x: ['Like if and when, try can give a value. The value is the last line of try, or the last line of catch if something threw.'], c: 'val n = try {\n    "8".toInt()\n} catch (e: NumberFormatException) {\n    0\n}\nprintln(n)', o: '8' },
+        { out: 'val n = try {\n    "eight".toInt()\n} catch (e: NumberFormatException) {\n    0\n}\nprintln(n)', a: '0', w: ['8', 'eight', 'null'], y: 'toInt throws, so the value comes from catch, which is 0.' },
+        { out: 'val n = try { "3".toInt() } catch (e: NumberFormatException) { -1 }\nprintln(n * 2)', a: '6', w: ['-2', '33', '3'], y: '"3" turns into 3, and 3 * 2 is 6.' },
+        { q: 'Which is shorter for turning text into a number, or 0 if it is bad?', a: '"x".toIntOrNull() ?: 0', w: ['try { "x".toInt() }', '"x".toInt() ?: 0', '"x".toInt()!!'], y: 'toIntOrNull and ?: do the same job as try and catch in one line.' },
+        { k: 'finally always runs', x: ['A finally part comes after catch. It runs whether or not anything threw. It is for clean-up that must always happen, such as closing a file.'], c: 'try {\n    "x".toInt()\n} catch (e: NumberFormatException) {\n    println("Bad")\n} finally {\n    println("Done")\n}', o: 'Bad\nDone' },
+        { out: 'try {\n    "4".toInt()\n} catch (e: NumberFormatException) {\n    println("Bad")\n} finally {\n    println("Done")\n}', a: 'Done', w: ['Bad\nDone', 'Bad', 'Nothing'], y: 'Nothing threw, so catch is skipped, but finally still runs.' },
+        { out: 'try {\n    println("A")\n    "x".toInt()\n} catch (e: NumberFormatException) {\n    println("B")\n} finally {\n    println("C")\n}', a: 'A\nB\nC', w: ['A\nC', 'B\nC', 'A\nB'], y: 'A prints, toInt throws so B prints, and finally prints C.' },
+        { tf: 'finally runs only when an exception was thrown.', a: false, y: 'finally runs every time, whatever happened in try.' },
+        { fill: 'try {\n    save()\n} ___ {\n    println("Closed")\n}', p: 'Always print Closed at the end', a: 'finally', w: ['catch', 'else', 'after'], y: 'finally runs whether save() worked or not.' },
+        { out: 'fun parse(s: String) = try { s.toInt() } catch (e: NumberFormatException) { 0 }\n\nprintln(parse("10") + parse("oops"))', a: '10', w: ['0', '10oops', 'An exception'], y: 'parse("10") is 10 and parse("oops") is 0.' },
+        { build: 'val n = s.toIntOrNull() ?: 0', p: 'Store s as a number in n, or 0 if it is not a number' }
+      ] },
+      { t: 'Throwing your own', s: [
+        { k: 'throw', x: ['Your own code can throw an exception with throw. Make the exception like any object, with a message in the brackets.', 'IllegalArgumentException means "this argument is not allowed".'], c: 'fun setAge(age: Int) {\n    if (age < 0) {\n        throw IllegalArgumentException("Age cannot be negative")\n    }\n    println("Age is $age")\n}' },
+        { q: 'Why would a function throw an exception on purpose?', a: 'To refuse a value it cannot work with', w: ['To make the program faster', 'To print a message', 'To return two values'], y: 'Throwing stops bad values early, before they cause harder bugs later.' },
+        { out: 'fun half(n: Int): Int {\n    if (n % 2 != 0) throw IllegalArgumentException("odd")\n    return n / 2\n}\n\ntry { println(half(7)) } catch (e: IllegalArgumentException) { println("Error: ${e.message}") }', a: 'Error: odd', w: ['3', 'Error: null', '3.5'], y: '7 is odd, so half throws with the message odd.' },
+        { k: 'require', x: ['require(condition) { "message" } is the short way to check an argument. If the condition is false, it throws IllegalArgumentException with that message.'], c: 'fun setAge(age: Int) {\n    require(age >= 0) { "Age cannot be negative" }\n    println("Age is $age")\n}\n\nsetAge(5)', o: 'Age is 5' },
+        { out: 'fun pay(amount: Int) {\n    require(amount > 0) { "Nothing to pay" }\n    println("Paid $amount")\n}\n\ntry { pay(0) } catch (e: IllegalArgumentException) { println(e.message) }', a: 'Nothing to pay', w: ['Paid 0', 'null', 'IllegalArgumentException'], y: '0 > 0 is false, so require throws with its message.' },
+        { tf: 'require throws when its condition is true.', a: false, y: 'require throws when the condition is false, that is, when the requirement is not met.' },
+        { k: 'check and error', x: ['check(condition) { "message" } works like require, but throws IllegalStateException. Use it when the object is in the wrong state, not the argument.', 'error("message") always throws IllegalStateException. It suits a case that should never happen.'], c: 'class Shop(var open: Boolean) {\n    fun sell() {\n        check(open) { "Shop is closed" }\n        println("Sold")\n    }\n}' },
+        { match: [['require', 'bad argument: IllegalArgumentException'], ['check', 'wrong state: IllegalStateException'], ['error("...")', 'always throws IllegalStateException'], ['throw', 'throws any exception you make']] },
+        { out: 'fun size(code: String) = when (code) {\n    "S" -> 250\n    "L" -> 500\n    else -> error("Unknown size $code")\n}\n\ntry { println(size("M")) } catch (e: IllegalStateException) { println(e.message) }', a: 'Unknown size M', w: ['250', '500', 'Unknown size $code'], y: 'M is neither S nor L, so error throws with that message.' },
+        { bug: ['fun withdraw(amount: Int) {', '    require(amount > 0) "Must be positive"', '    println("Took $amount")', '}'], a: 1, y: 'The message goes in curly brackets: require(amount > 0) { "Must be positive" }.' },
+        { fill: '___(age >= 0) { "Age cannot be negative" }', p: 'Throw IllegalArgumentException if age is negative', a: 'require', w: ['check', 'catch', 'try'], y: 'require checks an argument and throws IllegalArgumentException.' },
+        { build: 'require(age >= 0) { "Bad age" }', p: 'Check that age is at least 0, with the message "Bad age"' }
+      ] }
+    ] },
+    { t: 'Input and text', d: 'Read what the user types and pull text apart into values.', lessons: [
+      { t: 'Reading what the user types', s: [
+        { k: 'readln', x: ['readln() waits for the user to type a line and press Enter. It gives back what they typed, as a String, without the Enter.', 'Print a prompt first with print, so the user knows what to type.'], c: 'print("Your name: ")\nval name = readln()\nprintln("Hi $name")' },
+        { out: 'print("Your name: ")\nval name = readln()\nprintln("Hi $name")', p: 'The user types Mia. What does the last line print?', a: 'Hi Mia', w: ['Hi name', 'Your name: Mia', 'Hi readln()'], y: 'readln gives back the text the user typed, Mia.' },
+        { q: 'What type of value does readln() give?', a: 'String', w: ['Int', 'Boolean', 'Any type the user wants'], y: 'readln always gives text, even when the user types digits.' },
+        { tf: 'readln() includes the Enter key at the end of the text.', a: false, y: 'The Enter only ends the line. It is not part of the text.' },
+        { k: 'Digits are still text', x: ['If the user types 42, readln() gives the string "42". To do sums with it, turn it into a number first.'], c: 'val text = readln()      // user types 42\nprintln(text + 1)\nprintln(text.toInt() + 1)', o: '421\n43' },
+        { out: 'val text = readln()\nprintln(text + 5)', p: 'The user types 10. What is printed?', a: '105', w: ['15', '10', 'An exception'], y: 'text is the string "10", so + joins the 5 on the end.' },
+        { out: 'val text = readln()\nprintln(text.toInt() * 2)', p: 'The user types 6. What is printed?', a: '12', w: ['66', '6', '62'], y: 'toInt turns "6" into 6, and 6 * 2 is 12.' },
+        { k: 'readlnOrNull', x: ['When input runs out, for example when it comes from a file that has ended, readln() throws. readlnOrNull() gives null instead, so its type is String?.'], c: 'val line = readlnOrNull()\nprintln(line ?: "No more input")' },
+        { q: 'What does readlnOrNull() give when there is no more input?', a: 'null', w: ['An empty string', 'An exception', 'The last line again'], y: 'That is why its type is String? rather than String.' },
+        { fill: 'val name = ___()', p: 'Read a line the user types', a: 'readln', w: ['println', 'print', 'input'], y: 'readln reads one line of input.' },
+        { bug: ['print("Age: ")', 'val age: Int = readln()', 'println(age + 1)'], a: 1, y: 'readln gives a String, so it cannot go straight into an Int. Use readln().toInt().' },
+        { build: 'val age = readln().toInt()', p: 'Read a line and turn it into a whole number called age' }
+      ] },
+      { t: 'Safe numbers from input', s: [
+        { k: 'Users make mistakes', x: ['Users type anything. If they type ten instead of 10, readln().toInt() throws and the program stops.', 'Use toIntOrNull, then deal with null.'], c: 'val n = readln().toIntOrNull()\nif (n == null) {\n    println("Please type a number")\n} else {\n    println(n * 2)\n}' },
+        { out: 'val n = readln().toIntOrNull()\nif (n == null) {\n    println("Please type a number")\n} else {\n    println(n * 2)\n}', p: 'The user types ten. What is printed?', a: 'Please type a number', w: ['20', 'tenten', 'An exception'], y: '"ten" is not digits, so toIntOrNull gives null.' },
+        { out: 'val n = readln().toIntOrNull()\nif (n == null) {\n    println("Please type a number")\n} else {\n    println(n * 2)\n}', p: 'The user types 9. What is printed?', a: '18', w: ['99', 'Please type a number', '9'], y: '"9" becomes 9, and inside the else Kotlin knows n is not null.' },
+        { k: 'Asking again', x: ['A loop can keep asking until the input is good. while (true) repeats, and break leaves once a number arrives.'], c: 'var age: Int\nwhile (true) {\n    print("Age: ")\n    val n = readln().toIntOrNull()\n    if (n != null) { age = n; break }\n    println("Try again")\n}' },
+        { q: 'The user types cat, then 12. How many times is Try again printed?', a: 'Once', w: ['Twice', 'Never', 'Forever'], y: 'cat fails once. 12 is a number, so the loop breaks.' },
+        { tf: 'A semicolon can separate two instructions on one line, as in age = n; break.', a: true, y: 'Kotlin rarely needs semicolons, but they can join two short instructions.' },
+        { k: 'Decimal input', x: ['toDouble() and toDoubleOrNull() do the same job for decimal numbers.'], c: 'println("2.5".toDouble() * 2)\nprintln("abc".toDoubleOrNull())', o: '5.0\nnull' },
+        { out: 'println("1.5".toDouble() + 1)', a: '2.5', w: ['1.51', '2', 'An exception'], y: '"1.5" becomes 1.5, and 1.5 + 1 is 2.5.' },
+        { match: [['toInt()', 'number or exception'], ['toIntOrNull()', 'number or null'], ['toDouble()', 'decimal or exception'], ['toDoubleOrNull()', 'decimal or null']] },
+        { fill: 'val price = readln().___() ?: 0.0', p: 'Read a decimal price, or 0.0 if it is not a number', a: 'toDoubleOrNull', w: ['toDouble', 'toIntOrNull', 'toString'], y: 'toDoubleOrNull gives null for bad text, and ?: swaps in 0.0.' },
+        { build: 'val n = readln().toIntOrNull() ?: 0', p: 'Read a whole number into n, using 0 if the input is not a number' }
+      ] },
+      { t: 'Cleaning and splitting text', s: [
+        { k: 'trim', x: ['Users often type extra spaces. trim() gives a copy of a string with the spaces removed from both ends. Spaces in the middle stay.'], c: 'val raw = "  Ada Lovelace  "\nprintln("[" + raw.trim() + "]")', o: '[Ada Lovelace]' },
+        { out: 'println("[" + "  hi  ".trim() + "]")', a: '[hi]', w: ['[  hi  ]', '[hi  ]', 'hi'], y: 'trim removes the spaces at both ends.' },
+        { out: 'println(" 5".trim().toInt() + 1)', a: '6', w: ['51', '" 5"1', 'An exception'], y: 'trim gives "5", and toInt turns it into 5.' },
+        { q: 'Why does " 5".toInt() throw?', a: 'The space is not a digit', w: ['5 is too small', 'toInt needs a decimal', 'Strings cannot start with a space'], y: 'toInt needs digits only. trim the text first.' },
+        { k: 'split', x: ['split cuts a string into a list of pieces wherever a separator appears. The separator itself is dropped.'], c: 'val parts = "tea,cake,jam".split(",")\nprintln(parts)\nprintln(parts.size)', o: '[tea, cake, jam]\n3' },
+        { out: 'println("Ada Sam Mia".split(" "))', a: '[Ada, Sam, Mia]', w: ['[Ada Sam Mia]', 'Ada, Sam, Mia', '[A, d, a]'], y: 'The text is cut at every space.' },
+        { out: 'val parts = "red;green;blue".split(";")\nprintln(parts[1])', a: 'green', w: ['red', ';', 'blue'], y: 'The pieces are red, green and blue, and index 1 is green.' },
+        { k: 'Blank text', x: ['isBlank() is true for a string that is empty or only spaces. It is a handy check before using input.'], c: 'println("".isBlank())\nprintln("   ".isBlank())\nprintln(" a ".isBlank())', o: 'true\ntrue\nfalse' },
+        { tf: '"   ".isBlank() is true.', a: true, y: 'The string holds only spaces, so it counts as blank.' },
+        { fill: 'val words = line.___(" ")', p: 'Cut line into words at each space', a: 'split', w: ['trim', 'join', 'cut'], y: 'split cuts a string at each separator.' },
+        { out: 'val parts = "a, b".split(",")\nprintln("[" + parts[1] + "]")', a: '[ b]', w: ['[b]', '[a]', '[, b]'], y: 'split cuts only at the comma, so the space stays at the start of the second piece.' },
+        { build: 'val parts = line.split(",")', p: 'Split line at each comma and store the list in parts' }
+      ] },
+      { t: 'A line of values', s: [
+        { k: 'Cleaning every piece', x: ['After split, map can tidy every piece. map { it.trim() } trims each one.'], c: 'val parts = "tea, cake , jam".split(",").map { it.trim() }\nprintln(parts)', o: '[tea, cake, jam]' },
+        { out: 'println(" a , b ".split(",").map { it.trim() })', a: '[a, b]', w: ['[ a ,  b ]', '[a , b]', 'a, b'], y: 'Each piece is trimmed after the split.' },
+        { k: 'A line of numbers', x: ['map can also turn each piece into a number. Then the list tools from section 4 work on it.'], c: 'val nums = "3 8 1".split(" ").map { it.toInt() }\nprintln(nums.sum())', o: '12' },
+        { out: 'val nums = "4,5,6".split(",").map { it.toInt() }\nprintln(nums.sum())', a: '15', w: ['456', '[4, 5, 6]', '3'], y: 'The pieces become 4, 5 and 6, which add up to 15.' },
+        { out: 'val nums = "2 7 3".split(" ").map { it.toInt() }\nprintln(nums.filter { it > 2 })', a: '[7, 3]', w: ['[2, 7, 3]', '[7]', '[3, 7]'], y: '7 and 3 are over 2, kept in their order.' },
+        { k: 'Naming the pieces', x: ['A list can be split into names in one line, as you did with data classes: val (a, b) = list. The names are filled from index 0 onwards.'], c: 'val (name, age) = "Ada,9".split(",")\nprintln("$name is $age")', o: 'Ada is 9' },
+        { out: 'val (item, price) = "cake:3".split(":")\nprintln("$item costs $price")', a: 'cake costs 3', w: ['cake:3 costs 3', 'item costs price', 'cake costs :3'], y: 'item gets cake and price gets 3.' },
+        { q: 'What is the type of price in val (item, price) = "cake:3".split(":")?', a: 'String', w: ['Int', 'Int?', 'List<String>'], y: 'split gives strings. Use toInt() to get a number.' },
+        { bug: ['val line = "Sam,12"', 'val (name, age) = line.split(",")', 'println(age + 1)', 'println(name)'], a: 2, y: 'age is the string "12", so age + 1 gives "121". It needs age.toInt() + 1.' },
+        { tf: 'A line with the wrong number of pieces is worth checking with size before using the pieces.', a: true, y: 'Asking for a piece that is not there throws, so check parts.size first.' },
+        { build: 'val (name, age) = line.split(",")', p: 'Split line at the comma into two values called name and age' }
+      ] }
+    ] },
+    { t: 'Files', d: 'Read and write text files so data lasts after the program ends.', lessons: [
+      { t: 'Reading a file', s: [
+        { k: 'Why files?', x: ['Variables disappear when a program ends. A file keeps data on the disk, so the next run can read it back.', 'Kotlin can use classes written for Java, the language it runs alongside. Files are handled by the class File, which lives in java.io, a package: a named group of classes. Import it at the top of the file, above main.'], c: 'import java.io.File\n\nval text = File("notes.txt").readText()\nprintln(text)' },
+        { q: 'Why save data to a file?', a: 'So it is still there after the program ends', w: ['So the program runs faster', 'Because variables cannot hold text', 'To print it on the screen'], y: 'Values in variables are lost when the program stops. A file stays on the disk.' },
+        { fill: '___ java.io.File', p: 'Make the File class available', a: 'import', w: ['include', 'use', 'package'], y: 'import brings in a class from another package.' },
+        { k: 'readText', x: ['File("notes.txt") describes a file by its path. readText() reads the whole file into one String.', 'A path with no folder means the folder the program was started from.'], c: 'import java.io.File\n\n// notes.txt holds Feed Kodo, with no line break\nprintln(File("notes.txt").readText().length)', o: '9' },
+        { out: 'val text = File("pet.txt").readText()\nprintln(text.uppercase())', p: 'pet.txt holds the text kodo. What is printed?', a: 'KODO', w: ['kodo', 'pet.txt', 'PET.TXT'], y: 'readText gives the contents, kodo, and uppercase makes it KODO.' },
+        { k: 'readLines', x: ['readLines() gives a List<String> with one string per line of the file. The line breaks are not included.'], c: 'import java.io.File\n\n// shop.txt holds the lines tea, cake and jam\nval lines = File("shop.txt").readLines()\nprintln(lines)\nprintln(lines.size)', o: '[tea, cake, jam]\n3' },
+        { out: 'val lines = File("shop.txt").readLines()\nprintln(lines[0])', p: 'shop.txt holds three lines: tea, cake and jam. What is printed?', a: 'tea', w: ['cake', '[tea, cake, jam]', 'shop.txt'], y: 'readLines gives a list, and index 0 is the first line.' },
+        { out: 'val scores = File("scores.txt").readLines().map { it.toInt() }\nprintln(scores.sum())', p: 'scores.txt holds three lines: 4, 9 and 2. What is printed?', a: '15', w: ['492', '[4, 9, 2]', '3'], y: 'Each line becomes a number, and 4 + 9 + 2 is 15.' },
+        { match: [['File("a.txt")', 'describes the file a.txt'], ['readText()', 'the whole file as one String'], ['readLines()', 'a list with one String per line'], ['import java.io.File', 'makes File available']] },
+        { tf: 'readLines() keeps the line breaks at the end of each string.', a: false, y: 'Each string in the list is the line without its line break.' },
+        { build: 'val lines = File("shop.txt").readLines()', p: 'Read every line of shop.txt into a list called lines' }
+      ] },
+      { t: 'Writing a file', s: [
+        { k: 'writeText', x: ['writeText puts a string into a file. If the file is not there, it is made. If it is there, everything in it is replaced.'], c: 'import java.io.File\n\nFile("note.txt").writeText("Buy milk")\nprintln(File("note.txt").readText())', o: 'Buy milk' },
+        { out: 'val f = File("a.txt")\nf.writeText("one")\nf.writeText("two")\nprintln(f.readText())', a: 'two', w: ['one', 'onetwo', 'one\ntwo'], y: 'writeText replaces what was there, so only two is left.' },
+        { tf: 'writeText adds to the end of a file that already has text in it.', a: false, y: 'writeText replaces the old contents. appendText adds to them.' },
+        { k: 'appendText', x: ['appendText adds text to the end of a file and keeps what was there.', 'A file is not split into lines for you. Put \\n at the end of each line to start a new one.'], c: 'val log = File("log.txt")\nlog.writeText("start\\n")\nlog.appendText("step\\n")\nprintln(log.readLines())', o: '[start, step]' },
+        { out: 'val f = File("b.txt")\nf.writeText("Ada\\n")\nf.appendText("Sam\\n")\nprintln(f.readLines().size)', a: '2', w: ['1', '0', '4'], y: 'The file holds two lines: Ada and Sam.' },
+        { out: 'val f = File("c.txt")\nf.writeText("a")\nf.appendText("b")\nprintln(f.readText())', a: 'ab', w: ['a\nb', 'b', 'ba'], y: 'appendText adds b straight after a, with no line break.' },
+        { k: 'Saving a list', x: ['joinToString turns a list into one string with a separator between the values. With "\\n" as the separator, each value goes on its own line.'], c: 'val pets = listOf("Kodo", "Rex")\nFile("pets.txt").writeText(pets.joinToString("\\n"))\nprintln(File("pets.txt").readLines())', o: '[Kodo, Rex]' },
+        { out: 'println(listOf("a", "b", "c").joinToString("-"))', a: 'a-b-c', w: ['[a, b, c]', 'abc', 'a-b-c-'], y: 'joinToString puts the separator between the values only.' },
+        { fill: 'File("log.txt").___("saved\\n")', p: 'Add a line to the end of log.txt and keep the old lines', a: 'appendText', w: ['writeText', 'readText', 'readLines'], y: 'appendText keeps what was there and adds to the end.' },
+        { bug: ['val f = File("todo.txt")', 'f.writeText("Shop\\n")', 'f.writeText("Cook\\n")', 'println(f.readLines())   // want [Shop, Cook]'], a: 2, y: 'The second writeText wipes Shop. It should be appendText.' },
+        { build: 'File("note.txt").writeText("Hi")', p: 'Write the text "Hi" into note.txt' }
+      ] },
+      { t: 'When the file is missing', s: [
+        { k: 'A missing file throws', x: ['readText on a file that is not there throws FileNotFoundException. It is a kind of IOException, which covers problems reading and writing.'], c: 'File("nope.txt").readText()   // FileNotFoundException' },
+        { q: 'What happens when you read a file that does not exist?', a: 'FileNotFoundException is thrown', w: ['It gives an empty string', 'It gives null', 'The file is made for you'], y: 'Reading a missing file throws. Only writing makes a new file.' },
+        { k: 'exists', x: ['exists() asks whether the file is there. It gives a Boolean.'], c: 'val f = File("save.txt")\nval text = if (f.exists()) f.readText() else ""\nprintln("Loaded ${text.length} letters")' },
+        { out: 'val f = File("save.txt")\nval text = if (f.exists()) f.readText() else "new game"\nprintln(text)', p: 'save.txt does not exist. What is printed?', a: 'new game', w: ['save.txt', 'An exception', 'null'], y: 'exists() is false, so the else value is used.' },
+        { out: 'val f = File("save.txt")\nval text = if (f.exists()) f.readText() else "new game"\nprintln(text)', p: 'save.txt exists and holds level 3. What is printed?', a: 'level 3', w: ['new game', 'true', 'save.txt'], y: 'exists() is true, so the file is read.' },
+        { k: 'Catching it', x: ['Between exists() and readText, another program could still delete the file. Catching the exception covers that too.'], c: 'import java.io.FileNotFoundException\n\nval text = try {\n    File("save.txt").readText()\n} catch (e: FileNotFoundException) {\n    ""\n}' },
+        { fill: 'try {\n    File("a.txt").readText()\n} catch (e: ___) {\n    println("No file")\n}', a: 'FileNotFoundException', w: ['NumberFormatException', 'NullPointerException', 'IndexOutOfBoundsException'], y: 'A missing file throws FileNotFoundException.' },
+        { tf: 'writeText throws FileNotFoundException if the file is not there yet.', a: false, y: 'writeText makes the file if it is missing.' },
+        { match: [['exists()', 'is the file there?'], ['FileNotFoundException', 'the file is missing'], ['IOException', 'any reading or writing problem'], ['writeText', 'makes the file if needed']] },
+        { bug: ['val f = File("scores.txt")', 'if (f.exists) {', '    println(f.readText())', '}'], a: 1, y: 'exists is a function, so it needs round brackets: f.exists().' },
+        { build: 'if (File("save.txt").exists()) {', p: 'Start an if that runs only when save.txt is there' }
+      ] },
+      { t: 'Line by line', s: [
+        { k: 'Big files', x: ['readLines holds every line in memory at once. For a huge file, such as a log with millions of lines, read one line at a time instead.', 'forEachLine runs a lambda for each line, then closes the file. startsWith asks whether a string begins with some text.'], c: 'File("log.txt").forEachLine { line ->\n    if (line.startsWith("ERROR")) println(line)\n}' },
+        { q: 'Why use forEachLine instead of readLines for a huge file?', a: 'It does not hold the whole file in memory', w: ['It sorts the lines', 'It skips blank lines', 'It works on files that are missing'], y: 'Each line is handled and then dropped before the next is read.' },
+        { tf: 'startsWith("ERROR") is true for the line "ERROR disk full".', a: true, y: 'The line begins with the letters ERROR.' },
+        { out: 'File("log.txt").forEachLine { line ->\n    if (line.startsWith("ERROR")) println(line)\n}', p: 'log.txt holds: INFO start, ERROR no disk, INFO stop. What is printed?', a: 'ERROR no disk', w: ['INFO start\nINFO stop', 'ERROR no disk\nINFO stop', 'Nothing'], y: 'Only the middle line starts with ERROR.' },
+        { k: 'useLines', x: ['useLines hands the lambda all the lines as a sequence, read only as needed, and closes the file afterwards. The list tools you know work on it, and the lambda gives back an answer.'], c: 'val errors = File("log.txt").useLines { lines ->\n    lines.count { it.startsWith("ERROR") }\n}\nprintln(errors)' },
+        { out: 'val n = File("log.txt").useLines { lines ->\n    lines.count { it.startsWith("ERROR") }\n}\nprintln(n)', p: 'log.txt holds five lines, and two start with ERROR. What is printed?', a: '2', w: ['5', '3', 'ERROR'], y: 'count keeps a tally of the lines that pass the test.' },
+        { k: 'A file of records', x: ['A common format puts one record per line, with commas between the values. split each line to read it.'], c: 'data class Pet(val name: String, val age: Int)\n\n// pets.csv holds: Kodo,3 and Rex,5\nval pets = File("pets.csv").readLines().map {\n    val (name, age) = it.split(",")\n    Pet(name, age.toInt())\n}\nprintln(pets.sumOf { it.age })', o: '8' },
+        { out: 'data class Pet(val name: String, val age: Int)\n\nval pets = File("pets.csv").readLines().map {\n    val (name, age) = it.split(",")\n    Pet(name, age.toInt())\n}\nprintln(pets[1].name)', p: 'pets.csv holds two lines: Kodo,3 and Rex,5. What is printed?', a: 'Rex', w: ['Kodo', '5', 'Rex,5'], y: 'The second line becomes Pet("Rex", 5), at index 1.' },
+        { fill: 'File("log.txt").___ { println(it) }', p: 'Print the file one line at a time', a: 'forEachLine', w: ['readText', 'writeText', 'exists'], y: 'forEachLine runs the lambda once per line.' },
+        { tf: 'useLines closes the file when the lambda finishes.', a: true, y: 'That is why the lines can only be used inside the lambda.' },
+        { build: 'File("log.txt").forEachLine { println(it) }', p: 'Print every line of log.txt, one at a time' }
+      ] }
+    ] },
+    { t: 'Code in many files', d: 'Split a program across files with packages, imports and visibility.', lessons: [
+      { t: 'More than one file', s: [
+        { k: 'Why split code?', x: ['Real programs have thousands of lines. One file that long is hard to read and hard to change. So code is split into many .kt files, each about one subject.'], c: '// Pets.kt\ndata class Pet(val name: String, val age: Int)\n\n// Main.kt\nfun main() {\n    println(Pet("Kodo", 3))\n}' },
+        { q: 'Why split a big program into several files?', a: 'Each file is easier to read and change', w: ['Kotlin only allows 100 lines per file', 'It makes the program print faster', 'Each file runs at the same time'], y: 'Smaller files about one subject are easier to find your way around.' },
+        { k: 'Files share by default', x: ['Files in the same package can use each other\'s top-level functions and classes directly. Top-level means written outside any class or function.', 'Files with no package line are all in the same default package.'], c: '// Prices.kt\nfun withTax(p: Int) = p + p / 5\n\n// Main.kt\nfun main() {\n    println(withTax(10))\n}', o: '12' },
+        { out: '// Maths.kt\nfun triple(n: Int) = n * 3\n\n// Main.kt\nfun main() {\n    println(triple(4))\n}', a: '12', w: ['An error: triple is in another file', '7', '43'], y: 'Both files are in the same package, so main can call triple.' },
+        { tf: 'A function written in Prices.kt can be called from Main.kt in the same package.', a: true, y: 'Top-level functions are shared across the files of a package.' },
+        { k: 'One main', x: ['A program starts at one main function. The other files hold classes and functions for main to use. The file is often called Main.kt.'], c: '// Main.kt\nfun main() {\n    val shop = loadShop()\n    showMenu(shop)\n}' },
+        { q: 'Where does a Kotlin program start?', a: 'At the main function', w: ['At the top of the first file', 'At the biggest file', 'At every file at once'], y: 'main is the entry point, whichever file it is in.' },
+        { q: 'What does top-level mean?', a: 'Written outside any class or function', w: ['At the top of the screen', 'The first line of a file', 'The most important function'], y: 'Top-level code sits directly in the file, not inside anything.' },
+        { fill: '// Greet.kt\nfun greet(name: String) = "Hi $name"\n\n// Main.kt\nfun main() {\n    println(___("Zoe"))\n}', a: 'greet', w: ['Greet.kt', 'main', 'println'], y: 'Call the function by its name. The file name is not used.' },
+        { tf: 'Each file name must match a function inside it.', a: false, y: 'File names are chosen for people. Kotlin does not require a match for functions.' },
+        { build: 'fun withTax(p: Int) = p + p / 5', p: 'Write a one-line function withTax that adds a fifth to p' }
+      ] },
+      { t: 'package and import', s: [
+        { k: 'Packages', x: ['A package is a named group of files. The first line of a file says which package it is in. Names are lower case, with dots between parts.'], c: '// shop/Prices.kt\npackage shop\n\nfun withTax(p: Int) = p + p / 5' },
+        { q: 'Where does the package line go?', a: 'At the very top of the file', w: ['Inside main', 'At the bottom of the file', 'After each function'], y: 'package comes first, before imports and code.' },
+        { k: 'import', x: ['Code in another package must import what it uses. Write import, the package, a dot and the name. Imports go below the package line and above the code.'], c: '// Main.kt\nimport shop.withTax\n\nfun main() {\n    println(withTax(20))\n}', o: '24' },
+        { out: 'import shop.withTax\n\nfun main() {\n    println(withTax(5))\n}', p: 'withTax is p + p / 5. What is printed?', a: '6', w: ['5', '25', '1'], y: '5 / 5 is 1, and 5 + 1 is 6.' },
+        { bug: ['// shop/Prices.kt', 'package shop', 'fun withTax(p: Int) = p + p / 5', '// Main.kt in another package', 'fun main() {', '    println(withTax(10))', '}'], a: 5, y: 'withTax lives in the package shop, so Main.kt needs import shop.withTax.' },
+        { k: 'More ways to import', x: ['import shop.* brings in every name from the package. import shop.withTax as addTax gives a name a new local name, which helps when two packages use the same name.'], c: 'import shop.withTax as addTax\n\nfun main() {\n    println(addTax(10))\n}', o: '12' },
+        { match: [['package shop', 'puts this file in the package shop'], ['import shop.withTax', 'uses one name from shop'], ['import shop.*', 'uses every name from shop'], ['import shop.withTax as addTax', 'uses a name under a new name']] },
+        { q: 'Which package is java.io.File in?', a: 'java.io', w: ['File', 'java', 'io.File'], y: 'Everything before the last dot is the package. File is the class.' },
+        { fill: '___ shop.withTax', a: 'import', w: ['package', 'use', 'from'], y: 'import makes a name from another package usable.' },
+        { tf: 'Package names are usually written in lower case.', a: true, y: 'The convention is lower case, such as com.kodo.shop.' },
+        { build: 'import shop.withTax as addTax', p: 'Import withTax from shop under the name addTax' }
+      ] },
+      { t: 'Choosing what to share', s: [
+        { k: 'public by default', x: ['Every top-level function and class is public unless you say otherwise. Public means any code can use it.', 'Sharing everything makes it hard to change anything later, because any code might depend on it.'], c: 'fun withTax(p: Int) = p + p / 5   // public' },
+        { q: 'What can use a public function?', a: 'Any code in the program', w: ['Only code in the same file', 'Only code in the same class', 'Nothing until it is imported twice'], y: 'Public is the default and means open to all.' },
+        { k: 'private', x: ['private on a top-level name means only code in the same file can use it. private inside a class means only that class can use it.', 'Make helpers private. Then you can change them without breaking other files.'], c: '// Prices.kt\nprivate fun tax(p: Int) = p / 5\n\nfun withTax(p: Int) = p + tax(p)' },
+        { tf: 'A private function in Prices.kt can be called from Main.kt.', a: false, y: 'A private top-level name is only visible inside its own file.' },
+        { bug: ['class Bank(private var balance: Int) {', '    fun show() = println(balance)', '}', 'val b = Bank(10)', 'b.balance = 1000'], a: 4, y: 'balance is private, so code outside the class cannot change it.' },
+        { out: 'class Bank(private var balance: Int) {\n    fun pay(n: Int) { balance += n }\n    fun show() = println(balance)\n}\n\nval b = Bank(10)\nb.pay(5)\nb.show()', a: '15', w: ['10', '5', 'An error: balance is private'], y: 'Code inside the class may change balance. 10 + 5 is 15.' },
+        { k: 'internal', x: ['A module is a part of a project that is built together, such as an app or a library. internal means any code in the same module can use the name, but code outside it cannot.'], c: 'internal fun loadConfig() = "debug"' },
+        { match: [['public', 'any code'], ['internal', 'code in the same module'], ['private (top level)', 'code in the same file'], ['private (in a class)', 'code in the same class']] },
+        { q: 'You write a library. Which should a helper that users must not call be?', a: 'private or internal', w: ['public', 'Nothing, all names are hidden', 'import'], y: 'Hiding helpers lets you change them without breaking users.' },
+        { fill: '___ fun helper() = 42', p: 'Only this file may use helper', a: 'private', w: ['public', 'internal', 'package'], y: 'A private top-level function is visible in its own file only.' },
+        { build: 'class Bank(private var balance: Int)', p: 'Write a class Bank with a private Int property balance that can change' }
+      ] },
+      { t: 'Constants', s: [
+        { k: 'const val', x: ['A value that never changes and is known when the code is built can be a const val. It must be top-level (or inside an object, which section 7 shows), and must be a number, Boolean, Char or String.', 'Constants are named in capitals with underscores.'], c: 'const val MAX_LIVES = 3\n\nfun main() {\n    println("You have $MAX_LIVES lives")\n}', o: 'You have 3 lives' },
+        { out: 'const val TAX_PERCENT = 20\n\nfun main() {\n    println(50 * TAX_PERCENT / 100)\n}', a: '10', w: ['20', '1000', '70'], y: '50 * 20 is 1000, and 1000 / 100 is 10.' },
+        { q: 'How are constants usually named?', a: 'MAX_LIVES', w: ['maxLives', 'MaxLives', 'max-lives'], y: 'Constants use capitals with underscores between words.' },
+        { k: 'Why not a number in the code?', x: ['A number such as 3 in the middle of code is called a magic number. A reader cannot tell what it means, and changing it means finding every copy.', 'A named constant says what it means and lives in one place.'], c: '// unclear\nif (lives > 3) { }\n// clear\nif (lives > MAX_LIVES) { }' },
+        { tf: 'A magic number is a number in code with no name to say what it means.', a: true, y: 'Giving it a constant name explains it and keeps it in one place.' },
+        { k: 'const or val?', x: ['A top-level val can hold any value, even one worked out when the program runs. const val is only for simple values known in advance. Both can never be changed.'], c: 'const val APP_NAME = "Kodo"\nval START_LIST = listOf("tea", "cake")   // not const' },
+        { bug: ['const val NAME = "Kodo"', 'const val LIVES = 3', 'const val PETS = listOf("cat")', 'fun main() = println(NAME)'], a: 2, y: 'A list cannot be const. Use a plain val for it.' },
+        { fill: '___ val MAX_SCORE = 100', p: 'Make a constant that is fixed when the code is built', a: 'const', w: ['var', 'final', 'static'], y: 'const val marks a simple value as a constant.' },
+        { q: 'Which can be a const val?', a: 'A String such as "Kodo"', w: ['A list of names', 'A Pet object', 'The text the user types'], y: 'const val needs a number, Boolean, Char or String known in advance.' },
+        { out: 'const val GREETING = "Hi"\n\nfun main() {\n    println("$GREETING, Ada")\n}', a: 'Hi, Ada', w: ['GREETING, Ada', '$GREETING, Ada', 'Hi Ada'], y: 'The constant is swapped into the template like any val.' },
+        { build: 'const val MAX_LIVES = 3', p: 'Make a constant MAX_LIVES equal to 3' }
+      ] }
+    ] },
+    { t: 'The standard library and beyond', d: 'Everyday tools that come with Kotlin, and adding libraries other people wrote.', lessons: [
+      { t: 'More string tools', s: [
+        { k: 'The standard library', x: ['Kotlin comes with a large standard library: functions you can use without writing them. You have used many already, such as uppercase, split and filter.', 'Before writing a helper, check whether the standard library has one.'], c: 'println("Kodo".startsWith("Ko"))\nprintln("Kodo".endsWith("x"))', o: 'true\nfalse' },
+        { out: 'println("Mia".startsWith("M"))', a: 'true', w: ['false', 'M', 'Mia'], y: 'Mia begins with the letter M.' },
+        { k: 'Pieces of a string', x: ['substring(a, b) gives the letters from index a up to, but not including, index b. substring(a) goes to the end. Indexes count from 0, as in lists.', 'take(n) gives the first n letters, and drop(n) gives everything after them.'], c: 'val s = "Kodofox"\nprintln(s.substring(0, 4))\nprintln(s.substring(4))\nprintln(s.take(2))', o: 'Kodo\nfox\nKo' },
+        { out: 'println("Kodofox".substring(1, 3))', a: 'od', w: ['odo', 'Ko', 'ko'], y: 'Index 1 is o and index 2 is d. Index 3 is not included.' },
+        { out: 'println("Saturday".take(3))', a: 'Sat', w: ['Satu', 'day', 'urday'], y: 'take(3) keeps the first three letters.' },
+        { out: 'println("Saturday".drop(5))', a: 'day', w: ['Satur', 'urday', 'Sat'], y: 'drop(5) removes the first five letters, leaving day.' },
+        { k: 'Searching and changing', x: ['contains asks whether some text appears inside a string. in does the same. replace swaps every copy of one text for another. indexOf gives where text first appears, or -1.'], c: 'val s = "banana"\nprintln("nan" in s)\nprintln(s.replace("a", "o"))\nprintln(s.indexOf("n"))', o: 'true\nbonono\n2' },
+        { out: 'println("hello".replace("l", "L"))', a: 'heLLo', w: ['heLlo', 'hello', 'HELLO'], y: 'replace swaps every l, not only the first.' },
+        { k: 'Padding and repeating', x: ['padStart(n, c) adds the character c in front until the string is n long. One character goes in single quotes, such as \'0\'. repeat(n) gives the string n times over.'], c: 'println("7".padStart(3, \'0\'))\nprintln("ab".repeat(3))', o: '007\nababab' },
+        { out: 'println("42".padStart(5, \'.\'))', a: '...42', w: ['42...', '.....42', '42'], y: 'Three dots are added in front to make the string 5 long.' },
+        { match: [['substring(0, 2)', 'letters 0 and 1'], ['replace("a", "o")', 'every a becomes o'], ['padStart(3, \'0\')', 'zeros in front to length 3'], ['repeat(2)', 'the text twice']] },
+        { build: 'println(name.substring(0, 3))', p: 'Print the first three letters of name using substring' }
+      ] },
+      { t: 'Numbers and kotlin.math', s: [
+        { k: 'Bigger, smaller, in between', x: ['maxOf and minOf give the larger or smaller of their values. coerceIn keeps a number inside a range: too small becomes the lowest, too big becomes the highest.'], c: 'println(maxOf(3, 8))\nprintln(minOf(3, 8))\nprintln(15.coerceIn(0, 10))', o: '8\n3\n10' },
+        { out: 'println(maxOf(4, 9, 2))', a: '9', w: ['4', '2', '15'], y: 'maxOf can take several values and gives the biggest.' },
+        { out: 'val volume = -3\nprintln(volume.coerceIn(0, 10))', a: '0', w: ['-3', '10', '3'], y: '-3 is below 0, so it is raised to 0.' },
+        { k: 'kotlin.math', x: ['More maths lives in the package kotlin.math. abs gives the size of a number without its sign. sqrt gives the square root of a Double. pow raises a Double to a power.'], c: 'import kotlin.math.abs\nimport kotlin.math.sqrt\nimport kotlin.math.pow\n\nprintln(abs(-5))\nprintln(sqrt(16.0))\nprintln(2.0.pow(3))', o: '5\n4.0\n8.0' },
+        { out: 'println(abs(3 - 10))', a: '7', w: ['-7', '13', '3'], y: '3 - 10 is -7, and abs drops the minus sign.' },
+        { out: 'println(sqrt(9.0))', a: '3.0', w: ['3', '81.0', '4.5'], y: 'sqrt works on a Double and gives a Double.' },
+        { k: 'Rounding', x: ['roundToInt() rounds a Double to the nearest whole number and gives an Int. toInt() just cuts off everything after the point.'], c: 'import kotlin.math.roundToInt\n\nprintln(3.7.roundToInt())\nprintln(3.7.toInt())', o: '4\n3' },
+        { out: 'println(9.2.roundToInt())', a: '9', w: ['10', '9.0', '9.2'], y: '9.2 is nearer to 9 than to 10.' },
+        { out: 'println(9.8.toInt())', a: '9', w: ['10', '9.8', '9.0'], y: 'toInt cuts off the part after the point, so 9.8 becomes 9.' },
+        { q: 'Why must sqrt be imported?', a: 'It lives in the package kotlin.math', w: ['It is private', 'It is a constant', 'It only works in tests'], y: 'Names outside the default packages need an import.' },
+        { fill: 'println(15.___(0, 10))', p: 'Keep the number between 0 and 10', a: 'coerceIn', w: ['maxOf', 'abs', 'roundToInt'], y: 'coerceIn clamps a value into a range.' },
+        { build: 'val score = points.coerceIn(0, 100)', p: 'Store points in score, kept between 0 and 100' }
+      ] },
+      { t: 'Characters and joining', s: [
+        { k: 'Char', x: ['A single character has the type Char and is written in single quotes: \'a\'. Indexing a string gives a Char.'], c: 'val c: Char = \'K\'\nprintln(c)\nprintln("Kodo"[1])', o: 'K\no' },
+        { out: 'println("Mia"[2])', a: 'a', w: ['i', 'M', 'Mia'], y: 'Index 0 is M, 1 is i and 2 is a.' },
+        { q: 'What is the difference between \'a\' and "a"?', a: '\'a\' is a Char and "a" is a String', w: ['They are exactly the same', '\'a\' is a String and "a" is a Char', 'Only "a" can be printed'], y: 'Single quotes make one Char. Double quotes make a String.' },
+        { k: 'Questions about a Char', x: ['isDigit, isLetter and isUpperCase ask about a Char. digitToInt turns \'7\' into the number 7.', 'A loop over a string gives one Char at a time, and list tools such as count work on strings too.'], c: 'println(\'7\'.isDigit())\nprintln(\'7\'.digitToInt() + 1)\nprintln("a1b2c3".count { it.isDigit() })', o: 'true\n8\n3' },
+        { out: 'println("Hello World".count { it.isUpperCase() })', a: '2', w: ['1', '10', '0'], y: 'H and W are the only capital letters.' },
+        { out: 'println("r2d2".filter { it.isLetter() })', a: 'rd', w: ['22', 'r2d2', '[r, d]'], y: 'filter on a string keeps the matching characters and gives a String.' },
+        { k: 'joinToString', x: ['joinToString turns a list into one string. You can set the separator, and add a prefix at the start and a postfix at the end.'], c: 'val nums = listOf(1, 2, 3)\nprintln(nums.joinToString())\nprintln(nums.joinToString(" + ", prefix = "(", postfix = ")"))', o: '1, 2, 3\n(1 + 2 + 3)' },
+        { out: 'println(listOf("a", "b").joinToString(""))', a: 'ab', w: ['a, b', '[a, b]', 'a b'], y: 'An empty separator puts the values right next to each other.' },
+        { k: 'buildString', x: ['buildString gives you a place to build text piece by piece with append. At the end it gives the finished String.'], c: 'val s = buildString {\n    append("Hi")\n    append(", ")\n    append("Ada")\n}\nprintln(s)', o: 'Hi, Ada' },
+        { out: 'val s = buildString {\n    for (i in 1..3) append(i)\n}\nprintln(s)', a: '123', w: ['1 2 3', '6', '[1, 2, 3]'], y: 'Each number is appended with nothing between.' },
+        { bug: ['val first: Char = "K"', 'val rest = "odo"', 'println(first + rest)'], a: 0, y: '"K" is a String. A Char needs single quotes: \'K\'.' },
+        { build: 'println(nums.joinToString(" | "))', p: 'Print the values of nums joined with " | " between them' }
+      ] },
+      { t: 'Gradle and the build file', s: [
+        { k: 'Building a project', x: ['A real project has many files, tests and libraries. A build tool compiles them all, which means turning the code into a form the computer can run, and then runs the program. Most Kotlin projects use Gradle.', 'Gradle reads a build file called build.gradle.kts, written in Kotlin.'], c: 'my-app/\n  build.gradle.kts\n  settings.gradle.kts\n  gradlew\n  src/main/kotlin/Main.kt' },
+        { q: 'What does a build tool such as Gradle do?', a: 'Compiles the project and runs tasks such as tests', w: ['Writes the code for you', 'Only formats the code', 'Replaces the Kotlin compiler with Java'], y: 'Gradle compiles the code, fetches libraries and runs tasks.' },
+        { k: 'The build file', x: ['plugins says what kind of project this is. kotlin("jvm") builds Kotlin for the JVM, and application lets Gradle run it. repositories says where to download libraries from. mavenCentral() is the main public store.'], c: 'plugins {\n    kotlin("jvm") version "2.1.0"\n    application\n}\n\nrepositories {\n    mavenCentral()\n}' },
+        { match: [['build.gradle.kts', 'the build file'], ['plugins', 'what kind of project it is'], ['repositories', 'where libraries are downloaded from'], ['mavenCentral()', 'the main public library store']] },
+        { tf: 'build.gradle.kts is written in Kotlin.', a: true, y: 'The .kts ending means Kotlin script.' },
+        { k: 'Running tasks', x: ['gradlew is the Gradle wrapper. It downloads the right Gradle version for the project. Run tasks with it from a terminal: ./gradlew run on macOS and Linux, gradlew run on Windows.'], c: '$ ./gradlew run\n> Task :run\nHello from Kodo\n\nBUILD SUCCESSFUL in 3s' },
+        { q: 'In the output shown, which line did the program itself print?', c: '> Task :run\nHello from Kodo\n\nBUILD SUCCESSFUL in 3s', a: 'Hello from Kodo', w: ['> Task :run', 'BUILD SUCCESSFUL in 3s', 'None of them'], y: 'The other lines come from Gradle.' },
+        { q: 'Why use ./gradlew instead of a Gradle installed on your computer?', a: 'Everyone on the project gets the same Gradle version', w: ['It is the only way to run Kotlin', 'It skips compiling', 'It runs without a build file'], y: 'The wrapper pins the version, so builds work the same everywhere.' },
+        { fill: '$ ./gradlew ___', p: 'Run the program', a: 'run', w: ['start', 'main', 'go'], y: 'The application plugin adds a task called run.' },
+        { bug: ['plugins {', '    kotlin("jvm") version "2.1.0"', '}', 'repositories {', '    mavenCentral', '}'], a: 4, y: 'mavenCentral is a function, so it needs brackets: mavenCentral().' },
+        { build: 'kotlin("jvm") version "2.1.0"', p: 'Write the plugin line for Kotlin on the JVM, version 2.1.0' }
+      ] },
+      { t: 'Adding a library', s: [
+        { k: 'Libraries', x: ['A library is code someone else wrote and shared. A dependency is a library your project uses. Gradle downloads it for you.', 'Each library has an address in three parts: group, name and version, joined by colons.'], c: '// group : name : version\n"org.jetbrains.kotlinx:kotlinx-datetime:0.6.1"' },
+        { q: 'In "org.jetbrains.kotlinx:kotlinx-datetime:0.6.1", what is 0.6.1?', a: 'The version', w: ['The group', 'The name', 'The file size'], y: 'The parts are group, name and version, in that order.' },
+        { k: 'The dependencies block', x: ['Add the library in the dependencies block of build.gradle.kts. implementation means the main code uses it. testImplementation means only the tests use it.'], c: 'dependencies {\n    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")\n    testImplementation(kotlin("test"))\n}' },
+        { fill: 'dependencies {\n    ___("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")\n}', p: 'Let the main code use this library', a: 'implementation', w: ['testImplementation', 'import', 'plugins'], y: 'implementation adds a library for the main code.' },
+        { tf: 'A testImplementation library can be used by the main program code.', a: false, y: 'testImplementation is only for the tests.' },
+        { k: 'Using it', x: ['After the build file changes, the IDE (your code editor, such as IntelliJ IDEA) reloads the project and Gradle downloads the library. Then import its classes like any others.', 'kotlinx-datetime gives LocalDate, a date with no time. It prints as year-month-day.'], c: 'import kotlinx.datetime.LocalDate\n\nval d = LocalDate(2026, 3, 9)\nprintln(d)\nprintln(d.year)', o: '2026-03-09\n2026' },
+        { out: 'val d = LocalDate.parse("2026-12-25")\nprintln(d.year)', a: '2026', w: ['25', '12', '2026-12-25'], y: 'parse reads the date, and year is its year.' },
+        { out: 'val a = LocalDate(2026, 1, 5)\nval b = LocalDate(2026, 2, 1)\nprintln(a < b)', a: 'true', w: ['false', '2026', 'An error'], y: 'Dates can be compared, and 5 January comes before 1 February.' },
+        { k: 'Versions', x: ['Versions often follow major.minor.patch. A patch fixes bugs. A minor adds features. A major may break code that used the old version.', 'Libraries can depend on other libraries. Gradle downloads those too.'], c: '0.6.1  ->  0.6.2   bug fixes\n0.6.2  ->  0.7.0   new features\n0.7.0  ->  1.0.0   may break your code' },
+        { q: 'Which update is most likely to need changes to your code?', a: '1.4.2 to 2.0.0', w: ['1.4.2 to 1.4.3', '1.4.2 to 1.5.0', 'All are the same'], y: 'A new major version may change or remove things.' },
+        { match: [['dependency', 'a library the project uses'], ['implementation', 'used by the main code'], ['testImplementation', 'used by the tests only'], ['major version', 'may break old code']] },
+        { build: 'implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")', p: 'Add kotlinx-datetime 0.6.1 from the group org.jetbrains.kotlinx for the main code' }
+      ] }
+    ] }
+  ]
+});

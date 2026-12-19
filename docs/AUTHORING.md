@@ -7,14 +7,17 @@ It never asks about something the learner has not been shown.
 
 | Level | Count | Notes |
 | --- | --- | --- |
-| Sections | 4 per course | Section 1 assumes nothing at all. Each later section builds on the ones before. |
+| Sections | 12 per course | Section 1 assumes nothing at all. Each later section builds on the ones before. |
 | Units | 5 per section | A unit is one topic, such as "Variables". |
 | Lessons | 4 to 8 per unit | Four is the norm. Add a lesson when a unit would otherwise squeeze too many new ideas into one; the map grows downwards to fit. Kodo adds a "unit review" lesson at the end by itself. |
 | Steps | 2 to 5 teaching cards and 8 to 12 exercises per lesson | A lesson takes about five minutes. |
 
-That is 20 units and at least 80 written lessons, 100 on the map, for every course.
+That is 60 units and at least 240 written lessons, 300 on the map, for every course.
 
-Files: `src/content/<id>.js` holds the course header. `src/content/<id>.1.js` to `<id>.4.js` hold one section each:
+After adding a section file, run `node scripts/link-content.js`: it rewrites the content script tags in
+`src/index.html` so the app loads every section in order.
+
+Files: `src/content/<id>.js` holds the course header. `src/content/<id>.1.js` to `<id>.12.js` hold one section each:
 
 ```js
 'use strict';

@@ -38,6 +38,13 @@
     return pts;
   };
   const f1 = (n) => n.toFixed(1);
+  /* the ring round a lesson taken in parts: one arc for each part, drawn solid once that part is done */
+  const ring = (n, done) => {
+    const R = 25; const C = 30; const gap = n > 3 ? 20 : 26; const span = 360 / n - gap; let h = '';
+    const at = (deg) => { const a = (deg - 90) * Math.PI / 180; return f1(C + R * Math.cos(a)) + ' ' + f1(C + R * Math.sin(a)); };
+    for (let i = 0; i < n; i++) { const a = i * 360 / n + gap / 2; h += '<path' + (i < done ? ' class="on"' : '') + ' d="M' + at(a) + 'A' + R + ' ' + R + ' 0 ' + (span > 180 ? 1 : 0) + ' 1 ' + at(a + span) + '"/>'; }
+    return '<svg class="ring" viewBox="0 0 60 60" aria-hidden="true">' + h + '</svg>';
+  };
   const loop = (pts) => {
     const n = pts.length; const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     let d = 'M' + mid(pts[n - 1], pts[0]).map(f1).join(' ');
@@ -128,7 +135,8 @@
     h += '<div class="card"><div class="card-h"><b>Map key</b></div><ul class="mapkey">' +
       '<li><svg class="kd-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3z"/></svg>Start of a unit</li>' +
       k('done', K.icon('check'), 'Lesson done') + k('current', K.icon('play'), 'Your next lesson') + k('locked', '', 'Locked lesson') +
-      k('legend', K.icon('crown'), 'Legendary') + k('chest', '', 'Unit chest') + '</ul></div>';
+      k('legend', K.icon('crown'), 'Legendary') + k('chest', '', 'Unit chest') +
+      '<li class="wide"><i class="kd parts">' + ring(3, 1) + '</i>A lesson in parts: one arc fills for each part you finish</li></ul></div>';
     return h;
   };
 
@@ -169,7 +177,9 @@
       row(0, 'I am new to it', 'Start at lesson 1. Nothing is assumed, and every idea is shown before you are asked about it.') +
       row(1, 'I know a little', 'A 5-question check on section 1. Pass it and you start at section 2, ' + K.h(c.sections[1].t) + '.') +
       row(2, 'I can write small programs', 'A 10-question check on sections 1 and 2. Pass it and you start at section 3, ' + K.h(c.sections[2].t) + '.') +
-      row(3, 'I use it comfortably', 'A 15-question check on sections 1 to 3. Pass it and you start at section 4, ' + K.h(c.sections[3].t) + '.') + '</div>' +
+      row(3, 'I use it comfortably', 'A 15-question check on sections 1 to 3. Pass it and you start at section 4, ' + K.h(c.sections[3].t) + '.') +
+      (c.sections.length > 6 ? row(6, 'I build real things with it', 'A ' + K.placeCount(6) + '-question check on sections 1 to 6. Pass it and you start at section 7, ' + K.h(c.sections[6].t) + '.') : '') +
+      (c.sections.length > 9 ? row(9, 'I have used it for years', 'A ' + K.placeCount(9) + '-question check on sections 1 to 9. Pass it and you start at section 10, ' + K.h(c.sections[9].t) + '.') : '') + '</div>' +
       '<p class="muted small">In a check there are no hearts and nothing to lose. Kodo starts you at the first section where more than one answer was wrong.</p><h2>What the course covers</h2><div class="outline">';
     c.sections.forEach((sec, si) => {
       h += '<div class="card"><div class="card-h"><b>Section ' + (si + 1) + ': ' + K.h(sec.t) + '</b></div><p class="muted small">' + K.h(sec.d) + '</p><ol start="' + (sec.first + 1) + '">' + sec.units.map((u) => '<li>' + K.h(u.t) + '</li>').join('') + '</ol></div>';
@@ -222,9 +232,10 @@
       for (let l = 0; l < N; l++) {
         const pt = P[l + 1]; const done = K.lessonDone(cid, ui, l); const legend = st.legend[K.lessonKey(ui, l)]; const current = pos.u === ui && pos.l === l;
         const cls = (legend ? ' legend' : done ? ' done' : current ? ' current' : ' locked') + (l >= N - 1 ? ' review' : ''); const tagUp = up(l + 1);
-        const name = K.lessonTitle(cid, ui, l);
+        const name = K.lessonTitle(cid, ui, l); const pn = K.partCount(cid, ui, l); const pd = pn > 1 ? K.partsDone(cid, ui, l) : 0;
         h += '<div class="node-row"' + place(pt) + '>' +
-          '<button class="node' + cls + '" data-act="node" data-u="' + ui + '" data-l="' + l + '" title="' + K.h(name) + '" aria-label="Unit ' + (ui + 1) + ', ' + K.h(name) + (legend ? ', legendary' : done ? ', done' : current ? ', start' : ', locked') + '">' +
+          '<button class="node' + cls + (pn > 1 ? ' ringed' : '') + '" data-act="node" data-u="' + ui + '" data-l="' + l + '" title="' + K.h(name) + '" aria-label="Unit ' + (ui + 1) + ', ' + K.h(name) + (legend ? ', legendary' : done ? ', done' : current ? ', start' : ', locked') + (pn > 1 ? ', ' + pd + ' of ' + pn + ' parts done' : '') + '">' +
+          (pn > 1 ? ring(pn, pd) : '') +
           (legend ? K.icon('crown') : done ? K.icon('check') : current ? K.icon('play') : '') +
           '<span class="ctl-n ' + corner(l + 1, current ? (tagUp ? 'n' : 's') : '') + '">' + K.lessonNo(cid, ui, l) + '</span>' +
           (current ? '<span class="ctl-tag' + (nar ? (pt[0] < MW / 2 ? ' side-r' : ' side-l') : tagUp ? ' up' : '') + '"><span class="tag-fox">' + K.mascot('happy', 46, undefined, 'bob') + '</span>' + K.h(name) + '</span>' : '') + '</button></div>';
@@ -252,8 +263,8 @@
   V.nodeModal = (ui, l) => {
     const cid = K.S.course; const c = K.courses[cid]; const st = K.cs(cid); const pos = K.position(cid);
     const done = K.lessonDone(cid, ui, l); const current = pos.u === ui && pos.l === l; const legend = st.legend[K.lessonKey(ui, l)];
-    const W = K.written(cid, ui); const review = l >= W;
-    let h = '<h2>' + K.h(K.lessonTitle(cid, ui, l)) + '</h2><p class="muted">Unit ' + (ui + 1) + ', ' + K.h(c.units[ui].t) + ' &middot; Lesson ' + (l + 1) + ' of ' + (W + 1) + '</p>';
+    const W = K.written(cid, ui); const review = l >= W; const pn = K.partCount(cid, ui, l); const pd = K.partsDone(cid, ui, l);
+    let h = '<h2>' + K.h(K.lessonTitle(cid, ui, l)) + '</h2><p class="muted">Unit ' + (ui + 1) + ', ' + K.h(c.units[ui].t) + ' &middot; Lesson ' + (l + 1) + ' of ' + (W + 1) + (pn > 1 ? ' &middot; ' + (done ? pn + ' parts' : 'Part ' + (pd + 1) + ' of ' + pn) : '') + '</p>';
     if (!done && !current) return h + '<div class="center">' + K.mascot('think', 110) + '</div><p>Finish the lessons before this one to unlock it, or use <b>Skip test</b> on the unit to test out.</p><div class="row end"><button class="btn" data-act="close-modal">Got it</button></div>';
     if (review) h += '<p>' + W * 3 + ' questions drawn from the ' + W + ' lessons of this unit. Nothing new is introduced.</p>';
     else {
@@ -261,7 +272,7 @@
       h += '<h4>In this lesson</h4><ul class="covers">' + cards.map((e) => '<li>' + K.h(e.title) + '</li>').join('') + '</ul>';
     }
     h += '<div class="stack">';
-    if (current) h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">Start &middot; +' + (review ? 15 : 10) + ' XP</button>';
+    if (current) h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">' + (pn > 1 ? (pd ? 'Continue' : 'Start') + ' part ' + (pd + 1) : 'Start') + ' &middot; +' + (review ? 15 : 10) + ' XP</button>';
     else {
       h += '<button class="btn primary big" data-act="start" data-mode="lesson" data-u="' + ui + '" data-l="' + l + '">' + (review ? 'Review again' : 'Do it again') + ' &middot; +5 XP</button>';
       h += legend ? '<p class="note gold">' + K.icon('crown') + ' This lesson is legendary.</p>'
@@ -291,7 +302,7 @@
     const spk = (n) => { let s = ''; for (let k = 0; k < n; k++) s += '<i class="spk"></i>'; return s; };
     let mark = c ? K.badge(c, 34) + '<i class="bmark">' + (b.mark === 'star' ? K.icon('star') : b.mark) + '</i>' : K.icon(b.icon);
     if (b.special) mark = '<i class="halo"></i><i class="hex"></i>' + mark + spk(4); else if (earned && tier >= 5) mark += spk(3);
-    const pips = lad ? '<span class="bpips" role="img" aria-label="Level ' + lvl + ' of ' + lad.length + '">' + lad.map((x, k) => '<i' + (k < lvl ? ' class="on"' : '') + '></i>').join('') + '</span>' : '';
+    const pips = lad ? '<span class="bpips' + (lad.length > 6 ? ' many' : '') + '" role="img" aria-label="Level ' + lvl + ' of ' + lad.length + '">' + lad.map((x, k) => '<i' + (k < lvl ? ' class="on"' : '') + '></i>').join('') + '</span>' : '';
     return '<div class="btile t' + tier + (earned ? ' has' : '') + (c ? ' lang' : '') + (b.special ? ' special sp-' + K.h(b.id.slice(2)) : '') + '" title="' + K.h(b.d) + (next ? '. Next level: ' + K.h(next.d) : '') + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b>' + pips + '<small>' + (next ? 'Next: ' + K.h(next.d) : K.h(b.d)) + '</small></div>';
   };
   /* a row of badges by id, as pinned to a profile; ids this version does not know are left out */

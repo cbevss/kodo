@@ -1,0 +1,298 @@
+'use strict';
+K.section('bash', {
+  t: 'The outside world', d: 'Dates, remote machines, the web, scheduling, and handling input and secrets safely.',
+  units: [
+    { t: 'Dates and times', d: 'Format dates, do sums with them and name files by date.', lessons: [
+      { t: 'date and its formats', s: [
+        { k: 'Formats', x: ['You know date +%F. After the + comes a format: %Y is the year, %m the month, %d the day, %H the hour, %M the minute and %S the second.', 'Put the format in quote marks when it has spaces.'], c: 'date +"%Y-%m-%d %H:%M"' },
+        { k: 'A fixed date: -d', x: ['date -d lets you give a date instead of now. These lessons use it so the examples always print the same. -d belongs to GNU date, found on Linux; lesson 3 covers the Mac.'], c: 'date -d "2024-12-25 10:30" +"%d/%m/%Y %H:%M"', o: '25/12/2024 10:30' },
+        { out: 'date -d "2024-12-25 10:30" +"%H:%M"', a: '10:30', w: ['10:30:00', '25/12', '%H:%M'], y: '%H is the hour and %M the minute.' },
+        { out: 'date -d "2024-12-25" +%Y%m%d', a: '20241225', w: ['2024-12-25', '25122024', '2024/12/25'], y: 'With no separators in the format, the parts run together.' },
+        { k: 'Short forms and names', x: ['%F is short for %Y-%m-%d and %T for %H:%M:%S. %A is the day name and %B the month name, in the machine\'s language.'], c: 'date -d "2024-12-25" +"%A %d %B"', o: 'Wednesday 25 December' },
+        { out: 'date -d "2024-12-25 09:05:30" +%T', a: '09:05:30', w: ['9:5:30', '2024-12-25', '09:05'], y: '%T is the time with hours, minutes and seconds, each two digits.' },
+        { q: 'What does date +%F print?', a: 'Today\'s date as year-month-day, such as 2024-12-25', w: ['The time in hours and minutes', 'The day name', 'The number of seconds since 1970'], y: '%F is short for %Y-%m-%d.' },
+        { fill: 'date -d "2024-12-25" +"___"', p: 'Print 25/12/2024', a: '%d/%m/%Y', w: ['%m/%d/%Y', '%Y/%m/%d', '%D/%M/%Y'], y: 'Day, then month, then year, with slashes.' },
+        { tf: 'In date formats, %M means the month.', a: false, y: '%M is the minute. The month is %m.' },
+        { match: [['%Y', 'year'], ['%m', 'month'], ['%M', 'minute'], ['%F', 'year-month-day'], ['%T', 'hours:minutes:seconds']] },
+        { build: 'today=$(date +%F)', p: 'Store today\'s date, as year-month-day, in today' }
+      ] },
+      { t: 'Seconds since 1970', s: [
+        { k: 'Unix time', x: ['Computers often count time as the number of seconds since the start of 1970, in UTC. This is called Unix time or epoch time. date +%s prints it.'], c: 'date +%s\n# prints something like 1735122600' },
+        { q: 'Why is a count of seconds handy for sums?', a: 'Two times can be taken away from each other like plain numbers', w: ['It is shorter to type', 'It shows the day name', 'It never changes'], y: 'Once times are numbers, $(( )) can work with them.' },
+        { k: 'Back to a date: @', x: ['date -d @N turns a count of seconds back into a date. -u shows it in UTC.'], c: 'date -u -d @0 +%F\ndate -u -d @86400 +"%F %T"', o: '1970-01-01\n1970-01-02 00:00:00' },
+        { out: 'date -u -d @3600 +%T', a: '01:00:00', w: ['00:00:00', '3600', '1970-01-01'], y: '3600 seconds is one hour after the start.' },
+        { out: 'echo "$(( 86400 / 3600 ))"', a: '24', w: ['86400', '60', '1'], y: '86400 seconds is one day: 24 hours of 3600 seconds.' },
+        { k: 'How long did it take?', x: ['Store date +%s before and after, and take one from the other. For a whole script, SECONDS does the same job without starting date.'], c: 'start=$(date +%s)\nrun_backup\nend=$(date +%s)\necho "took $(( end - start ))s"' },
+        { q: 'How many seconds are in a day?', a: '86400', w: ['3600', '1440', '8640'], y: '24 hours of 60 minutes of 60 seconds.' },
+        { fill: 'date -u -d ___ +%F', p: 'Turn the second count in n into a date', a: '@"$n"', w: ['"$n"', '#"$n"', '%"$n"'], y: 'The @ tells date the number is seconds since 1970.' },
+        { tf: 'date +%s prints the seconds part of the current time, 0 to 59.', a: false, y: 'That is %S. %s is the seconds since 1970.' },
+        { bug: ['start=$(date +%S)', 'sleep 90', 'end=$(date +%s)', 'echo "$(( end - start ))"'], a: 0, y: '%S is only the seconds of the minute. Use %s, as the end line does.' },
+        { build: 'end=$(date +%s)', p: 'Store the current Unix time in end' }
+      ] },
+      { t: 'Other dates', s: [
+        { k: 'Sums in words', x: ['GNU date -d understands words: "2024-12-25 + 1 day", "yesterday", "next monday" and "-2 weeks" all work.'], c: 'date -d "2024-12-25 + 1 day" +%F', o: '2024-12-26' },
+        { out: 'date -d "2024-12-30 + 3 days" +%F', a: '2025-01-02', w: ['2024-12-33', '2024-12-02', '2025-01-03'], y: 'date carries over into the next month and year.' },
+        { out: 'date -d "2024-02-28 + 1 day" +%F', a: '2024-02-29', w: ['2024-03-01', '2024-02-28', '2024-02-30'], y: '2024 is a leap year, so February has a 29th.' },
+        { k: 'Months are odd', x: ['A month is not a fixed length. January 31 plus 1 month would be February 31, which does not exist, so date rolls on into March. Use days for sums when you can.'], c: 'date -d "2024-01-31 + 1 month" +%F', o: '2024-03-02' },
+        { q: 'Why can "+ 1 month" give a surprising answer?', a: 'Months have different lengths, so some dates do not exist a month later', w: ['date ignores months', 'It always adds 30 days', 'It only works in UTC'], y: 'January 31 has no matching day in February.' },
+        { k: 'Days between two dates', x: ['Turn both dates into seconds, take one from the other and divide by 86400. Use -u so changes of clock in summer do not leave a stray hour.'], c: 'a=$(date -u -d 2024-12-25 +%s)\nb=$(date -u -d 2025-01-01 +%s)\necho "$(( (b - a) / 86400 )) days"', o: '7 days' },
+        { out: 'a=$(date -u -d 2024-12-01 +%s)\nb=$(date -u -d 2024-12-11 +%s)\necho "$(( (b - a) / 86400 ))"', a: '10', w: ['11', '864000', '9'], y: 'From the 1st to the 11th is ten days.' },
+        { k: 'On a Mac', x: ['macOS has BSD date, where -d means something else. date -j -v+1d is its way, or install GNU coreutils and use gdate. Scripts meant for both need care.'], c: 'gdate -d "2024-12-25 + 1 day" +%F' },
+        { tf: 'date -d "next friday" works the same with the date that comes with macOS.', a: false, y: 'Word dates with -d are a GNU feature.' },
+        { fill: 'date -d "2024-12-25 ___" +%F', p: 'Print the date one week before Christmas 2024', a: '- 1 week', w: ['+ 1 week', '- 7', 'last 1 week'], y: 'A minus and a unit go back in time.' },
+        { out: 'date -d "2024-12-31 + 1 day" +%Y', a: '2025', w: ['2024', '2024-12-32', '1'], y: 'The day after New Year\'s Eve is in the next year.' },
+        { build: 'date -d "$start + 30 days" +%F', p: 'Print the date 30 days after the date in start' }
+      ] },
+      { t: 'Time zones and dated names', s: [
+        { k: 'UTC', x: ['The same moment is a different clock time in each time zone. UTC is the shared reference. date -u prints in UTC, and TZ=name chooses a zone for one command.'], c: 'date -u +%T\nTZ=Asia/Tokyo date +%T' },
+        { q: 'Why do servers often log times in UTC?', a: 'Logs from machines in different places can be compared directly', w: ['UTC is faster to print', 'Local time cannot be logged', 'UTC never has seconds'], y: 'One shared clock avoids confusion and summer time jumps.' },
+        { k: 'ISO 8601', x: ['The format 2024-12-25T10:30:00Z is a standard called ISO 8601. The Z means UTC. Machines and people both read it easily, and it sorts correctly as text.'], c: 'date -u -d "2024-12-25 10:30" +%Y-%m-%dT%H:%M:%SZ', o: '2024-12-25T10:30:00Z' },
+        { out: 'date -u -d "2024-07-01 08:00" +%Y-%m-%dT%H:%MZ', a: '2024-07-01T08:00Z', w: ['2024-07-01 08:00', '01/07/2024T08:00Z', '2024-07-01T8:0Z'], y: 'Each part is printed as given in the format, with T and Z as plain letters.' },
+        { k: 'Dated file names', x: ['Put the date first in year-month-day order and the names sort in time order. Avoid colons and spaces in names: some systems and tools trip on them.'], c: 'printf "%s\\n" log-2024-12-01 log-2024-11-30 log-2025-01-02 | sort', o: 'log-2024-11-30\nlog-2024-12-01\nlog-2025-01-02' },
+        { out: 'printf "%s\\n" b-2025-01-05 b-2024-12-31 | sort | head -n 1', a: 'b-2024-12-31', w: ['b-2025-01-05', 'b-2024-12-31\nb-2025-01-05', 'Nothing'], y: 'Year first means text order is time order.' },
+        { q: 'Why is backup-25-12-2024.tgz a poor name?', a: 'Day-first names do not sort in time order', w: ['Dashes are not allowed', 'It is too long', 'tar cannot read it'], y: 'Sorted as text, all the 25ths would come together, whatever the month.' },
+        { fill: 'file="backup-$(date +___).tgz"', p: 'Name the file with the date and time, as in 20241225-103000', a: '%Y%m%d-%H%M%S', w: ['%d%m%Y-%H%M%S', '%F %T', '%Y%m%d-%H:%M:%S'], y: 'Year first, no spaces and no colons.' },
+        { tf: 'TZ=UTC date changes the time zone of the whole machine.', a: false, y: 'It only applies to that one command.' },
+        { match: [['date -u', 'print in UTC'], ['TZ=Asia/Tokyo', 'zone for one command'], ['Z', 'UTC in ISO 8601'], ['%F', 'sortable date']] },
+        { build: 'cp notes.txt "notes-$(date +%F).txt"', p: 'Copy notes.txt to a file named with today\'s date, such as notes-2024-12-25.txt' }
+      ] }
+    ] },
+    { t: 'Remote machines and archives', d: 'Pack files, work on other machines and copy files between them.', lessons: [
+      { t: 'tar', s: [
+        { k: 'Packing files', x: ['tar packs many files and folders into one archive file. tar czf docs.tgz docs makes docs.tgz from the folder docs.', 'c means create, z squeezes it with gzip, and f says the next word is the archive file.'], c: 'tar czf docs.tgz docs' },
+        { k: 'Listing and unpacking', x: ['t lists what is inside and x extracts it. The z and f stay the same. -C folder unpacks somewhere else.'], c: '# docs/a.txt holds the lines: hi\ntar czf docs.tgz docs\ntar tzf docs.tgz', o: 'docs/\ndocs/a.txt' },
+        { out: '# docs/a.txt holds the lines: hi\ntar czf d.tgz docs\nrm -r docs\ntar xzf d.tgz\ncat docs/a.txt', a: 'hi', w: ['Nothing', 'docs/a.txt', 'An error'], y: 'Unpacking puts docs/a.txt back, just as it was.' },
+        { q: 'What do the letters in tar xzf mean?', a: 'Extract, gzip, and the archive file comes next', w: ['Create, zip, force', 'Exclude, zero, files', 'Extract, zip, folder'], y: 'x extracts, z handles gzip, f names the file.' },
+        { out: '# docs/a.txt holds the lines: hi\ntar czf d.tgz docs\nmkdir out\ntar xzf d.tgz -C out\nls out', a: 'docs', w: ['a.txt', 'd.tgz', 'Nothing'], y: '-C out unpacks inside out, so out holds the folder docs.' },
+        { k: 'Paths inside the archive', x: ['tar keeps paths as you gave them. tar czf b.tgz -C docs . moves into docs first, so the archive holds ./a.txt and not docs/a.txt.', 'Always list an archive with t before unpacking one you did not make.'], c: '# docs/a.txt holds the lines: hi\ntar czf b.tgz -C docs .\ntar tzf b.tgz', o: './\n./a.txt' },
+        { fill: 'tar ___ site.tgz', p: 'List what is inside site.tgz without unpacking it', a: 'tzf', w: ['xzf', 'czf', 'lzf'], y: 't lists the contents.' },
+        { tf: 'tar czf site.tgz site deletes the folder site.', a: false, y: 'tar only reads it; the folder stays.' },
+        { bug: ['# pack the folder photos', 'tar xzf photos.tgz photos'], a: 1, y: 'x extracts. Packing needs c: tar czf photos.tgz photos.' },
+        { match: [['c', 'create'], ['x', 'extract'], ['t', 'list'], ['z', 'gzip'], ['f', 'the archive file is next']] },
+        { build: 'tar xzf backup.tgz -C /tmp/restore', p: 'Unpack backup.tgz into /tmp/restore' }
+      ] },
+      { t: 'ssh', s: [
+        { k: 'A shell on another machine', x: ['ssh user@host logs you in to another machine and gives you a shell there. ssh ada@web1 logs in to web1 as ada. -p sets the port if it is not the usual 22.'], c: 'ssh ada@web1\nssh -p 2222 ada@web1' },
+        { k: 'Running one command', x: ['Put a command after the host and ssh runs just that there, prints its output here and ends. Its exit status comes back too, so it works in an if.'], c: 'ssh ada@web1 \'df -h /\'\nif ssh web1 \'test -f /etc/app.conf\'; then\n  echo "configured"\nfi' },
+        { q: 'What does ssh web1 \'uptime\' do?', a: 'Runs uptime on web1 and shows its output here', w: ['Runs uptime here and sends it to web1', 'Logs in and stays logged in', 'Copies uptime to web1'], y: 'With a command, ssh runs it remotely and then ends.' },
+        { k: 'Which side expands?', x: ['Your shell reads the line first. In double quote marks, $var is filled in here, before ssh sends it. In single quote marks, it reaches the other machine and is filled in there.'], c: 'dir=/srv/app\nssh web1 "ls $dir"\nssh web1 \'echo $HOSTNAME\'' },
+        { q: 'In ssh web1 "echo $HOSTNAME", whose HOSTNAME is printed?', a: 'The local machine\'s, because double quote marks expand it here', w: ['web1\'s', 'Nothing', 'Both'], y: 'Use single quote marks to let the remote shell fill it in.' },
+        { q: 'A remote command fails with status 3. What is $? after the ssh line?', a: '3', w: ['0', '255', '1'], y: 'ssh hands back the remote command\'s status. 255 means ssh itself failed.' },
+        { k: 'Short names: ~/.ssh/config', x: ['~/.ssh/config gives each machine a short name with its user and port. Then ssh web works everywhere, including in scp and rsync.'], c: 'Host web\n  HostName web1.example.com\n  User ada\n  Port 2222' },
+        { fill: 'ssh web1 ___', p: 'List /var/log on web1, with nothing expanded on your own machine', a: '\'ls /var/log\'', w: ['ls /var/log &', '"$(ls /var/log)"', '<ls /var/log>'], y: 'Single quote marks send the command as it is.' },
+        { tf: 'ssh web1 \'command\' returns the remote command\'s exit status.', a: true, y: 'That makes ssh easy to use in if and &&.' },
+        { bug: ['# count the files in web1\'s /tmp', 'ssh web1 "ls /tmp | wc -l"', 'ssh web1 ls /tmp | wc -l', 'ssh web1 "$(ls /tmp)"'], a: 3, y: '$( ) runs ls here, on your machine, before ssh starts.' },
+        { match: [['ssh host', 'log in and get a shell'], ['ssh host \'cmd\'', 'run one command there'], ['-p', 'choose the port'], ['~/.ssh/config', 'short names for machines']] },
+        { build: 'ssh -p 2222 ada@web1 \'df -h\'', p: 'Run df -h on web1 as ada, using port 2222' }
+      ] },
+      { t: 'Keys', s: [
+        { k: 'Keys instead of passwords', x: ['An ssh key is a pair of files. The private key stays on your machine and is never shared. The public key, ending .pub, is copied to each server you use.', 'ssh-keygen makes a pair.'], c: 'ssh-keygen -t ed25519 -C "ada laptop"\n# makes ~/.ssh/id_ed25519 and ~/.ssh/id_ed25519.pub' },
+        { q: 'Which file do you copy to a server?', a: 'id_ed25519.pub, the public key', w: ['id_ed25519, the private key', 'Both files', 'known_hosts'], y: 'The public key can be shared freely; the private one never.' },
+        { k: 'Putting the key on a server', x: ['ssh-copy-id user@host adds your public key to ~/.ssh/authorized_keys on the server. After that, ssh logs in with the key and no password.'], c: 'ssh-copy-id ada@web1' },
+        { k: 'Passphrases and the agent', x: ['Protect the private key with a passphrase. ssh-agent remembers the unlocked key, so you type the passphrase once per session. ssh-add adds a key to it.', 'Keep ~/.ssh at chmod 700 and private keys at 600, or ssh refuses them.'], c: 'eval "$(ssh-agent -s)"\nssh-add ~/.ssh/id_ed25519' },
+        { q: 'What is ssh-agent for?', a: 'Holding your unlocked key so you type the passphrase once', w: ['Making new keys', 'Copying keys to servers', 'Logging every ssh command'], y: 'The agent answers key questions for ssh during the session.' },
+        { k: 'Keys in scripts', x: ['A script must never stop and wait for a password. ssh -o BatchMode=yes fails at once instead of asking, so the script can report the problem.'], c: 'ssh -o BatchMode=yes web1 \'uptime\' || echo "cannot log in" >&2' },
+        { tf: 'It is fine to email your private key to a colleague so they can log in.', a: false, y: 'Each person makes their own pair. A private key that leaves your machine is no longer private.' },
+        { fill: 'ssh-keygen -t ___', p: 'Make a modern key pair of the type most often used today', a: 'ed25519', w: ['pub', 'agent', 'rsa1'], y: 'ed25519 is the usual choice for new keys.' },
+        { match: [['ssh-keygen', 'make a key pair'], ['ssh-copy-id', 'put a public key on a server'], ['ssh-add', 'give a key to the agent'], ['authorized_keys', 'keys a server accepts']] },
+        { bug: ['# nightly job, no one watching', 'ssh web1 \'./backup.sh\'', '# hangs for ever asking for a password'], a: 1, y: 'Add -o BatchMode=yes so a missing key fails at once.' },
+        { q: 'Which permissions does ssh want on a private key file?', a: '600, readable only by you', w: ['644, readable by all', '777, open to all', '755, runnable by all'], y: 'ssh refuses a private key that others can read.' },
+        { build: 'ssh-copy-id -p 2222 ada@web1', p: 'Put your public key on web1 for the user ada, using port 2222' }
+      ] },
+      { t: 'scp and rsync', s: [
+        { k: 'scp', x: ['scp copies files over ssh, written like cp. host:path means a path on another machine. -r copies folders.'], c: 'scp report.pdf web1:/srv/files/\nscp web1:/var/log/app.log .\nscp -r site web1:/srv/' },
+        { q: 'What does scp web1:notes.txt . do?', a: 'Copies notes.txt from web1 into the current folder here', w: ['Copies notes.txt here to web1', 'Opens notes.txt on web1', 'Deletes notes.txt on web1'], y: 'The source comes first, then the destination, which is the dot.' },
+        { k: 'rsync', x: ['rsync copies only what has changed, so a second run is fast. -a keeps times and permissions and goes into folders. -v lists each file. It works locally too.'], c: 'rsync -av site/ web1:/srv/site/' },
+        { k: 'The trailing slash', x: ['rsync -av site/ dest/ copies what is inside site. rsync -av site dest/ copies the folder itself, making dest/site.', 'Check which one you mean every time.'], c: 'rsync -av photos/ backup/photos/\nrsync -av photos backup/' },
+        { q: 'rsync -av docs backup/ and rsync -av docs/ backup/: which one makes backup/docs?', a: 'The one without the slash after docs', w: ['The one with the slash', 'Both', 'Neither'], y: 'Without the slash, rsync copies the folder itself.' },
+        { k: '--delete, with care', x: ['--delete removes files in the destination that are gone from the source, making a true mirror. A wrong path can wipe a folder, so run with -n first: it shows what would happen and changes nothing.'], c: 'rsync -avn --delete site/ web1:/srv/site/\nrsync -av --delete site/ web1:/srv/site/' },
+        { q: 'What does -n add to an rsync command?', a: 'A dry run: it lists what would happen and changes nothing', w: ['It never deletes', 'It copies new files only', 'It numbers the files'], y: 'Read the list, then run it again without -n.' },
+        { fill: 'rsync -av ___ --delete src/ dest/', p: 'Do a dry run first', a: '-n', w: ['-r', '-d', '-x'], y: '-n means change nothing, just show.' },
+        { tf: 'A second rsync of the same folder copies every file again.', a: false, y: 'rsync only sends what has changed.' },
+        { match: [['scp', 'simple copy over ssh'], ['rsync -a', 'copy, keeping details'], ['--delete', 'remove what the source lacks'], ['-n', 'dry run']] },
+        { q: 'You want backup/ to become an exact copy of site/, removing files deleted from site. Which is the safe order?', a: 'Run rsync -avn --delete first, read the list, then run it without -n', w: ['Run rsync --delete straight away', 'Delete backup/ by hand first', 'Use scp -r with --delete'], y: 'The dry run shows what would be deleted before anything is.' },
+        { build: 'rsync -av --delete site/ web1:/srv/site/', p: 'Make /srv/site on web1 an exact copy of what is inside site' }
+      ] }
+    ] },
+    { t: 'The web and JSON', d: 'Fetch and send data over HTTP, and read JSON with jq.', lessons: [
+      { t: 'curl', s: [
+        { k: 'Fetching a page', x: ['curl fetches a web address and prints what comes back, the body, on stdout. Web services, called APIs, answer this way with data instead of pages.'], c: 'curl https://api.example.com/status\n# {"status":"ok"}' },
+        { k: 'Quiet and saved', x: ['-s hides the progress meter that curl shows when output goes to a file or pipe. -o file saves the body in a file. -O saves it under the name in the address.'], c: 'curl -s https://example.com/data.csv -o data.csv\ncurl -sO https://example.com/data.csv' },
+        { q: 'Why add -s when piping curl into another command?', a: 'To hide the progress meter, which curl prints to stderr', w: ['To make it faster', 'To save the body in a file', 'To follow redirects'], y: '-s keeps the screen tidy; the body still goes down the pipe.' },
+        { k: 'Following redirects', x: ['Some addresses answer moved, see this other address. curl does not follow by itself. -L makes it follow to the real page.'], c: 'curl -sL https://example.com/latest -o latest.tgz' },
+        { q: 'curl prints a short page that says Moved Permanently. What is missing?', a: '-L, to follow the redirect', w: ['-s', '-o', '-O'], y: '-L follows the address the server points to.' },
+        { q: 'What is the difference between -o and -O?', a: '-o takes a file name; -O uses the name from the address', w: ['-o is for folders', '-O only works with -L', 'There is none'], y: 'curl -O https://x.com/a.zip saves a.zip.' },
+        { fill: 'curl -s https://example.com/report.pdf ___ report.pdf', p: 'Save the body in report.pdf', a: '-o', w: ['-O', '>>', '-L'], y: '-o names the file to save to.' },
+        { tf: 'curl prints the body of the answer on stdout.', a: true, y: 'That is why it fits so well into pipes.' },
+        { match: [['-s', 'no progress meter'], ['-o file', 'save in file'], ['-O', 'save under the remote name'], ['-L', 'follow redirects']] },
+        { bug: ['# save the zip under its own name', 'curl -s https://example.com/files/app.zip -o'], a: 1, y: '-o needs a file name after it. To use the remote name, write -O.' },
+        { build: 'curl -sL "$url" -o page.html', p: 'Fetch the address in url quietly, following redirects, into page.html' }
+      ] },
+      { t: 'Status codes and failure', s: [
+        { k: 'HTTP status codes', x: ['Every answer from a web server has a status code. 200 means OK. 301 and 302 mean moved. 404 means not found and 401 or 403 not allowed. 500 and up mean the server failed.'], c: '# 200 OK\n# 404 Not Found\n# 500 Internal Server Error' },
+        { q: 'A request gets status 503. Whose problem is it?', a: 'The server\'s', w: ['Yours, the address is wrong', 'Nobody\'s, it worked', 'The network cable\'s'], y: 'Codes from 500 up mean the server had trouble.' },
+        { k: 'curl does not fail on 404', x: ['curl ends with status 0 as long as it got an answer, even a 404 page. -f makes it fail on 400 and up, with exit status 22. -sS keeps it quiet but still shows errors.'], c: 'if curl -fsS "$url" -o data.json; then\n  echo "got it"\nelse\n  echo "download failed" >&2\nfi' },
+        { q: 'curl -s https://example.com/missing gets a 404. What is $? afterwards?', a: '0', w: ['22', '404', '1'], y: 'Without -f, an answer is an answer. Add -f to fail.' },
+        { k: 'Just the code: -w', x: ['-w prints extra details after the transfer. -w "%{http_code}" prints the status code. With -o /dev/null the body is thrown away, leaving only the code.'], c: 'code=$(curl -s -o /dev/null -w "%{http_code}" "$url")\necho "$code"\n# 200' },
+        { q: 'Why add -o /dev/null when you only want the status code?', a: 'So the body is thrown away and only the code is printed', w: ['So curl does not connect', 'To make -w work at all', 'To save the code in a file'], y: '/dev/null swallows the body.' },
+        { fill: 'curl ___ "$url" -o out.json || exit 1', p: 'Make curl fail on an error status, quietly but still showing errors', a: '-fsS', w: ['-sL', '-o', '-w'], y: '-f fails on 400 and up; -sS is quiet but shows errors.' },
+        { tf: 'curl -f ends with a failure status when the server answers 404.', a: true, y: 'It exits with 22.' },
+        { match: [['200', 'OK'], ['301', 'moved'], ['404', 'not found'], ['500', 'server error']] },
+        { bug: ['curl -s "$url" -o data.json', 'if [ $? -ne 0 ]; then', '  echo "download failed" >&2', 'fi'], a: 0, y: 'Without -f, a 404 still gives status 0, so the check misses it. Use curl -fsS.' },
+        { build: 'curl -s -o /dev/null -w "%{http_code}" "$url"', p: 'Print only the status code for the address in url' }
+      ] },
+      { t: 'Sending data', s: [
+        { k: 'POST with -d', x: ['-d sends data to the server. It turns the request into a POST, the kind used to create or send things. -X sets another method, such as PUT or DELETE.'], c: 'curl -s -d "name=Ada&score=12" https://api.example.com/scores' },
+        { k: 'Headers with -H', x: ['-H adds a header, a line of extra details. APIs that take JSON need Content-Type: application/json. A header can also carry a key.'], c: 'curl -s -H "Content-Type: application/json" \\\n  -d \'{"name":"Ada","score":12}\' \\\n  https://api.example.com/scores' },
+        { q: 'What does -H "Content-Type: application/json" tell the server?', a: 'That the data sent is JSON', w: ['To answer in capitals', 'To follow redirects', 'That the request is a GET'], y: 'The Content-Type header says what kind of data the body holds.' },
+        { q: 'Which option makes curl send a DELETE request?', a: '-X DELETE', w: ['-d DELETE', '-H DELETE', '--rm'], y: '-X sets the method.' },
+        { k: 'JSON from a file or a variable', x: ['-d @file.json sends the contents of a file. To build JSON with a variable, watch the quote marks; jq, in the next lesson, can build it safely.'], c: 'curl -s -H "Content-Type: application/json" \\\n  -d @order.json https://api.example.com/orders' },
+        { tf: '-d @order.json sends the text @order.json.', a: false, y: 'The @ tells curl to read the data from that file.' },
+        { fill: 'curl -s ___ "Authorization: Bearer $TOKEN" "$url"', p: 'Send the token in a header', a: '-H', w: ['-d', '-X', '-o'], y: '-H adds a header line.' },
+        { bug: ['name=Ada', 'curl -s -H "Content-Type: application/json" \\', '  -d \'{"name":"$name"}\' "$url"'], a: 2, y: 'In single quote marks $name is not filled in, so the server gets the text $name.' },
+        { match: [['-d', 'send data (POST)'], ['-H', 'add a header'], ['-X', 'choose the method'], ['@file', 'read the data from a file']] },
+        { tf: '-d turns a curl request into a POST.', a: true, y: 'Sending data with -d makes it a POST unless -X says otherwise.' },
+        { build: 'curl -fsS -X DELETE "$url/items/7"', p: 'Send a DELETE request for item 7 at the address in url, failing on errors' }
+      ] },
+      { t: 'jq', s: [
+        { k: 'Reading JSON', x: ['JSON is the text format most APIs use: keys and values in curly braces, lists in square brackets. jq is the standard tool for reading it in the shell. It is often not installed at first: get it from your package manager.', '.name picks the value of the key name.'], c: 'echo \'{"name":"Ada","age":12}\' | jq \'.name\'', o: '"Ada"' },
+        { out: 'echo \'{"name":"Ada","age":12}\' | jq \'.age\'', a: '12', w: ['"12"', 'age', '{"age":12}'], y: 'Numbers are printed without quote marks.' },
+        { k: 'Raw text: -r', x: ['jq prints text values as JSON, with quote marks. -r prints the raw text, ready for a Bash variable.'], c: 'name=$(echo \'{"name":"Ada"}\' | jq -r \'.name\')\necho "Hi $name"', o: 'Hi Ada' },
+        { out: 'echo \'{"user":{"name":"Sam"}}\' | jq -r \'.user.name\'', a: 'Sam', w: ['"Sam"', '{"name":"Sam"}', 'user.name'], y: 'Dots go down level by level, and -r drops the quote marks.' },
+        { k: 'Lists', x: ['.[] gives each item of a list, one per line. .pets[] gives each item of the list in pets. .pets[0] is the first. length counts them.'], c: 'echo \'{"pets":["cat","dog"]}\' | jq -r \'.pets[]\'', o: 'cat\ndog' },
+        { out: 'echo \'[{"name":"Ada"},{"name":"Sam"}]\' | jq -r \'.[].name\'', a: 'Ada\nSam', w: ['["Ada","Sam"]', 'Ada', '"Ada"\n"Sam"'], y: 'Each item\'s name, as raw text, one per line.' },
+        { out: 'echo \'{"pets":["cat","dog","fox"]}\' | jq \'.pets | length\'', a: '3', w: ['2', '["cat","dog","fox"]', 'cat'], y: 'The | in jq passes the list on, and length counts it.' },
+        { k: 'Picking items: select', x: ['select keeps only the items for which a test is true. A missing key gives null.'], c: 'echo \'[{"n":"Ada","age":12},{"n":"Leo","age":7}]\' |\n  jq -r \'.[] | select(.age > 10) | .n\'', o: 'Ada' },
+        { k: 'Building JSON safely: --arg', x: ['Text pasted into JSON by hand breaks if it holds a quote mark, and can change the meaning. jq -n builds JSON from nothing, and --arg name value hands in a value that jq escapes for you. -c prints it on one line.'], c: 'name=\'Mia "M" Kodo\'\njq -nc --arg n "$name" \'{name: $n}\'', o: '{"name":"Mia \\"M\\" Kodo"}' },
+        { q: 'Why build JSON with jq --arg instead of writing "$name" inside the JSON by hand?', a: 'jq escapes quote marks and other special characters in the value', w: ['It is shorter to type', 'curl refuses JSON written by hand', 'jq sends the request for you'], y: 'A quote mark in the value would otherwise end the JSON text early.' },
+        { fill: 'curl -s "$url" | jq ___ \'.token\'', p: 'Print the token as plain text, with no quote marks', a: '-r', w: ['-s', '-q', '-n'], y: '-r prints raw text.' },
+        { tf: 'jq \'.name\' prints a text value with quote marks round it.', a: true, y: 'Without -r, jq prints JSON, so text is quoted.' },
+        { q: 'What does jq print for a key that is not there, such as .missing?', a: 'null', w: ['Nothing', 'An error', '""'], y: 'A missing key gives the JSON value null.' },
+        { build: 'jq -r \'.items[].id\' response.json', p: 'Print the id of every item in the items list of response.json, as plain text' }
+      ] },
+      { t: 'Retries', s: [
+        { k: 'Networks fail', x: ['Over a network, a request can fail now and work a moment later. Scripts that call APIs should try again a few times before giving up.', 'curl has this built in: --retry 3 tries up to three more times on errors that may pass.'], c: 'curl -fsS --retry 3 --retry-delay 2 "$url" -o data.json' },
+        { q: 'Why retry a failed download instead of stopping at once?', a: 'Many network failures are brief and pass on their own', w: ['curl always fails the first time', 'Retrying makes the file smaller', 'Servers need two requests'], y: 'A short wait and another try often succeeds.' },
+        { k: 'A time limit', x: ['--max-time 30 stops curl after 30 seconds, and --connect-timeout 5 if it cannot connect in 5. Without them, a stuck request can hang a script for ever.'], c: 'curl -fsS --connect-timeout 5 --max-time 30 "$url"' },
+        { k: 'A retry loop', x: ['For any command, a loop does the job. Try, break on success, else wait a little longer each time. After the loop, check whether it ever worked: [[ -s file ]] is true when the file exists and is not empty.'], c: 'for try in 1 2 3; do\n  curl -fsS "$url" -o data.json && break\n  echo "try $try failed" >&2\n  sleep $(( try * 2 ))\ndone\n[[ -s data.json ]] || exit 1' },
+        { out: 'for try in 1 2 3; do\n  (( try == 2 )) && { echo "ok on $try"; break; }\n  echo "fail $try"\ndone', a: 'fail 1\nok on 2', w: ['fail 1\nok on 2\nfail 3', 'ok on 2', 'fail 1\nfail 2\nfail 3'], y: 'Round 2 succeeds and break ends the loop before round 3.' },
+        { q: 'Why wait longer after each failed try?', a: 'To give a busy server time to recover instead of hammering it', w: ['sleep must grow each time', 'To use up the time limit', 'Because curl needs it'], y: 'Growing waits are called backoff.' },
+        { fill: 'curl -fsS ___ 3 "$url"', p: 'Let curl try again up to three times', a: '--retry', w: ['--max-time', '-L', '-r'], y: '--retry sets how many extra tries.' },
+        { tf: 'Without --max-time, curl can wait a very long time on a stuck server.', a: true, y: 'A time limit keeps a script from hanging.' },
+        { bug: ['for try in 1 2 3; do', '  curl -fsS "$url" -o out.json', '  sleep 2', 'done'], a: 1, y: 'Without && break, it downloads three times even when the first works.' },
+        { match: [['--retry 3', 'up to 3 more tries'], ['--max-time 30', 'give up after 30 seconds'], ['--connect-timeout 5', 'connect within 5 seconds'], ['sleep $(( try * 2 ))', 'wait longer each time']] },
+        { build: 'curl -fsS --max-time 30 --retry 3 "$url"', p: 'Fetch url, failing on errors, with a 30 second limit and up to 3 retries' }
+      ] }
+    ] },
+    { t: 'Scheduling', d: 'Run scripts at set times with cron.', lessons: [
+      { t: 'crontab', s: [
+        { k: 'cron', x: ['cron runs commands at set times. Each user has a table of jobs called a crontab. crontab -e opens yours in an editor and crontab -l lists it.'], c: 'crontab -e\ncrontab -l' },
+        { k: 'Five time fields', x: ['Each line has five time fields, then the command. In order: minute, hour, day of the month, month, day of the week. * means every.'], c: '# min hour day month weekday  command\n30 2 * * * /home/ada/bin/backup.sh' },
+        { q: 'When does 30 2 * * * run?', a: 'Every day at 02:30', w: ['Every 30 minutes', 'On the 2nd of each month', 'At 30 past every hour'], y: 'Minute 30, hour 2, every day, every month, every weekday.' },
+        { q: 'What is the third field?', a: 'Day of the month', w: ['Hour', 'Month', 'Day of the week'], y: 'Minute, hour, day of the month, month, weekday.' },
+        { k: 'Weekdays', x: ['The weekday field counts from 0 for Sunday: 1 is Monday and 6 is Saturday. 7 is also Sunday.'], c: '0 9 * * 1  /home/ada/bin/weekly.sh' },
+        { q: 'When does 0 9 * * 1 run?', a: 'Every Monday at 09:00', w: ['On the 1st of each month at 09:00', 'Every day at 09:01', 'Every Sunday at 09:00'], y: 'The 1 is in the weekday field: Monday.' },
+        { fill: '___ 6 * * * /home/ada/bin/report.sh', p: 'Run the report every day at 06:00', a: '0', w: ['*', '6', '60'], y: 'Minute 0 of hour 6.' },
+        { tf: 'In a crontab, * * * * * runs the command every minute.', a: true, y: 'Every minute of every hour of every day.' },
+        { match: [['field 1', 'minute'], ['field 2', 'hour'], ['field 3', 'day of the month'], ['field 4', 'month'], ['field 5', 'day of the week']] },
+        { bug: ['# run at 07:30 every day', '7 30 * * * /opt/report.sh'], a: 1, y: 'The minute comes first: 30 7 * * *.' },
+        { build: '15 3 * * * /opt/clean.sh', p: 'Write a crontab line that runs clean.sh every day at 03:15' }
+      ] },
+      { t: 'Writing times', s: [
+        { k: 'Lists and ranges', x: ['A comma gives a list: 0,30 means at 0 and 30. A dash gives a range: 1-5 in the weekday field means Monday to Friday.'], c: '0 9 * * 1-5  /home/ada/bin/standup.sh' },
+        { q: 'When does 0 9 * * 1-5 run?', a: 'At 09:00 on every weekday, Monday to Friday', w: ['At 09:00 on the 1st to the 5th of each month', 'Five times at 09:00', 'From 01:00 to 05:00'], y: '1-5 is in the weekday field.' },
+        { k: 'Steps', x: ['/n gives a step: */15 in the minute field means every 15 minutes, at 0, 15, 30 and 45.'], c: '*/15 * * * *  /home/ada/bin/check.sh' },
+        { q: 'When does 0 */6 * * * run?', a: 'At 00:00, 06:00, 12:00 and 18:00', w: ['Every 6 minutes', 'On the 6th of each month', 'At 06:00 only'], y: '*/6 in the hour field is every sixth hour, at minute 0.' },
+        { k: 'Shortcuts', x: ['@daily, @weekly, @monthly and @hourly stand for common times. @reboot runs once when the machine starts. The website crontab.guru explains any time line in words.'], c: '@reboot  /home/ada/bin/start.sh\n@daily   /home/ada/bin/backup.sh' },
+        { q: 'Which line runs on the 1st of every month at midnight?', a: '0 0 1 * *', w: ['0 0 * 1 *', '1 0 0 * *', '* * 1 * *'], y: 'Minute 0, hour 0, day of the month 1.' },
+        { fill: '___ * * * * /home/ada/bin/ping.sh', p: 'Run ping.sh every 5 minutes', a: '*/5', w: ['5', '/5', '0-5'], y: '*/5 in the minute field is every fifth minute.' },
+        { tf: '0,30 * * * * runs twice an hour.', a: true, y: 'At minute 0 and minute 30.' },
+        { match: [['*/10 * * * *', 'every 10 minutes'], ['0 9 * * 1-5', 'weekdays at 09:00'], ['0 0 1 * *', 'monthly, on the 1st'], ['@reboot', 'when the machine starts']] },
+        { bug: ['# every 10 minutes', '10 * * * * /opt/check.sh'], a: 1, y: '10 alone means at minute 10 of each hour. Every 10 minutes is */10.' },
+        { build: '0 18 * * 5 /opt/weekly.sh', p: 'Write a crontab line that runs weekly.sh every Friday at 18:00' }
+      ] },
+      { t: 'cron\'s small world', s: [
+        { k: 'Not your terminal', x: ['cron runs jobs with very few settings: a short PATH such as /usr/bin:/bin, the home folder as the current folder, and none of your ~/.bashrc. A script that works by hand can fail under cron.', 'The crontab line itself is run by /bin/sh, not Bash, unless SHELL=/bin/bash is set at the top of the crontab.'], c: '# works by hand, fails in cron:\n0 * * * * backup.sh\n# works in both:\n0 * * * * /home/ada/bin/backup.sh' },
+        { q: 'A script runs fine by hand but cron says command not found. What is the likely cause?', a: 'cron has a shorter PATH, so a program is not found', w: ['cron cannot run scripts', 'The script needs set -x', 'The time fields are wrong'], y: 'Use full paths, or set PATH at the top of the script or crontab.' },
+        { k: 'Make the script stand alone', x: ['Inside the script, set PATH yourself and cd to the folder it needs. Then it behaves the same under cron as by hand.'], c: '#!/bin/bash\nset -euo pipefail\nPATH=/usr/local/bin:/usr/bin:/bin\ncd "$(dirname "$0")"' },
+        { k: 'The % trap', x: ['In a crontab line, % is special: it means a new line. A command such as date +%F must write each % as \\%.', 'Better still, keep the command in a script and call that.'], c: '0 2 * * * tar czf /backups/site-$(date +\\%F).tgz /srv/site' },
+        { q: 'Why does a crontab line with date +%F break?', a: 'cron treats % as a new line, so it must be written \\%', w: ['cron does not have date', '%F only works in scripts', 'cron runs at the wrong time'], y: 'Escape each % with a backslash, or move the command into a script.' },
+        { tf: 'cron reads your ~/.bashrc before each job.', a: false, y: 'Jobs get a very small environment, not your terminal settings.' },
+        { q: 'What is the current folder when a cron job starts?', a: 'The user\'s home folder', w: ['The script\'s folder', '/tmp', 'The folder you were in when you ran crontab -e'], y: 'That is why scripts should cd where they need to be.' },
+        { fill: 'cd "$(___ "$0")"', p: 'Move to the folder that holds the script', a: 'dirname', w: ['basename', 'pwd', 'realpath -s'], y: 'dirname "$0" gives the script\'s folder.' },
+        { bug: ['# crontab line', '0 7 * * * cd /srv/app && ./report.sh > report-$(date +%F).txt'], a: 1, y: 'The % signs must be written \\%, or cron cuts the line.' },
+        { match: [['short PATH', 'use full paths'], ['home folder', 'cd where you need'], ['%', 'write \\%'], ['no ~/.bashrc', 'set what you need yourself']] },
+        { build: 'cd "$(dirname "$0")" || exit 1', p: 'Move to the script\'s own folder, or stop if that fails' }
+      ] },
+      { t: 'Logs and overlaps', s: [
+        { k: 'Keep the output', x: ['With no one watching, a job\'s output and errors go nowhere useful. Add >> file 2>&1 to the crontab line, or exec >> file 2>&1 at the top of the script.'], c: '30 2 * * * /home/ada/bin/backup.sh >> /home/ada/logs/backup.log 2>&1' },
+        { q: 'Why >> rather than > for a cron log?', a: '>> adds each run to the end instead of wiping the earlier runs', w: ['> does not work in cron', '>> also logs errors', '>> is faster'], y: 'Earlier runs are kept for when something goes wrong.' },
+        { k: 'Time stamps', x: ['Start each run\'s log lines with the date and time, so you can tell the runs apart.'], c: 'log() {\n  printf "%s %s\\n" "$(date +"%F %T")" "$*"\n}\nlog "backup started"' },
+        { k: 'Overlapping runs', x: ['A job every 5 minutes that one day takes 7 overlaps with its next run. Two copies can then damage each other\'s work. flock -n on a lock file makes the second copy give up.'], c: '*/5 * * * * flock -n /tmp/sync.lock /home/ada/bin/sync.sh' },
+        { q: 'What does flock -n /tmp/sync.lock sync.sh do if the last run is still going?', a: 'Gives up at once, without running sync.sh', w: ['Waits for it to finish', 'Stops the old run', 'Runs both'], y: '-n means do not wait for the lock.' },
+        { q: 'How can you test a job in something close to cron\'s environment?', a: 'Run it with env -i and a short PATH', w: ['Run it with sudo', 'Run it twice quickly', 'Add it to ~/.bashrc'], y: 'env -i strips your terminal settings away, as cron does.' },
+        { k: 'Other schedulers', x: ['Many Linux systems also have systemd timers, which log every run and can catch up on runs missed while the machine was off. cron remains the most widely found.'], c: 'systemctl list-timers' },
+        { fill: '0 * * * * /home/ada/bin/job.sh >> /home/ada/job.log ___', p: 'Send errors to the log too', a: '2>&1', w: ['2>', '&>2', '1>&2'], y: '2>&1 sends errors where the output is going.' },
+        { tf: 'flock stops two copies of a cron job from running at once.', a: true, y: 'Only one can hold the lock.' },
+        { bug: ['# crontab line', '*/5 * * * * /home/ada/bin/sync.sh 2>&1 >> /home/ada/sync.log'], a: 1, y: 'The order is wrong: 2>&1 comes first, so errors still go to cron. Write >> file 2>&1.' },
+        { q: 'Which crontab shortcut runs a job once each day at midnight?', a: '@daily', w: ['@reboot', '@hourly', '@weekly'], y: '@daily is the same as 0 0 * * *.' },
+        { build: 'exec >> "$HOME/logs/job.log" 2>&1', p: 'At the top of a script, add all later output and errors to job.log' }
+      ] }
+    ] },
+    { t: 'Input and secrets', d: 'Check what comes in, and keep passwords and keys out of sight.', lessons: [
+      { t: 'Validating input', s: [
+        { k: 'Check before you use it', x: ['Anything from outside, arguments, typed answers, files, can be wrong or even hostile. Check it before using it, and stop with a clear message if it is bad.', '[[ =~ ]] checks the shape of a value.'], c: 'n=42\nif [[ $n =~ ^[0-9]+$ ]]; then\n  echo "a number"\nfi', o: 'a number' },
+        { out: 'n="4a"\n[[ $n =~ ^[0-9]+$ ]] && echo "ok" || echo "not a number"', a: 'not a number', w: ['ok', '4', 'Nothing'], y: 'The a is not a digit, so the whole value fails.' },
+        { out: 'n=""\n[[ $n =~ ^[0-9]+$ ]] && echo "ok" || echo "empty"', a: 'empty', w: ['ok', 'Nothing', '0'], y: '+ needs at least one digit, so empty text fails.' },
+        { k: 'Allowed words and ranges', x: ['case is a neat way to accept only known words. (( )) checks that a number is in range.'], c: 'mode=fast\ncase $mode in\n  fast|slow) echo "mode ok" ;;\n  *) echo "bad mode: $mode" >&2; exit 2 ;;\nesac', o: 'mode ok' },
+        { out: 'n=150\n(( n >= 1 && n <= 100 )) && echo "in range" || echo "out of range"', a: 'out of range', w: ['in range', '150', 'Nothing'], y: '150 is more than 100.' },
+        { q: 'Why check that a number argument is digits before using it in $(( ))?', a: '$(( )) treats other text as a variable name or code, giving odd results or errors', w: ['$(( )) is slow with text', 'Digits are required by set -e', 'It is only about tidiness'], y: 'Only trusted values belong inside $(( )).' },
+        { k: 'Names that look like options', x: ['A file called -n.txt looks like an option to most commands. -- means the options end here, so everything after it is a name: rm -- "$f".'], c: '# in this folder: -n.txt\nrm -- -n.txt\nls | wc -l', o: '0' },
+        { fill: 'cp ___ "$src" "$dest"', p: 'Make sure names in src and dest are never read as options', a: '--', w: ['-f', '-r', '-n'], y: '-- ends the options.' },
+        { tf: 'Exit status 2 is often used for bad usage, such as a wrong argument.', a: true, y: 'It tells the caller the input was wrong, not the work.' },
+        { bug: ['count=$1', 'if [[ $count =~ [0-9]+ ]]; then', '  echo "ok"', 'fi'], a: 1, y: 'Without ^ and $, a value such as abc1 passes too. Use ^[0-9]+$.' },
+        { build: 'rm -- "$f"', p: 'Remove the file named in f, even if its name starts with a dash' }
+      ] },
+      { t: 'Passwords with read -s', s: [
+        { k: 'Hidden typing', x: ['read -s does not show what is typed, which suits passwords. The Enter is not shown either, so print a new line after it.'], c: 'read -rsp "Password: " pw\necho' },
+        { out: '# the user types: secret\nread -rs pw\necho "length ${#pw}"', a: 'length 6', w: ['secret\nlength 6', 'length 0', '******'], y: 'Nothing is shown, but the value is stored.' },
+        { q: 'Why add echo after read -s?', a: 'The Enter key is hidden too, so the next output would start on the same line', w: ['To print the password', 'read -s needs it to finish', 'To clear the screen'], y: 'echo prints the missing new line.' },
+        { k: 'Asking twice', x: ['When setting a password, ask twice and compare, so a typing mistake is caught.'], c: 'read -rsp "New password: " a; echo\nread -rsp "Again: " b; echo\n[[ $a == "$b" ]] || { echo "no match" >&2; exit 1; }' },
+        { out: '# the user types: abc\n# the user types: abd\nread -rs a\nread -rs b\n[[ $a == "$b" ]] && echo "saved" || echo "no match"', a: 'no match', w: ['saved', 'abc', 'Nothing'], y: 'The two answers differ.' },
+        { k: 'Never print it', x: ['Do not echo a password, log it or put it in an error message. Keep it in a variable for as short a time as you can, and unset it when done.'], c: 'use_password "$pw"\nunset pw' },
+        { fill: 'read -r___ "PIN: " pin', p: 'Ask for a PIN with a prompt, hiding the typing', a: 'sp', w: ['p', 'n', 'ps'], y: '-s hides the typing and -p gives the prompt; -p must come last as it takes the prompt.' },
+        { tf: 'read -s stops the password being stored in the variable.', a: false, y: 'It only stops it being shown on the screen.' },
+        { bug: ['read -rsp "Password: " pw', 'echo', 'echo "debug: pw=$pw" >> app.log'], a: 2, y: 'This writes the password into a log file.' },
+        { match: [['-s', 'hide the typing'], ['-p', 'show a prompt'], ['-r', 'keep backslashes'], ['unset pw', 'forget the value']] },
+        { build: 'read -rsp "Password: " pw', p: 'Ask for a password with a prompt, hiding what is typed' }
+      ] },
+      { t: 'Keeping secrets out of sight', s: [
+        { k: 'Arguments are public', x: ['The arguments of every running command can be seen by other users with ps. A password given as an argument, such as --password=abc, is on show while the command runs.'], c: '# anyone on the machine can see this with ps:\nmysql --password=abc123 shop' },
+        { q: 'Why is tool --token=abc123 risky on a shared server?', a: 'Other users can see the token in the process list', w: ['Tokens cannot contain numbers', 'It runs the tool twice', 'Options cannot hold secrets'], y: 'Arguments are visible to ps while the command runs.' },
+        { k: 'Safer ways in', x: ['Prefer an environment variable, a file only you can read, or stdin. Many tools have an option for this, such as docker login --password-stdin. $(< file) reads a file into a value without starting cat.'], c: 'docker login --username ada --password-stdin < ~/.docker_token\nAPI_TOKEN=$(< ~/.api_token) ./sync.sh' },
+        { k: 'History and traces', x: ['Commands you type are saved in ~/.bash_history. With HISTCONTROL=ignorespace, a line that starts with a space is not saved.', 'set -x prints every value, secrets included. Turn it off around them.'], c: 'export HISTCONTROL=ignorespace\n export API_TOKEN=abc123\nset +x\nlogin "$API_TOKEN"\nset -x' },
+        { q: 'A script runs with set -x and its log is shared with the team. What can leak?', a: 'Every secret the script uses, printed in the trace', w: ['Nothing, set -x hides variables', 'Only the file names', 'Only the exit status'], y: 'set -x shows each command after expansion, values and all.' },
+        { tf: '$(< file) reads a file into a value without starting cat.', a: true, y: 'It is a Bash shortcut for $(cat file).' },
+        { fill: 'export HISTCONTROL=___', p: 'Do not save typed lines that start with a space', a: 'ignorespace', w: ['nospace', 'ignoredups', 'erasedups'], y: 'ignorespace skips lines with a leading space.' },
+        { bug: ['#!/bin/bash', 'set -x', 'TOKEN=$(< ~/.token)', 'curl -fsS -H "Authorization: Bearer $TOKEN" "$url"'], a: 1, y: 'set -x prints the curl line with the token in it.' },
+        { match: [['ps', 'shows arguments of running commands'], ['~/.bash_history', 'saved typed lines'], ['set -x', 'prints values in a trace'], ['--password-stdin', 'secret read from input']] },
+        { q: 'Which way of giving a script a token is safest on a shared machine?', a: 'A file only you can read, or stdin', w: ['An argument such as --token=abc', 'A line in your shell history', 'An echo in the script'], y: 'Files with tight permissions and stdin are not on show to others.' },
+        { build: 'TOKEN=$(< "$HOME/.api_token")', p: 'Read the token from ~/.api_token into TOKEN without starting cat' }
+      ] },
+      { t: 'Env files and permissions', s: [
+        { k: 'An env file', x: ['Settings and secrets often live in a file called .env, one NAME=value per line. Never commit it to Git: add .env to .gitignore.'], c: '# .env\nDB_HOST=localhost\nDB_PASSWORD=s3cret' },
+        { k: 'Loading it', x: ['set -a makes every variable set afterwards be exported, until set +a. Sourcing the file between them exports every setting, so programs the script runs can see them.'], c: 'echo "TOKEN=abc" > .env\nset -a\nsource .env\nset +a\nbash -c \'echo "[$TOKEN]"\'', o: '[abc]' },
+        { out: 'echo "MODE=fast" > .env\nsource .env\nbash -c \'echo "[$MODE]"\'', a: '[]', w: ['[fast]', '[MODE]', 'fast'], y: 'Without set -a, MODE is set in the script but not exported to the child.' },
+        { q: 'Why only source an env file you trust?', a: 'source runs every line as code', w: ['source deletes the file', 'source only reads the first line', 'Sourcing is slow'], y: 'A line such as rm -rf ~ in the file would run.' },
+        { k: 'Only you can read it', x: ['chmod 600 .env lets only you read and write it; ls -l shows -rw-------. Check this in scripts, and refuse to go on if others can read a secret.'], c: 'chmod 600 .env\nls -l .env\n# -rw------- 1 ada ada 42 Dec 25 10:30 .env' },
+        { q: 'ls -l shows -rw-r--r-- for a file of passwords. What is wrong?', a: 'Every user on the machine can read it', w: ['Nobody can read it', 'It can be run as a program', 'Nothing'], y: 'The r in the last group means everyone may read. chmod 600 fixes it.' },
+        { k: 'umask', x: ['umask sets which permissions new files do not get. umask 077 at the top of a script makes every new file private to you, so a secret is never readable, even for a moment.', 'stat -c %a prints a file\'s permissions as a number. -c is GNU stat on Linux; on a Mac write stat -f %Lp.'], c: 'umask 077\ntouch secret.txt\nstat -c %a secret.txt', o: '600' },
+        { fill: 'chmod ___ .env', p: 'Let only the owner read and write .env', a: '600', w: ['644', '777', '+x'], y: '6 for the owner, 0 for everyone else.' },
+        { tf: 'It is fine to commit .env to Git if the repository is private.', a: false, y: 'Private repositories get shared, copied and leaked. Keep secrets out of Git.' },
+        { match: [['.env', 'settings file'], ['set -a', 'export what is set next'], ['chmod 600', 'owner only'], ['umask 077', 'new files private'], ['.gitignore', 'keep files out of Git']] },
+        { out: 'umask 077\ntouch key.txt\nstat -c %a key.txt', a: '600', w: ['644', '077', '700'], y: 'umask 077 takes every permission away from the group and others.' },
+        { build: 'set -a; source .env; set +a', p: 'Load .env so that every setting in it is exported' }
+      ] }
+    ] }
+  ]
+});

@@ -84,7 +84,7 @@
     let list = [];
     if (o.mode === 'lesson') {
       const P = K.unitPool(cid, o.unit);
-      if (o.lesson < K.written(cid, o.unit)) list = P.lessons[o.lesson].slice();
+      if (o.lesson < K.written(cid, o.unit)) list = o.part != null ? K.lessonParts(cid, o.unit, o.lesson)[o.part].slice() : P.lessons[o.lesson].slice();
       else {
         /* the review: three from each lesson, in lesson order, with a match in the middle */
         for (let l = 0; l < K.written(cid, o.unit); l++) list = list.concat(K.shuffle(P.ex.filter((e) => e.li === l), rnd).slice(0, 3));
@@ -92,7 +92,8 @@
       }
     } else if (o.mode === 'legend') {
       const P = K.unitPool(cid, o.unit);
-      const src = o.lesson < K.written(cid, o.unit) ? P.ex.filter((e) => e.li === o.lesson) : P.ex;
+      /* a lesson's matching exercises count too, so a lesson that leans on them still gives a full legendary run */
+      const src = o.lesson < K.written(cid, o.unit) ? P.ex.concat(P.match).filter((e) => e.li === o.lesson) : P.ex;
       list = K.shuffle(src, rnd).slice(0, 10).map(toHard);
     } else if (o.mode === 'jump') {
       /* a test on the units being skipped: from the learner's place up to, not including, unit o.unit */
@@ -100,11 +101,11 @@
       for (let u = Math.max(0, from); u < o.unit; u++) all = all.concat(K.unitPool(cid, u).ex);
       list = K.shuffle(all, rnd).slice(0, 12);
     } else if (o.mode === 'place') {
-      /* five questions from each section below the one the learner says they are ready for */
+      /* questions from each section below the one the learner says they are ready for; fewer per section for a long check */
       for (let s = 0; s < o.section; s++) {
         const sec = c.sections[s]; let all = [];
         sec.units.forEach((u, i) => { all = all.concat(K.unitPool(cid, sec.first + i).ex.filter((e) => e.type !== 'type')); });
-        list = list.concat(K.shuffle(all, rnd).slice(0, 5).map((e) => Object.assign({}, e, { sec: s })));
+        list = list.concat(K.shuffle(all, rnd).slice(0, K.placePer(o.section)).map((e) => Object.assign({}, e, { sec: s })));
       }
     } else if (o.mode === 'mistakes') {
       list = K.S.mistakes.filter((m) => K.courses[m.cid]).slice(0, 10).map((m) => Object.assign({}, m));
@@ -120,6 +121,24 @@
   /* ---------- progress ---------- */
   const key = (ui, li) => ui + ':' + li;
   K.lessonKey = key;
+  /* A long lesson is taken in parts, each a sitting of its own. A part starts at a teaching card, and every part
+     keeps at least four exercises, so nothing is asked in a part that its own cards or an earlier part did not show. */
+  const partsMemo = {};
+  K.lessonParts = (cid, ui, li) => {
+    const id = cid + ':' + ui + ':' + li; if (partsMemo[id]) return partsMemo[id];
+    const steps = li < K.written(cid, ui) ? K.unitPool(cid, ui).lessons[li] : null;
+    if (!steps) return (partsMemo[id] = [null]);
+    const isCard = (e) => e.type === 'card'; let left = steps.filter((e) => !isCard(e)).length;
+    const parts = [[]]; let n = 0;
+    steps.forEach((e, i) => {
+      if (isCard(e) && i > 0 && !isCard(steps[i - 1]) && n >= 4 && left >= 4) { parts.push([]); n = 0; }
+      parts[parts.length - 1].push(e); if (!isCard(e)) { n++; left--; }
+    });
+    return (partsMemo[id] = parts);
+  };
+  K.partCount = (cid, ui, li) => K.lessonParts(cid, ui, li).length;
+  /* parts finished so far: all of them once the lesson is done */
+  K.partsDone = (cid, ui, li) => { const st = K.S.courses[cid]; const n = K.partCount(cid, ui, li); return K.lessonDone(cid, ui, li) ? n : Math.min(n - 1, (st && st.part && st.part[key(ui, li)]) || 0); };
   K.lessonDone = (cid, ui, li) => { const st = K.S.courses[cid]; return !!st && (st.done[key(ui, li)] || 0) > 0; };
   K.unitDone = (cid, ui) => { for (let l = 0; l < K.unitLen(cid, ui); l++) if (!K.lessonDone(cid, ui, l)) return false; return true; };
   K.sectionDone = (cid, si) => { const sec = K.courses[cid].sections[si]; if (!sec) return false; for (let i = 0; i < sec.units.length; i++) if (!K.unitDone(cid, sec.first + i)) return false; return true; };
@@ -151,6 +170,9 @@
     if (s > 0) { K.markJump(cid, c.sections[s].first); K.S.stats.placed = Math.max(K.S.stats.placed || 0, s); }
   };
   /* from a finished placement check: the first section, in order, with more than one mistake is where they start */
+  /* how many questions a placement check asks about each section, and in all */
+  K.placePer = (target) => (target <= 4 ? 5 : target <= 6 ? 4 : 3);
+  K.placeCount = (target) => target * K.placePer(target);
   K.placementResult = (target, wrongBySection) => {
     for (let s = 0; s < target; s++) if ((wrongBySection[s] || 0) > 1) return s;
     return target;

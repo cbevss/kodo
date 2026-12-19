@@ -1,0 +1,298 @@
+'use strict';
+K.section('c', {
+  t: 'Quality', d: 'Read errors, hunt bugs, check memory, write tests and build with real tools.',
+  units: [
+    { t: 'Reading compiler messages', d: 'Turn walls of red text into quick fixes.', lessons: [
+      { t: 'The shape of a message', s: [
+        { k: 'File, line, column', x: ['Every gcc message starts the same way: the file, the line, the column, then whether it is an error or a warning.', 'Below that, gcc shows the line and puts a caret ^ under the spot. Here a semicolon is missing at the end of line 5.'], c: 'main.c: In function \'main\':\nmain.c:5:23: error: expected \';\' before \'return\'\n    5 |     printf("Hi Ada\\n")\n      |                       ^\n      |                       ;\n    6 |     return 0;\n      |     ~~~~~~' },
+        { q: 'In main.c:5:23, what is 5?', a: 'The line number', w: ['The column', 'The number of errors', 'The error code'], y: 'The order is file, line, column.' },
+        { q: 'In main.c:5:23, what is 23?', a: 'The column on that line', w: ['The line number', 'How many characters are wrong', 'The size of the file'], y: 'The column says how far along the line the problem is.' },
+        { k: 'Errors and warnings', x: ['An error stops the build: no program is made. A warning still lets the program build, but points at code that is probably wrong.', 'One mistake can confuse the compiler into many messages. Always fix the first error first, then build again.'] },
+        { q: 'gcc prints 12 errors. Where should you start?', a: 'The first error, then build again', w: ['The last error', 'The longest error', 'Any of them, it does not matter'], y: 'Later errors are often caused by the first one.' },
+        { tf: 'If gcc only prints warnings, the program is still built.', a: true, y: 'Only errors stop the build.' },
+        { k: 'Hints from gcc', x: ['gcc often suggests a fix. "did you mean" names something close in spelling. A note line points to a related place, such as where something was declared.'], c: 'main.c:4:12: error: \'totl\' undeclared (first use in this function); did you mean \'total\'?' },
+        { q: 'What is the likely fix for the message in the last card?', a: 'Change totl to total on line 4', w: ['Declare a new variable totl', 'Add #include <total.h>', 'Delete line 4'], y: 'It is a typing slip, and gcc found the close match.' },
+        { bug: ['int main(void) {', '    int total = 0;', '    total += 5', '    printf("%d\\n", total);', '}'], a: 2, y: 'Line 3 is missing its semicolon. gcc would report it before printf on the next line.' },
+        { match: [['main.c', 'the file'], ['5', 'the line'], ['23', 'the column'], ['error', 'the kind of message']] },
+        { build: 'gcc -Wall -Wextra main.c -o main', p: 'Compile main.c into main with the two main warning flags' }
+      ] },
+      { t: 'Common errors', s: [
+        { k: 'Undeclared names', x: ['"undeclared" means the compiler has never heard of a name. Usually it is misspelt, declared later, or declared inside a different block.'], c: 'for (int i = 0; i < 3; i++) {\n    int sq = i * i;\n}\nprintf("%d\\n", sq);\n// error: \'sq\' undeclared' },
+        { q: 'Why is sq undeclared in the card?', a: 'It only exists inside the loop\'s curly brackets', w: ['It was misspelt', 'int cannot hold squares', 'printf cannot print locals'], y: 'A variable lives only in the block where it is declared.' },
+        { k: 'Implicit declaration', x: ['"implicit declaration of function" means a function was called before any prototype was seen. Usually a #include is missing or the name is misspelt.', 'Recent gcc makes this an error. Older versions only warned.'], c: 'main.c:6:5: error: implicit declaration of function \'strlen\'\nmain.c:1:1: note: include \'<string.h>\' or provide a declaration of \'strlen\'' },
+        { q: 'What fixes the message in the card?', a: 'Adding #include <string.h> at the top', w: ['Renaming strlen', 'Compiling with -lm', 'Adding a return statement'], y: 'The note even names the header.' },
+        { q: 'You see: implicit declaration of function \'prinft\'. What is wrong?', a: 'printf is misspelt', w: ['stdio.h is missing', 'The format string is wrong', 'printf needs -lc'], y: 'No function called prinft exists.' },
+        { k: 'Pointers and structs', x: ['Using a dot on a pointer gives a clear message, and gcc suggests the arrow.', '"expected declaration or statement at end of input" means a closing curly bracket is missing somewhere.'], c: 'Point *p = &q;\nprintf("%d\\n", p.x);\n// error: \'p\' is a pointer; did you mean to use \'->\'?' },
+        { bug: ['Point q = {1, 2};', 'Point *p = &q;', 'p.x = 5;'], a: 2, y: 'p is a pointer, so it is p->x.' },
+        { q: 'gcc says "expected declaration or statement at end of input". What is most likely?', a: 'A closing } is missing', w: ['The file is empty', 'main has no return', 'A header is missing'], y: 'The file ended while gcc was still inside a block.' },
+        { fill: '___ <string.h>', p: 'Bring in the prototype for strlen', a: '#include', w: ['#define', 'import', 'include'], y: 'Headers come in with #include.' },
+        { tf: 'An undeclared error can be caused by using a variable outside the block it was declared in.', a: true, y: 'Outside its block the name does not exist.' },
+        { match: [['undeclared', 'name never seen here'], ['implicit declaration', 'no prototype before the call'], ['did you mean \'->\'', 'dot used on a pointer'], ['end of input', 'a } is missing']] },
+        { build: '#include <string.h>', p: 'Include the header that declares strlen' }
+      ] },
+      { t: 'Warnings that find bugs', s: [
+        { k: 'Assignment in a condition', x: ['if (x = 5) sets x to 5, then tests it, so it is always true. -Wall warns: suggest parentheses around assignment used as truth value.'], c: 'int x = 0;\nif (x = 5) {\n    printf("five\\n");\n}\n// warning: suggest parentheses around assignment\n//          used as truth value [-Wparentheses]' },
+        { out: 'int x = 0;\nif (x = 5) {\n    printf("five\\n");\n} else {\n    printf("not\\n");\n}', a: 'five', w: ['not', 'Nothing', '0'], y: 'x = 5 gives 5, which counts as true.' },
+        { k: 'Format mismatches', x: ['gcc checks printf formats against the arguments. Passing a double to %d prints rubbish, so it warns.'], c: 'printf("%d\\n", 2.5);\n// warning: format \'%d\' expects argument of type \'int\',\n//   but argument 2 has type \'double\' [-Wformat=]' },
+        { q: 'What is the fix for the format warning in the card?', a: 'Use %f for the double', w: ['Use %s', 'Add -lm', 'Use %c'], y: '%f matches a double.' },
+        { k: 'More warnings worth reading', x: ['control reaches end of non-void function: some path has no return.', 'is used uninitialized: a variable is read before any value is stored.', 'comparison of integer expressions of different signedness: an int is compared with an unsigned such as size_t.'] },
+        { out: 'int i = -1;\nif (i < sizeof(int)) {\n    printf("less\\n");\n} else {\n    printf("not less\\n");\n}', a: 'not less', w: ['less', 'Nothing', 'A crash'], y: 'sizeof gives an unsigned size_t, so -1 is turned into a huge unsigned number. -Wextra warns about this.' },
+        { bug: ['int sign(int n) {', '    if (n > 0) return 1;', '    if (n < 0) return -1;', '}'], a: 3, y: 'When n is 0 the function ends with no return. gcc warns: control reaches end of non-void function.' },
+        { tf: 'Warnings can be ignored because the program still builds.', a: false, y: 'Many warnings point at real bugs, as these examples show.' },
+        { fill: 'if (x ___ 5) {', p: 'Test whether x equals 5', a: '==', w: ['=', '!=', '=>'], y: 'One = stores. Two compare.' },
+        { match: [['-Wparentheses', 'if (x = 5)'], ['-Wformat', '%d given a double'], ['-Wreturn-type', 'a path with no return'], ['-Wsign-compare', 'int compared with size_t']] },
+        { build: 'printf("%f\\n", 2.5);', p: 'Print 2.5 with the right format code' }
+      ] },
+      { t: 'Linker errors', s: [
+        { k: 'After compiling, linking', x: ['When every file compiles but the build still fails, the linker (ld) is complaining. Its messages mention ld or collect2 and give no line numbers.', 'undefined reference means a function was called but no file given to the linker defines it.'], c: '$ gcc main.c -o calc\n/usr/bin/ld: /tmp/ccA1b2.o: in function `main\':\nmain.c:(.text+0x1e): undefined reference to `add\'\ncollect2: error: ld returned 1 exit status' },
+        { q: 'add is defined in add.c. What is the fix for the error in the card?', a: 'Compile add.c too: gcc main.c add.c -o calc', w: ['Add a prototype for add', 'Add #include "add.c"', 'Rename main.c'], y: 'The prototype was fine. The code for add was never given to the linker.' },
+        { q: 'What does collect2: error: ld returned 1 exit status tell you?', a: 'The problem is in linking, not compiling', w: ['There is a syntax error', 'The program crashed', 'A warning was found'], y: 'ld is the linker.' },
+        { k: 'Other undefined references', x: ['undefined reference to sqrt: on some systems the maths library must be linked with -lm.', 'undefined reference to main: no file given has a main, or it is misspelt, such as mian.'], c: '$ gcc area.c -o area\nundefined reference to `sqrt\'\n$ gcc area.c -o area -lm\n$' },
+        { k: 'Multiple definition', x: ['If a header defines a variable, every .c file that includes it gets its own copy, and the linker finds two. Include guards do not help, because each .c file is compiled separately.', 'Put extern in the header and the real definition in one .c file.'], c: '// counter.h\nextern int count;     // declares it\n\n// counter.c\nint count = 0;        // defines it, once' },
+        { bug: ['// counter.h', '#ifndef COUNTER_H', '#define COUNTER_H', 'int count = 0;', '#endif'], a: 3, y: 'Defining count in a header gives multiple definition errors when two .c files include it. Use extern int count; here.' },
+        { tf: 'Include guards stop multiple definition errors between two .c files.', a: false, y: 'Guards only stop one file including the same header twice.' },
+        { q: 'The linker says: undefined reference to `main\'. Which is a likely cause?', a: 'main is misspelt, for example as mian', w: ['main has too many lines', 'stdio.h is missing', 'main returns 0'], y: 'Every program needs exactly one function called main.' },
+        { fill: '___ int count;', p: 'Declare count in a header without defining it', a: 'extern', w: ['static', 'const', 'define'], y: 'extern says it is defined in some other file.' },
+        { match: [['undefined reference to add', 'add.c not compiled in'], ['undefined reference to sqrt', 'add -lm'], ['multiple definition', 'a variable defined in a header'], ['ld', 'the linker']] },
+        { build: 'gcc main.c add.c -o calc', p: 'Compile and link main.c and add.c into calc' }
+      ] }
+    ] },
+    { t: 'A debugging method', d: 'Find bugs on purpose instead of by luck.', lessons: [
+      { t: 'Reproduce and shrink', s: [
+        { k: 'A method beats guessing', x: ['Changing random lines until it works wastes time and hides bugs. Follow steps instead: make the bug happen every time, read any message, guess a cause, test the guess, fix, then add a test so it never returns.', 'A test kept for that reason is called a regression test, because it catches the program going back to an old bug.'] },
+        { q: 'What is the first step when a bug is reported?', a: 'Make it happen reliably', w: ['Rewrite the function', 'Add printf everywhere', 'Ask someone else'], y: 'If you cannot make it happen, you cannot tell when it is fixed.' },
+        { k: 'Shrink the problem', x: ['Find the smallest input that still fails. If a 1000 line file breaks the program, try half of it, then half again.', 'Do the same to the code: cut away parts until only what is needed to fail remains. This is a minimal example.'] },
+        { q: 'A 1000 line file crashes your program. What should you try next?', a: 'Find a smaller part of the file that still crashes it', w: ['Run it again 100 times', 'Delete the file', 'Add more lines to the file'], y: 'Halving the input quickly narrows down the cause.' },
+        { k: 'Expected and actual', x: ['Write down what should happen and what does happen. The gap shows where to look.', 'Explaining the code aloud, line by line, often reveals the bug. Programmers call this rubber duck debugging.'], c: 'int a[] = {1, 2};\ndouble avg = (a[0] + a[1]) / 2;\nprintf("%.1f\\n", avg);\n// expected 1.5' },
+        { out: 'int a[] = {1, 2};\ndouble avg = (a[0] + a[1]) / 2;\nprintf("%.1f\\n", avg);', a: '1.0', w: ['1.5', '1', '2.0'], y: 'The ints are divided first, giving 1, which is then stored as 1.0.' },
+        { fill: 'double avg = (a[0] + a[1]) / ___;', p: 'Fix the average so it gives 1.5', a: '2.0', w: ['2', '(int)2', '1'], y: 'Dividing by a double keeps the fraction.' },
+        { bug: ['int sum = 0;', 'int a[3] = {4, 5, 6};', 'for (int i = 0; i <= 3; i++) {', '    sum += a[i];', '}'], a: 2, y: 'i <= 3 reads a[3], one past the end. It should be i < 3.' },
+        { tf: 'A minimal example is the smallest code and input that still shows the bug.', a: true, y: 'Less code means fewer places to look.' },
+        { match: [['reproduce', 'make the bug happen every time'], ['shrink', 'find the smallest failing case'], ['rubber duck', 'explain the code aloud'], ['regression test', 'stops the bug coming back']] },
+        { build: 'for (int i = 0; i < n; i++)', p: 'Write a loop header that visits indexes 0 up to n - 1' }
+      ] },
+      { t: 'Printing to stderr', s: [
+        { k: 'Print debugging', x: ['Printing values at key points shows what the program really does. Print to stderr, not stdout.', 'stdout is buffered: text may wait in memory and be lost if the program crashes. stderr is printed at once.'], c: 'fprintf(stderr, "x = %d\\n", x);' },
+        { tf: 'If a program crashes, text sent with printf can be lost before it is shown.', a: true, y: 'It may still be waiting in the stdout buffer.' },
+        { k: 'Keeping output apart', x: ['./prog > out.txt sends stdout into the file, but stderr still appears on the screen. Debug messages never end up in the real output.'], c: 'printf("result 4\\n");\nfprintf(stderr, "checking\\n");' },
+        { q: 'The card\'s code is run with ./prog > out.txt. What ends up in out.txt?', a: 'result 4', w: ['checking', 'Both lines', 'Nothing'], y: 'Only stdout goes into the file. checking appears on the screen.' },
+        { fill: 'fprintf(___, "x is %d\\n", x);', p: 'Print a debug message that is shown at once', a: 'stderr', w: ['stdout', 'stdin', 'printf'], y: 'stderr is not buffered.' },
+        { k: 'Switching it off', x: ['A #define can take arguments, like a function: each use of LOG(...) is replaced by the text after it. __VA_ARGS__ stands for all the arguments given to LOG.', '#ifdef DEBUG keeps the first version only if DEBUG is defined, and gcc -DDEBUG defines it. Without it, LOG becomes nothing.'], c: '#ifdef DEBUG\n#define LOG(...) fprintf(stderr, __VA_ARGS__)\n#else\n#define LOG(...)\n#endif' },
+        { out: 'printf("a\\n");\nLOG("b\\n");\nprintf("c\\n");', p: 'Using LOG from the card, compiled without -DDEBUG, what does this print?', a: 'a\nc', w: ['a\nb\nc', 'b', 'a'], y: 'Without DEBUG, LOG("b\\n") becomes nothing.' },
+        { q: 'How do you turn LOG messages on?', a: 'Compile with gcc -DDEBUG', w: ['Run the program with DEBUG', 'Change LOG to printf', 'Add #include <debug.h>'], y: '-D defines a macro from the command line.' },
+        { k: 'Where am I', x: ['__LINE__ is the current line number and __func__ is the current function name. Both help a debug message say where it came from.'], c: 'LOG("%s line %d: n = %d\\n", __func__, __LINE__, n);\n// prints, for example: parse line 12: n = 3' },
+        { q: 'Why print debug messages to stderr rather than stdout?', a: 'They show at once and stay out of the real output', w: ['stderr is faster to type', 'stdout cannot print numbers', 'stderr saves them to a file'], y: 'stderr is unbuffered and is not redirected by >.' },
+        { bug: ['#ifdef DEBUG', '#define LOG(...) fprintf(stdout, __VA_ARGS__)', '#else', '#define LOG(...)', '#endif'], a: 1, y: 'Debug messages should go to stderr, so they show at once and stay out of the real output.' },
+        { match: [['stderr', 'shown at once'], ['-DDEBUG', 'defines DEBUG'], ['__LINE__', 'the current line number'], ['__func__', 'the current function name']] },
+        { build: 'fprintf(stderr, "x = %d\\n", x);', p: 'Print x to stderr in the form x = 5' }
+      ] },
+      { t: 'Crashes', s: [
+        { k: 'Segmentation fault', x: ['A segmentation fault means the program touched memory it was not allowed to. The system stops it at once.', 'The shell prints the message and the exit status is 139 on Linux.'], c: '$ ./main\nSegmentation fault (core dumped)\n$ echo $?\n139' },
+        { q: 'What does a segmentation fault mean?', a: 'The program touched memory it was not allowed to', w: ['The disk is full', 'The compiler found an error', 'The program ran too long'], y: 'The system stops the program straight away.' },
+        { k: 'The usual causes', x: ['Following a NULL pointer. Reading far past the end of an array. Using memory after free. Recursion with no base case, which fills the stack. Writing to a string literal.'] },
+        { bug: ['char *name = NULL;', 'if (argc > 1) name = argv[1];', 'printf("%zu\\n", strlen(name));'], a: 2, y: 'With no argument, name is still NULL, and strlen follows it.' },
+        { bug: ['int count_down(int n) {', '    printf("%d\\n", n);', '    return count_down(n - 1);', '}'], a: 2, y: 'There is no base case, so it recurses until the stack runs out.' },
+        { out: 'int *p = NULL;\nif (p == NULL) {\n    printf("no data\\n");\n} else {\n    printf("%d\\n", *p);\n}', a: 'no data', w: ['0', 'Segmentation fault', 'NULL'], y: 'The check stops *p from ever running on NULL.' },
+        { k: 'Silent bugs', x: ['Not every mistake crashes. Writing one element past an array often changes some other variable quietly, and the program goes wrong much later. The tools in the next unit catch these.'] },
+        { tf: 'An out of bounds write always crashes the program.', a: false, y: 'Often it silently changes other memory instead.' },
+        { q: 'A program prints Segmentation fault (core dumped). What exit status does echo $? show on Linux?', a: '139', w: ['0', '1', '11'], y: 'The card shows 139.' },
+        { match: [['NULL pointer', 'following a pointer to nothing'], ['no base case', 'fills the stack'], ['after free', 'using memory that was given back'], ['139', 'exit status after a crash']] },
+        { build: 'if (p == NULL) return -1;', p: 'Return -1 straight away when p is NULL' }
+      ] },
+      { t: 'Using gdb', s: [
+        { k: 'A debugger', x: ['gdb runs your program and lets you stop it, look at variables and step line by line. Compile with -g so it knows the line numbers, and -O0 so the code matches what you wrote.'], c: '$ gcc -g -O0 main.c -o main\n$ gdb ./main\n(gdb) run\nProgram received signal SIGSEGV, Segmentation fault.\n0x0000555555555149 in length (s=0x0) at main.c:4\n4           while (s[n] != \'\\0\') n++;' },
+        { q: 'In the card, what does s=0x0 tell you?', a: 's is a NULL pointer', w: ['s is an empty string', 's is 0 characters long', 'n is 0'], y: 'Address 0 is NULL, so s[n] crashes.' },
+        { q: 'Why compile with -g for gdb?', a: 'So gdb can show line numbers and variable names', w: ['So the program runs faster', 'So warnings are shown', 'So gdb can fix the bug'], y: '-g adds debug information.' },
+        { k: 'Who called it', x: ['bt, short for backtrace, lists the calls that led here. #0 is where it stopped, #1 called #0, and so on.'], c: '(gdb) bt\n#0  length (s=0x0) at main.c:4\n#1  0x000055555555517a in main () at main.c:10' },
+        { q: 'From the backtrace in the card, which line called length?', a: 'main.c line 10', w: ['main.c line 4', 'main.c line 0', 'main.c line 1'], y: 'Frame #1 is main, at line 10.' },
+        { k: 'Stepping through', x: ['break sets a stop point, at a line or a function. next runs one line, stepping over calls. step goes into a call. print shows a value. continue runs on. quit leaves.'], c: '(gdb) break main.c:8\n(gdb) run\n(gdb) print total\n$1 = 12\n(gdb) next\n(gdb) continue' },
+        { tf: 'next goes inside a function call on the current line.', a: false, y: 'next steps over calls. step goes inside.' },
+        { fill: 'gcc ___ -O0 main.c -o main', p: 'Add debug information for gdb', a: '-g', w: ['-o', '-Wall', '-c'], y: '-g stores line numbers and names.' },
+        { match: [['break', 'sets a stop point'], ['bt', 'shows the chain of calls'], ['print', 'shows a value'], ['step', 'goes into a call']] },
+        { k: 'Other debuggers', x: ['lldb on macOS works the same way with slightly different commands. Editors such as VS Code put buttons and panels on top of gdb or lldb, but the ideas are the same.'] },
+        { q: 'You stopped at a line that calls parse(line). Which gdb command goes inside parse?', a: 'step', w: ['next', 'continue', 'bt'], y: 'step enters the call. next would run it all at once.' },
+        { build: 'gcc -g -O0 main.c -o main', p: 'Compile main.c into main ready for gdb' }
+      ] }
+    ] },
+    { t: 'Memory checkers', d: 'Let tools find the bugs that do not crash.', lessons: [
+      { t: 'Undefined behaviour', s: [
+        { k: 'Anything can happen', x: ['The C standard calls some actions undefined behaviour. The program may crash, give wrong answers, or seem to work until another day or compiler.', 'You must never rely on what it happens to do.'] },
+        { k: 'The usual list', x: ['Reading past an array. Signed integer overflow. Reading a variable never given a value. Following NULL or freed pointers. Changing a variable twice in one expression, such as i = i++ + 1.'] },
+        { q: 'Which of these is undefined behaviour?', a: 'Adding 1 to an int holding INT_MAX', w: ['Adding 1 to an unsigned int holding UINT_MAX', 'Dividing 7 by 2', 'Freeing a NULL pointer'], y: 'Signed overflow is undefined. Unsigned wrap round is defined.' },
+        { out: 'unsigned char c = 250;\nc += 10;\nprintf("%d\\n", c);', a: '4', w: ['260', '0', '255'], y: 'Unsigned values wrap round, which is defined: 260 - 256 is 4.' },
+        { k: 'The compiler assumes it never happens', x: ['Optimisers assume undefined behaviour never happens. So a check like if (x + 1 < x), meant to catch overflow, may be removed entirely. Check before the sum instead.'], c: '// unsafe: may be removed by the compiler\nif (x + 1 < x) return -1;\n// safe: checked before adding\nif (x == INT_MAX) return -1;\nx = x + 1;' },
+        { q: 'Why might if (x + 1 < x) never catch an overflow?', a: 'The compiler may assume signed overflow never happens and remove the check', w: ['x + 1 is always smaller', 'The check is a syntax error', 'INT_MAX is not defined'], y: 'Assuming no overflow, x + 1 < x is always false.' },
+        { tf: 'If a program with undefined behaviour works today, it is correct.', a: false, y: 'It may break with other input, flags or compilers.' },
+        { bug: ['int i = 1;', 'i = i++ + 1;', 'printf("%d\\n", i);'], a: 1, y: 'i is changed twice in one expression, which is undefined.' },
+        { fill: 'if (a > INT_MAX ___ b) return -1;', p: 'a and b are positive. Refuse a + b when it would overflow', a: '-', w: ['+', '*', '/'], y: 'a > INT_MAX - b means a + b would be too big.' },
+        { match: [['signed overflow', 'undefined: anything may happen'], ['unsigned wrap round', 'defined: counts round from 0'], ['reading an unset local', 'undefined: the value is not set'], ['free(NULL)', 'defined: does nothing']] },
+        { build: 'if (a > INT_MAX - b) return -1;', p: 'Return -1 when adding positive a and b would overflow' }
+      ] },
+      { t: 'AddressSanitizer', s: [
+        { k: 'A memory checker in the compiler', x: ['Add -fsanitize=address and the program checks every memory access as it runs. It stops at the first bad one and explains it. gcc and clang support it, and MSVC has /fsanitize=address.'], c: '$ gcc -g -fsanitize=address main.c -o main\n$ ./main' },
+        { k: 'The bug and the report', x: ['This loop writes a[5] into a 5 int block. The report names the kind of bug, the size of the access, and the line.'], c: '6:  for (int i = 0; i <= 5; i++) a[i] = i;\n\nERROR: AddressSanitizer: heap-buffer-overflow\nWRITE of size 4 at 0x602000000024 thread T0\n    #0 0x55d4c3 in main main.c:6\n0x602000000024 is located 0 bytes after 20-byte region\nSUMMARY: AddressSanitizer: heap-buffer-overflow main.c:6 in main' },
+        { q: 'In the report, why is the write of size 4?', a: 'It wrote one int, which is 4 bytes here', w: ['It wrote 4 ints', 'Line 4 is wrong', 'The array has 4 elements'], y: 'a[i] = i stores one int.' },
+        { q: 'The region is 20 bytes. How many ints of 4 bytes is that?', a: '5', w: ['20', '4', '6'], y: '20 / 4 is 5, so a[5] is just past the end.' },
+        { k: 'Kinds of report', x: ['heap-buffer-overflow and stack-buffer-overflow: past the end of a block or array. heap-use-after-free: memory used after free. attempting double-free: freed twice.', 'Programs run about twice as slowly, so use it while testing.'] },
+        { bug: ['int *a = malloc(3 * sizeof *a);', 'free(a);', 'a[0] = 7;'], a: 2, y: 'a was freed, so ASan reports heap-use-after-free here.' },
+        { match: [['heap-buffer-overflow', 'past the end of a malloc block'], ['stack-buffer-overflow', 'past the end of a local array'], ['heap-use-after-free', 'used after free'], ['attempting double-free', 'freed twice']] },
+        { tf: 'AddressSanitizer can only find a bug if the faulty code actually runs.', a: true, y: 'It checks accesses as they happen, so tests must reach the code.' },
+        { fill: 'gcc -g ___ main.c -o main', p: 'Turn on AddressSanitizer', a: '-fsanitize=address', w: ['-Wall', '-O2', '-lm'], y: 'The sanitizer is added at compile time.' },
+        { q: 'Why not ship programs built with -fsanitize=address?', a: 'They run more slowly and use more memory', w: ['They give wrong answers', 'They cannot read files', 'They only run inside gdb'], y: 'Sanitizers are for testing and development builds.' },
+        { build: 'gcc -g -fsanitize=address main.c -o main', p: 'Compile main.c into main with AddressSanitizer' }
+      ] },
+      { t: 'Leaks and Valgrind', s: [
+        { k: 'LeakSanitizer', x: ['On Linux, AddressSanitizer also checks for leaks when the program ends. It lists every block never freed and where it was allocated.'], c: 'ERROR: LeakSanitizer: detected memory leaks\nDirect leak of 40 byte(s) in 1 object(s) allocated from:\n    #0 0x7f3a21 in malloc\n    #1 0x55d4c3 in make_list list.c:12\nSUMMARY: AddressSanitizer: 40 byte(s) leaked in 1 allocation(s).' },
+        { q: 'Where was the leaked memory allocated?', a: 'In make_list, at list.c line 12', w: ['Inside malloc', 'In main at line 40', 'Nowhere, it was freed'], y: 'Frame #1 is the first frame in your own code.' },
+        { q: 'The leak is 40 bytes. How many 4 byte ints is that?', a: '10', w: ['40', '4', '1'], y: '40 / 4 is 10.' },
+        { k: 'Valgrind', x: ['Valgrind runs an ordinary program and checks its memory, with no recompiling. It is slower than ASan and mainly for Linux. Do not use it on a program built with ASan.'], c: '$ valgrind --leak-check=full ./main\n==31== 40 bytes in 1 blocks are definitely lost\n==31==    at 0x4848899: malloc\n==31==    by 0x109167: make_list (list.c:12)\n==31== ERROR SUMMARY: 1 errors from 1 contexts' },
+        { k: 'Clean runs', x: ['A clean run ends with All heap blocks were freed -- no leaks are possible. definitely lost means nothing points at the block any more: a real leak.', 'Invalid read of size 4 means an int was read from memory you do not own.'] },
+        { q: 'Valgrind says: Invalid read of size 4. What happened?', a: 'An int was read from memory the program does not own', w: ['A file could not be read', 'scanf read 4 numbers', 'Four leaks were found'], y: 'Valgrind reports bad reads as well as leaks.' },
+        { bug: ['char *buf = malloc(100);', 'if (fgets(buf, 100, f) == NULL) {', '    return -1;', '}', 'free(buf);', 'return 0;'], a: 2, y: 'The early return skips free, so buf leaks.' },
+        { tf: 'Valgrind needs the program to be compiled with a special flag.', a: false, y: 'It runs ordinary programs, though -g gives better line numbers.' },
+        { fill: 'valgrind ___ ./main', p: 'Ask Valgrind for a full leak report', a: '--leak-check=full', w: ['-fsanitize=address', '-g', '--help'], y: 'This flag lists each leak with where it was allocated.' },
+        { match: [['definitely lost', 'a real leak'], ['Invalid read', 'reading memory you do not own'], ['LeakSanitizer', 'leak checks built into ASan'], ['no leaks are possible', 'a clean run']] },
+        { build: 'valgrind --leak-check=full ./main', p: 'Run main under Valgrind with a full leak check' }
+      ] },
+      { t: 'UBSan and warnings as errors', s: [
+        { k: 'UndefinedBehaviorSanitizer', x: ['-fsanitize=undefined checks for undefined behaviour as the program runs, such as signed overflow, bad shifts and dividing by zero. It prints a runtime error and carries on.'], c: 'main.c:5:11: runtime error: signed integer overflow:\n2147483647 + 1 cannot be represented in type \'int\'' },
+        { q: 'What did the UBSan message in the card catch?', a: 'Adding 1 to the largest int', w: ['A memory leak', 'A missing semicolon', 'Dividing by zero'], y: '2147483647 is INT_MAX here.' },
+        { bug: ['int big = INT_MAX;', 'big = big + 1;', 'printf("%d\\n", big);'], a: 1, y: 'This overflows a signed int. UBSan would report this line.' },
+        { k: 'Both at once', x: ['Sanitizers can be combined: -fsanitize=address,undefined. Many projects build all their tests this way.'], c: 'gcc -g -fsanitize=address,undefined main.c -o main' },
+        { tf: 'UBSan stops the program at the first problem by default.', a: false, y: 'It prints the error and carries on, unless told otherwise.' },
+        { k: 'Warnings as errors', x: ['-Werror turns every warning into an error, so code with warnings will not build. Teams use it so warnings cannot quietly pile up.'], c: 'main.c:4:9: error: unused variable \'x\' [-Werror=unused-variable]\ncc1: all warnings being treated as errors' },
+        { q: 'What does -Werror do?', a: 'Makes every warning stop the build like an error', w: ['Hides all warnings', 'Shows extra warnings', 'Fixes warnings itself'], y: 'The build fails until the warnings are fixed.' },
+        { q: 'Which pair is a sensible setup?', a: 'Sanitizers and -g while testing, -O2 for the released program', w: ['Sanitizers in the released program only', 'No warnings while testing', '-O0 for the released program'], y: 'Checks while testing, speed for users.' },
+        { fill: 'gcc -Wall -Wextra ___ main.c', p: 'Make the build fail on any warning', a: '-Werror', w: ['-Wall', '-w', '-g'], y: '-Werror treats warnings as errors.' },
+        { match: [['-fsanitize=undefined', 'catches undefined behaviour'], ['-fsanitize=address', 'catches bad memory use'], ['-Werror', 'warnings stop the build'], ['runtime error', 'how UBSan reports']] },
+        { build: 'gcc -Wall -Werror -fsanitize=undefined main.c', p: 'Compile main.c with -Wall as errors and UBSan on' }
+      ] }
+    ] },
+    { t: 'Testing', d: 'Prove your code works, and keep it working.', lessons: [
+      { t: 'assert', s: [
+        { k: 'Checking what must be true', x: ['assert(condition), from assert.h, does nothing if the condition is true. If it is false, it prints the condition, file and line, then stops the program.'], c: 'int average(const int *a, int n) {\n    assert(n > 0);\n    int sum = 0;\n    for (int i = 0; i < n; i++) sum += a[i];\n    return sum / n;\n}' },
+        { out: 'int a[] = {3, 4, 8};\nprintf("%d\\n", average(a, 3));', p: 'Using average from the card, what does this print?', a: '5', w: ['15', '3', 'Assertion failed'], y: 'n is 3, so the assert passes and 15 / 3 is 5.' },
+        { k: 'When it fails', x: ['Calling average(a, 0) stops the program with a message like this one.'], c: 'main: main.c:5: average: Assertion `n > 0\' failed.\nAborted (core dumped)' },
+        { q: 'What does the message in the card tell you?', a: 'average was called with n not above 0, checked at main.c line 5', w: ['average returned 0', 'The array was empty of memory', 'main.c failed to compile'], y: 'It names the function, line and condition.' },
+        { k: 'Use it for mistakes, not input', x: ['assert is for things that can only go wrong through a programming mistake. Bad user input or a missing file needs proper error handling.', 'Compiling with -DNDEBUG removes every assert, so never put needed work inside one.'] },
+        { bug: ['FILE *f = fopen("a.txt", "w");', 'fprintf(f, "Ada\\n");', 'assert(fclose(f) == 0);'], a: 2, y: 'With -DNDEBUG the whole assert vanishes, so the file is never closed.' },
+        { q: 'A user types a negative age. Should the program use assert to reject it?', a: 'No, it should print a message and handle it', w: ['Yes, assert is for user input', 'Yes, but only with -DNDEBUG', 'No, it should crash on purpose'], y: 'Users make mistakes. assert is for programmer mistakes.' },
+        { tf: 'Compiling with -DNDEBUG removes all assert checks.', a: true, y: 'Some release builds do this, so asserts must not do real work.' },
+        { k: 'Checks at compile time', x: ['static_assert checks a constant condition while compiling, and stops the build with your message if it is false.'], c: 'static_assert(sizeof(int) >= 4, "need 4 byte ints");' },
+        { match: [['assert', 'checks while running'], ['static_assert', 'checks while compiling'], ['-DNDEBUG', 'removes asserts'], ['Aborted', 'the program was stopped']] },
+        { fill: '___(p != NULL);', p: 'Stop the program if p is NULL, as a programming mistake', a: 'assert', w: ['if', 'return', 'static'], y: 'assert stops the program when the condition is false.' },
+        { build: 'assert(n > 0);', p: 'Check that n is above 0' }
+      ] },
+      { t: 'Test functions', s: [
+        { k: 'A unit test', x: ['A unit test calls one function with known inputs and checks the answers. Tests live in their own file with their own main, so they never ship in the real program.'] },
+        { k: 'A CHECK macro', x: ['CHECK prints the failing condition and counts failures instead of stopping. #cond turns the condition into text. do and while (0) make the macro act like one statement.', 'A macro must be one line, so a backslash at the end of each line joins it to the next.'], c: 'int failures = 0;\n#define CHECK(cond) do { \\\n    if (!(cond)) { \\\n        printf("FAIL: %s\\n", #cond); \\\n        failures++; \\\n    } \\\n} while (0)' },
+        { q: 'In the CHECK macro, what does #cond do?', a: 'Turns the condition into a string of its text', w: ['Counts the conditions', 'Makes a comment', 'Includes a file'], y: 'So the message shows exactly which check failed.' },
+        { k: 'Using it', x: ['Each test function holds a few checks. main runs them and reports. The exit status says whether everything passed, so scripts and other tools can tell.'], c: 'void test_add(void) {\n    CHECK(add(2, 3) == 5);\n    CHECK(add(0, 0) == 0);\n}\nint main(void) {\n    test_add();\n    printf("%d failures\\n", failures);\n    return failures > 0;\n}' },
+        { out: 'int add(int a, int b) { return a - b; }', p: 'add has a bug: it subtracts. With the test from the card, what is printed?', a: 'FAIL: add(2, 3) == 5\n1 failures', w: ['0 failures', 'FAIL: add(0, 0) == 0\n1 failures', 'FAIL: add(2, 3) == 5\n2 failures'], y: '2 - 3 is not 5, so that check fails. 0 - 0 is still 0, so the second passes.' },
+        { out: 'int add(int a, int b) { return a + b; }', p: 'With the test from the card, what is printed?', a: '0 failures', w: ['1 failures', 'Nothing', 'FAIL: add(2, 3) == 5'], y: 'Both checks pass.' },
+        { q: 'Why does main return failures > 0?', a: 'So the exit status is 1 when any test failed', w: ['To print the failures', 'Because main must return a bool', 'To stop the next test'], y: 'A script or build tool reads the exit status.' },
+        { fill: 'CHECK(strlen("Kodo") == ___);', p: 'Check the length of Kodo', a: '4', w: ['5', '3', '0'], y: 'strlen does not count the end marker.' },
+        { bug: ['void test_max(void) {', '    CHECK(max(3, 9) == 3);', '    CHECK(max(4, 4) == 4);', '}'], a: 1, y: 'The larger of 3 and 9 is 9, so the test itself is wrong.' },
+        { tf: 'A failing CHECK stops the rest of the tests from running.', a: false, y: 'It counts the failure and carries on.' },
+        { match: [['unit test', 'checks one function'], ['#cond', 'the condition as text'], ['failures', 'counts what went wrong'], ['exit status 1', 'some test failed']] },
+        { build: 'CHECK(add(2, 3) == 5);', p: 'Check that add(2, 3) gives 5' }
+      ] },
+      { t: 'Choosing test cases', s: [
+        { k: 'Three kinds of case', x: ['Test the normal case, then the edges, then the errors. Edges are where bugs hide: empty input, one element, first and last, zero, negative numbers, the largest value.'] },
+        { k: 'An edge that catches a bug', x: ['This max_of starts best at 0. It passes for {3, 9, 2}, but fails when every number is negative.'], c: 'int max_of(const int *a, int n) {\n    int best = 0;\n    for (int i = 0; i < n; i++) {\n        if (a[i] > best) best = a[i];\n    }\n    return best;\n}' },
+        { out: 'int a[] = {-4, -2};\nprintf("%d\\n", max_of(a, 2));', p: 'Using max_of from the card, what does this print?', a: '0', w: ['-2', '-4', '2'], y: 'Neither number beats 0, so the wrong answer 0 is returned.' },
+        { fill: 'int best = ___;', p: 'Fix max_of so it works for negative numbers', a: 'a[0]', w: ['0', '-1', 'n'], y: 'Start from a real element, not a made up value.' },
+        { q: 'Which test case is an edge case for max_of?', a: 'An array with one element', w: ['{3, 9, 2}', '{5, 1, 7}', '{10, 20, 30}'], y: 'One element is the smallest real input.' },
+        { k: 'Test first', x: ['When you find a bug, first write a test that fails because of it, then fix the code until the test passes. The test stays, so the bug cannot quietly return. This is a regression test.'] },
+        { q: 'What is a regression test?', a: 'A test kept to make sure a fixed bug never returns', w: ['A test that runs backwards', 'A test for slow code', 'A test that always fails'], y: 'Regression means going back to an old bug.' },
+        { k: 'Comparing doubles', x: ['Doubles are often not exact, so == can fail where you expect it to pass. Check that the difference is tiny instead, using fabs from math.h.'], c: 'printf("%d\\n", 0.1 + 0.2 == 0.3);\nCHECK(fabs(x - 0.3) < 0.000001);' },
+        { out: 'printf("%d\\n", 0.1 + 0.2 == 0.3);', a: '0', w: ['1', '0.3', 'true'], y: '0.1 + 0.2 is very slightly more than 0.3 as a double.' },
+        { tf: 'Testing only normal cases is enough to find most bugs.', a: false, y: 'Bugs gather at edges and error cases.' },
+        { match: [['{3, 9, 2}', 'a normal case'], ['{-4, -2}', 'all negative, an edge'], ['n of 0', 'empty input'], ['fabs(x - y) < 0.000001', 'comparing doubles']] },
+        { build: 'CHECK(max_of(a, 1) == 5);', p: 'Check that max_of on the first 1 element of a gives 5' }
+      ] },
+      { t: 'Test tools', s: [
+        { k: 'Test frameworks', x: ['Frameworks give ready made checks and neat reports. Unity is a small one, written in C and popular for embedded code. Each test is a function, and RUN_TEST runs it.'], c: '#include "unity.h"\nvoid setUp(void) {}\nvoid tearDown(void) {}\nvoid test_add(void) { TEST_ASSERT_EQUAL_INT(5, add(2, 3)); }\nint main(void) {\n    UNITY_BEGIN();\n    RUN_TEST(test_add);\n    return UNITY_END();\n}' },
+        { q: 'In TEST_ASSERT_EQUAL_INT(5, add(2, 3)), which value is the expected one?', a: '5', w: ['add(2, 3)', '2', '3'], y: 'Unity puts the expected value first.' },
+        { k: 'Reading the report', x: ['Unity lists each test, then a summary. A failure shows what was expected and what came back.'], c: 'test_math.c:4:test_add:PASS\n\n-----------------------\n1 Tests 0 Failures 0 Ignored\nOK\n\ntest_math.c:4:test_add:FAIL: Expected 5 Was -1' },
+        { q: 'A test prints FAIL: Expected 5 Was -1. What happened?', a: 'The function returned -1 where 5 was expected', w: ['The test was skipped', 'There were 5 failures', 'Line 1 has an error'], y: 'Was shows the value that actually came back.' },
+        { bug: ['void test_add(void) {', '    TEST_ASSERT_EQUAL_INT(6, add(2, 3));', '}'], a: 1, y: '2 + 3 is 5, so the expected value in the test is wrong.' },
+        { k: 'Running tests everywhere', x: ['Other C frameworks include cmocka, Criterion and Check. CMake runs tests with ctest.', 'Continuous integration services, such as GitHub Actions, build and test every change automatically, often with sanitizers on.'] },
+        { tf: 'Continuous integration runs the tests automatically when code changes.', a: true, y: 'Broken changes are caught before anyone relies on them.' },
+        { fill: 'TEST_ASSERT_EQUAL_INT(___, add(2, 2));', p: 'Expect add(2, 2) to give 4', a: '4', w: ['add(2, 2)', '2', '22'], y: 'The expected value comes first.' },
+        { q: 'Why do teams run tests with sanitizers turned on?', a: 'So memory bugs are caught while the tests run', w: ['So tests run faster', 'So the tests need no checks', 'So warnings are hidden'], y: 'Tests drive the code, and sanitizers watch it.' },
+        { match: [['Unity', 'a small C test framework'], ['RUN_TEST', 'runs one test function'], ['ctest', 'runs tests from CMake'], ['continuous integration', 'tests every change automatically']] },
+        { build: 'RUN_TEST(test_add);', p: 'Run the test function test_add with Unity' }
+      ] }
+    ] },
+    { t: 'Build tools and tidy code', d: 'Build with one command and keep code clean.', lessons: [
+      { t: 'Makefiles', s: [
+        { k: 'Rules', x: ['make reads a file called Makefile. A rule names a target, the files it needs, and the command to build it.', 'The command line must start with a tab, not spaces.'], c: 'calc: main.c add.c add.h\n\tgcc -Wall -o calc main.c add.c' },
+        { k: 'Only what changed', x: ['make compares file times. If calc is newer than all it needs, nothing runs. Spaces instead of a tab give a missing separator error.'], c: '$ make\ngcc -Wall -o calc main.c add.c\n$ make\nmake: \'calc\' is up to date.\n\nMakefile:2: *** missing separator.  Stop.' },
+        { q: 'You run make twice without changing anything. What happens the second time?', a: 'Nothing is rebuilt: calc is up to date', w: ['Everything is rebuilt', 'make deletes calc', 'An error is shown'], y: 'calc is newer than every file it needs.' },
+        { q: 'make says: missing separator. What is the likely cause?', a: 'The command line starts with spaces instead of a tab', w: ['A file is missing', 'gcc is not installed', 'The rule has no target'], y: 'make requires a tab before each command.' },
+        { k: 'Object files and clean', x: ['Building each .o separately means editing add.c only recompiles add.o, then relinks. clean deletes what was built. .PHONY says clean is not a real file.'], c: 'calc: main.o add.o\n\tgcc -o calc main.o add.o\nmain.o: main.c add.h\n\tgcc -Wall -c main.c\nadd.o: add.c add.h\n\tgcc -Wall -c add.c\n.PHONY: clean\nclean:\n\trm -f calc *.o' },
+        { q: 'With the card\'s Makefile, you edit add.c and run make. Which commands run?', a: 'gcc -Wall -c add.c, then gcc -o calc main.o add.o', w: ['All three gcc commands', 'Only gcc -Wall -c add.c', 'Only rm -f calc *.o'], y: 'add.o is out of date, and calc needs add.o.' },
+        { q: 'With the card\'s Makefile, you edit add.h. Which object files are rebuilt?', a: 'main.o and add.o', w: ['Only add.o', 'Only main.o', 'Neither'], y: 'Both rules list add.h.' },
+        { bug: ['calc: main.o add.o', '    gcc -o calc main.o add.o'], a: 1, y: 'The command starts with spaces. It must start with a tab.' },
+        { tf: 'make clean deletes the built files in the card\'s Makefile.', a: true, y: 'Its command is rm -f calc *.o.' },
+        { fill: '.PHONY: ___', p: 'Mark the clean rule as not a real file', a: 'clean', w: ['calc', 'all', 'make'], y: 'Phony targets are names for jobs, not files.' },
+        { match: [['target', 'what a rule builds'], ['prerequisites', 'files it needs'], ['tab', 'starts every command'], ['up to date', 'nothing needed rebuilding']] },
+        { build: 'rm -f calc *.o', p: 'Delete calc and all object files without complaining if they are missing' }
+      ] },
+      { t: 'Make variables and patterns', s: [
+        { k: 'Variables', x: ['Variables keep settings in one place. $(CC) uses the value. make CFLAGS=-O2 overrides it from the command line.'], c: 'CC = gcc\nCFLAGS = -Wall -Wextra -std=c17 -g\n\nmain.o: main.c add.h\n\t$(CC) $(CFLAGS) -c main.c' },
+        { q: 'With the card\'s Makefile, what does $(CC) become?', a: 'gcc', w: ['CC', 'cc -Wall', 'main.c'], y: 'CC was set to gcc.' },
+        { k: 'Automatic variables', x: ['Inside a rule, $@ is the target, $< is the first prerequisite and $^ is all of them.'], c: 'calc: main.o add.o\n\t$(CC) -o $@ $^' },
+        { q: 'In the card\'s rule, what is $^?', a: 'main.o add.o', w: ['calc', 'main.o', 'gcc'], y: '$^ lists every prerequisite.' },
+        { q: 'In the card\'s rule, what is $@?', a: 'calc', w: ['main.o add.o', 'main.o', 'CC'], y: '$@ is the target.' },
+        { k: 'Pattern rules', x: ['%.o: %.c makes any .o from the .c of the same name, so one rule covers every file. make -j4 runs four jobs at once.'], c: '%.o: %.c\n\t$(CC) $(CFLAGS) -c $< -o $@' },
+        { q: 'When the pattern rule builds add.o, what is $<?', a: 'add.c', w: ['add.o', 'main.c', '%.c'], y: '$< is the first prerequisite, the matching .c file.' },
+        { fill: 'calc: main.o add.o\n\t$(CC) -o ___ $^', p: 'Name the output after the target', a: '$@', w: ['$<', '$^', '$(CC)'], y: '$@ is the target, calc.' },
+        { tf: 'make -j4 can build up to four targets at the same time.', a: true, y: 'Independent files are compiled in parallel.' },
+        { bug: ['CC = gcc', 'calc: main.o add.o', '\t$(CC) -o $< $^'], a: 2, y: '$< is main.o, so this would overwrite main.o. The output should be $@.' },
+        { match: [['$@', 'the target'], ['$<', 'the first prerequisite'], ['$^', 'all prerequisites'], ['%.o: %.c', 'a pattern rule']] },
+        { build: '$(CC) -o $@ $^', p: 'Link all prerequisites into the target using CC' }
+      ] },
+      { t: 'CMake', s: [
+        { k: 'A build file generator', x: ['CMake reads CMakeLists.txt and writes build files for a tool such as make or Ninja, or a Visual Studio project. One description works on Linux, macOS and Windows.'], c: 'cmake_minimum_required(VERSION 3.20)\nproject(kodo_todo C)\nset(CMAKE_C_STANDARD 17)\nadd_executable(todo src/main.c src/todo.c)\ntarget_include_directories(todo PRIVATE include)\ntarget_link_libraries(todo PRIVATE m)' },
+        { q: 'What does add_executable(todo src/main.c src/todo.c) say?', a: 'Build a program called todo from these two files', w: ['Run the program todo', 'Install todo on the system', 'Make a library called src'], y: 'The first word is the program\'s name.' },
+        { q: 'In the card, what does target_link_libraries(todo PRIVATE m) do?', a: 'Links the maths library, like -lm', w: ['Makes todo private', 'Adds a file called m', 'Sets the C standard'], y: 'm is the maths library.' },
+        { k: 'Building', x: ['Configure once, then build. All built files go into a separate build folder, so the source folder stays clean.'], c: '$ cmake -S . -B build\n$ cmake --build build\n$ ./build/todo' },
+        { tf: 'CMake compiles the code itself.', a: false, y: 'It generates files for a build tool, which then runs the compiler.' },
+        { k: 'Tests in CMake', x: ['enable_testing() and add_test register a test program. ctest runs them all and sums up.'], c: 'enable_testing()\nadd_executable(test_todo tests/test_todo.c src/todo.c)\nadd_test(NAME todo COMMAND test_todo)\n\n$ ctest --test-dir build\n100% tests passed, 0 tests failed out of 1' },
+        { bug: ['cmake_minimum_required(VERSION 3.20)', 'project(kodo_todo C)', 'add_executable(todo src/main.c)', 'target_include_directories(todo PRIVATE include)'], a: 2, y: 'src/todo.c is missing, so linking fails with undefined references.' },
+        { q: 'Why keep built files in a separate build folder?', a: 'The source folder stays clean and the build is easy to delete', w: ['CMake cannot write elsewhere', 'It makes the program faster', 'Git requires it'], y: 'Deleting build starts fresh.' },
+        { fill: 'target_link_libraries(todo PRIVATE ___)', p: 'Link the maths library', a: 'm', w: ['math', 'lm', '-lm'], y: 'The library is called m.' },
+        { match: [['CMakeLists.txt', 'describes the project'], ['add_executable', 'a program to build'], ['cmake --build build', 'runs the build'], ['ctest', 'runs the tests']] },
+        { build: 'cmake -S . -B build', p: 'Configure the project in this folder, building into build' }
+      ] },
+      { t: 'Formatters and linters', s: [
+        { k: 'Formatters', x: ['clang-format rewrites code layout to one style: spaces, brackets and line length. The style lives in a .clang-format file, so a whole team matches and never argues about spacing.'], c: '$ clang-format -i src/*.c\n\n# .clang-format\nBasedOnStyle: LLVM\nIndentWidth: 4' },
+        { q: 'What does -i do in clang-format -i main.c?', a: 'Changes the file in place', w: ['Shows information only', 'Ignores errors', 'Includes headers'], y: 'Without -i it prints the formatted code instead.' },
+        { out: 'int x=3;if(x>2){printf("big\\n");}else{printf("small\\n");}', p: 'Formatting would only change the layout. What does this print?', a: 'big', w: ['small', 'Nothing', 'A compile error'], y: 'Layout does not change what code does. 3 is more than 2.' },
+        { tf: 'A formatter can change what a program does.', a: false, y: 'It only changes spaces and line breaks.' },
+        { k: 'Linters', x: ['Linters look deeper than compiler warnings for likely bugs. clang-tidy and cppcheck are common. Here cppcheck spots a leak on an early return.'], c: '$ cppcheck --enable=all src/\nsrc/list.c:14:5: error: Memory leak: buf [memleak]\n\n$ clang-tidy src/main.c -- -std=c17' },
+        { q: 'What is the difference between a formatter and a linter?', a: 'A formatter fixes layout; a linter looks for likely bugs', w: ['They are the same', 'A linter fixes layout; a formatter finds bugs', 'A formatter compiles the code'], y: 'Layout versus correctness.' },
+        { k: 'In your editor', x: ['Editors can run these for you. clangd, a language server, shows errors and warnings as you type, and format on save keeps every file tidy.'] },
+        { match: [['clang-format', 'fixes layout'], ['clang-tidy', 'a linter from the clang project'], ['cppcheck', 'a separate bug finder'], ['clangd', 'errors as you type']] },
+        { fill: 'clang-format ___ main.c', p: 'Reformat main.c, changing the file itself', a: '-i', w: ['-o', '-c', '-g'], y: '-i edits in place.' },
+        { q: 'cppcheck says: Memory leak: buf. What should you look for?', a: 'A path where buf is never freed', w: ['A missing semicolon', 'A file called buf', 'A wrong format code'], y: 'Often an early return skips the free.' },
+        { build: 'clang-format -i src/main.c', p: 'Reformat src/main.c in place' }
+      ] },
+      { t: 'Refactoring safely', s: [
+        { k: 'Same behaviour, better shape', x: ['Refactoring changes how code is organised without changing what it does. Have tests first, change one small thing, build and test, then save that step in version control.'] },
+        { q: 'What is refactoring?', a: 'Improving the structure of code without changing its behaviour', w: ['Adding new features', 'Fixing every bug', 'Rewriting in another language'], y: 'The tests should pass before and after.' },
+        { k: 'Extract a function', x: ['When the same logic appears twice, move it into one well named function. Both places call it, and a fix only has to happen once.'], c: '// before, in two places:\nif (s >= 0 && s <= 100) { ... }\n\n// after:\nbool valid_score(int s) {\n    return s >= 0 && s <= 100;\n}\nif (valid_score(s)) { ... }' },
+        { out: 'printf("%d %d\\n", valid_score(100), valid_score(101));', p: 'Using valid_score from the card, what does this print?', a: '1 0', w: ['1 1', '0 0', '0 1'], y: '100 is allowed, and 101 is too big.' },
+        { bug: ['bool valid_score(int s) {', '    return s > 0 && s <= 100;', '}'], a: 1, y: 'The original allowed 0. s > 0 changes the behaviour, which a refactor must not do.' },
+        { k: 'Other common fixes', x: ['Replace magic numbers with named constants. Rename unclear names, such as d to days. Split a long function into steps, each with its own name.'], c: '#define MAX_NAME 20\nchar name[MAX_NAME];  // instead of char name[20];' },
+        { fill: 'char name[___];', p: 'Use the named constant from the card', a: 'MAX_NAME', w: ['20', 'name', 'MAX'], y: 'A name says what the number means.' },
+        { q: 'Why make small refactoring steps and test after each?', a: 'If a test fails, the cause is the one small change just made', w: ['Big steps are not allowed in C', 'Tests only work on small files', 'To make more commits for show'], y: 'Small steps keep any breakage easy to find.' },
+        { tf: 'You should have tests before refactoring.', a: true, y: 'Tests prove the behaviour did not change.' },
+        { match: [['magic number', 'replace with a named constant'], ['repeated code', 'extract a function'], ['unclear name', 'rename it'], ['long function', 'split into steps']] },
+        { build: 'bool valid_score(int s) {', p: 'Start valid_score, which takes an int s and returns a bool' }
+      ] }
+    ] }
+  ]
+});
