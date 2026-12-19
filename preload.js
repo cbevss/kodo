@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('kodoHost', {
   version: () => ipcRenderer.invoke('kodo:version'),
+  customBar: process.platform === 'win32',
+  titleBar: (color, symbol) => ipcRenderer.invoke('kodo:titlebar', { color: String(color), symbol: String(symbol) }),
   exportSave: (text) => ipcRenderer.invoke('kodo:export', text),
   importSave: () => ipcRenderer.invoke('kodo:import'),
   updateState: () => ipcRenderer.invoke('kodo:update-state'),

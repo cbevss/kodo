@@ -26,10 +26,23 @@
   };
 
   /* ---------- render ---------- */
+  /* the desktop title bar takes its colours from the theme; the window buttons are told when they change */
+  let barWas = '';
+  const hex = (v) => { const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v).trim()); if (!m) return ''; const h = m[1]; return '#' + (h.length === 3 ? h.replace(/./g, '$&$&') : h).toLowerCase(); };
+  const syncBar = () => {
+    const host = window.kodoHost; if (!host || !host.customBar || !host.titleBar) return;
+    document.documentElement.classList.add('has-bar');
+    const cs = getComputedStyle(document.documentElement); const color = hex(cs.getPropertyValue('--rail')); const symbol = hex(cs.getPropertyValue('--rail-text'));
+    if (!color || !symbol || barWas === color + symbol) return;
+    barWas = color + symbol; Promise.resolve(host.titleBar(color, symbol)).catch(() => {});
+  };
+
   K.render = () => {
     const S = K.S;
     document.documentElement.dataset.theme = S.settings.theme;
     document.documentElement.classList.toggle('no-motion', !S.settings.motion);
+    document.documentElement.classList.toggle('festive', K.festive());
+    syncBar();
     if (K.inLesson()) return;
     if (!S.onboarded || !K.courses[S.course]) { $('app').className = 'app onboarding'; $('app').innerHTML = K.views.onboard(ob.step, ob.data); return; }
     K.tickHearts(); K.ensureQuests(); K.ensureLeague();
@@ -90,7 +103,7 @@
       if (err) { ui.toast(err); return; }
       K.checkAch(); K.save(true); K.sfx('buy'); ui.closeModal(); K.render();
     },
-    toggle: (d) => { K.S.settings[d.key] = !K.S.settings[d.key]; K.save(true); K.render(); if (d.key === 'sound') K.sfx('correct'); },
+    toggle: (d) => { K.S.settings[d.key] = d.key === 'festive' ? K.S.settings.festive === false : !K.S.settings[d.key]; K.save(true); K.render(); if (d.key === 'sound') K.sfx('correct'); },
     theme: (d) => { K.S.settings.theme = d.t; K.save(true); K.render(); },
     'upd-toggle': () => {
       const on = K.S.settings.updates === false; K.S.settings.updates = on; K.save(true);

@@ -26,7 +26,7 @@
     ach: {}, badges: {}, pins: [], outfits: ['none'], outfit: 'none',
     stats: { lessons: 0, perfect: 0, correct: 0, wrong: 0, ms: 0, bestCombo: 0, legend: 0, quests: 0, spent: 0, chests: 0 },
     mistakes: [], lastRemind: null,
-    settings: { sound: true, theme: 'light', motion: true, reminders: true, updates: true, publicProfile: true },
+    settings: { sound: true, theme: 'light', motion: true, reminders: true, updates: true, publicProfile: true, festive: true },
     joined: K.today(),
     at: 0, epoch: 0, cloudUid: null
   });
@@ -54,6 +54,9 @@
     S.pins = (Array.isArray(S.pins) ? S.pins : []).filter((id, i, all) => typeof id === 'string' && /^[a-z0-9_:-]{1,40}$/.test(id) && all.indexOf(id) === i).slice(0, 6);
     return S;
   };
+  /* the Christmas look: on from 1 December to 5 January unless it is switched off in Settings */
+  K.festiveSeason = (d) => { const t = d || new Date(); return t.getMonth() === 11 || (t.getMonth() === 0 && t.getDate() <= 5); };
+  K.festive = () => !!K.S && K.S.settings.festive !== false && K.festiveSeason();
   K.load = () => {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }

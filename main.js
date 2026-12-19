@@ -6,6 +6,14 @@ const updates = require('./updater');
 
 let win = null;
 
+const CUSTOM_BAR = process.platform === 'win32'; const BAR_H = 34;
+const HEX = /^#[0-9a-f]{6}$/i;
+/* the page reports its bar colours whenever the theme changes; anything that is not a plain colour is ignored */
+ipcMain.handle('kodo:titlebar', (_e, c) => {
+  if (!CUSTOM_BAR || !win || !c || !HEX.test(c.color) || !HEX.test(c.symbol)) return false;
+  win.setTitleBarOverlay({ color: c.color, symbolColor: c.symbol, height: BAR_H }); return true;
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -16,6 +24,8 @@ function createWindow() {
     title: 'Kodo',
     icon: path.join(__dirname, 'src', 'assets', 'icon.png'),
     autoHideMenuBar: true,
+    /* Windows: Kodo draws its own title bar in the colours of the theme; the system only adds the three window buttons */
+    ...(CUSTOM_BAR ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1f3a2a', symbolColor: '#edf3ea', height: BAR_H } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

@@ -1,3 +1,12 @@
+## Kodo 1.4.1
+
+- **Christmas look.** From 1 December to 5 January Kodo wears a Santa hat, the colours turn red and green, and
+  snow falls on the map. A switch in Settings turns it off. Animations off, or reduced motion, stops the snow
+  falling.
+- **A title bar in Kodo's colours (Windows).** The grey system bar is gone. The top of the window now matches
+  the side rail and follows the light, dark and Christmas looks. Drag it to move the window as before.
+- The snow is drawn in a way that costs almost nothing while it falls.
+
 ## Kodo 1.4.0
 
 Every course is three times as long.

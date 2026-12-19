@@ -119,6 +119,9 @@ if (!errors.length) {
   eq(K.S.badges['csharp-done'], undefined, 'an old graduate badge is taken back'); eq(K.S.badges['csharp-s4'], '2026-01-02', 'and kept as the section 4 badge with its date'); eq(K.S.badges.graduate, undefined, 'the finish line badge waits for a whole course');
   K.S.badges = {};
   /* lessons taken in parts: the parts are the lesson, in order, each with four exercises or more and none ending on a card */
+  /* the Christmas look: in season, on unless switched off, and it puts the Santa hat on */
+  eq(K.festiveSeason(new Date(2026, 11, 1)) && K.festiveSeason(new Date(2027, 0, 5)), true, 'December and early January are in season'); eq(K.festiveSeason(new Date(2027, 0, 6)) || K.festiveSeason(new Date(2026, 10, 30)), false, 'and no other day is');
+  if (K.mascot) { const real = K.festiveSeason; K.festiveSeason = () => true; eq(K.mascot('idle', 40).includes('#d2283a'), true, 'Kodo wears the Santa hat in season'); eq(K.mascot('idle', 40, 'crown').includes('#d2283a'), false, 'a hat shown on purpose is left alone'); K.S.settings.festive = false; eq(K.mascot('idle', 40).includes('#d2283a'), false, 'and not when it is switched off'); K.S.settings.festive = true; K.festiveSeason = real; }
   let ringed = 0;
   for (const id of Object.keys(K.courses)) K.courses[id].units.forEach((u, ui) => { for (let l = 0; l < K.written(id, ui); l++) {
     const parts = K.lessonParts(id, ui, l); const whole = K.unitPool(id, ui).lessons[l]; if (parts.length > 1) ringed++;

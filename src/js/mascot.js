@@ -19,6 +19,10 @@
   };
   const HATS = {
     none: '',
+    /* worn by everyone while the Christmas look is on */
+    santa: '<path d="M48 58Q64-10 116-14q42-2 62 42-24-22-44-8 14 18 18 38-52-22-104 0z" fill="#d2283a"/><path d="M134 20q14 18 18 38-10-4-20-7 2-16-6-27z" fill="#a81b2c"/>' +
+      '<path d="M44 63q56-25 112 0" fill="none" stroke="#c3cedb" stroke-width="23" stroke-linecap="round"/><path d="M44 63q56-25 112 0" fill="none" stroke="#fbfdff" stroke-width="20" stroke-linecap="round"/>' +
+      '<circle cx="179" cy="32" r="14.5" fill="#c3cedb"/><circle cx="179" cy="32" r="13" fill="#fbfdff"/>',
     cap: '<path d="M46 62q54-46 108 0z" fill="#8b5cf6"/><path d="M40 62h100q24 0 34 12H40z" fill="#6d3fe0"/><circle cx="100" cy="30" r="6" fill="#6d3fe0"/>',
     phones: '<path d="M30 100V84a70 62 0 0 1 140 0v16" fill="none" stroke="#2b2140" stroke-width="9" stroke-linecap="round"/><rect x="18" y="88" width="24" height="42" rx="11" fill="#8b5cf6"/><rect x="158" y="88" width="24" height="42" rx="11" fill="#8b5cf6"/>',
     party: '<path d="M100 -6l30 60H70z" fill="#4cc2ff"/><path d="M85 24l30 0M78 38l44 0" stroke="#ffc83d" stroke-width="6"/><circle cx="100" cy="-6" r="9" fill="#ff5d73"/>',
@@ -28,7 +32,8 @@
 
   K.mascot = (mood, size, outfit, cls) => {
     const m = EYES[mood] ? mood : 'idle';
-    const hat = HATS[outfit !== undefined ? outfit : (K.S ? K.S.outfit : 'none')] || '';
+    const festive = K.festive && K.festive() && (outfit === undefined || outfit === 'none');
+    const hat = festive ? HATS.santa : HATS[outfit !== undefined ? outfit : (K.S ? K.S.outfit : 'none')] || '';
     return '<svg class="kodo kodo-' + m + ' ' + (cls || '') + '" width="' + (size || 120) + '" height="' + (size || 120) + '" viewBox="-10 -30 220 210" role="img" aria-label="Kodo the fox">' +
       '<g class="k-body">' +
       '<path d="M34 76L44 12l46 38z" fill="#ff8a3d"/><path d="M166 76l-10-64-46 38z" fill="#ff8a3d"/>' +

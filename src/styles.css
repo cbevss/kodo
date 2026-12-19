@@ -472,3 +472,36 @@ h2 + .card:has(+ :not(.card)), h2 + .card:last-child { border-radius: 0; }
   input, select, textarea { max-width: 100%; }
   .card.set, .card.item { flex-wrap: wrap; gap: 10px 12px; } .card.set > .grow, .card.item > .grow { flex: 1 1 190px; } .card.set > .input { flex: 1 1 140px; min-width: 0; }
 }
+
+/* ---------- the Christmas look: 1 December to 5 January, off in Settings ---------- */
+.festive {
+  --pri: #1c6a41; --pri-btn: #1c6a41; --pri-d: #124c2d; --pri-bg: #e4f2e7;
+  --rail: #8a1a26; --rail-2: #a62c38; --rail-text: #fff6f3; --rail-muted: #f3c9c8;
+  --m-open: #dfeaf5; --m-veg: #cfe3cf; --m-veg2: #8fbf9a; --m-water: #cfe6f6; --m-ctr: #9aa9b8; --legend: #f5f7f6;
+}
+.festive[data-theme="dark"] {
+  --pri: #8fd9a6; --pri-btn: #2a7d4c; --pri-d: #1f6039; --pri-bg: #15291c;
+  --rail: #3d0c13; --rail-2: #5c1620; --rail-text: #fff1ee; --rail-muted: #e0a9a8;
+  --m-open: #233242; --m-veg: #1b3324; --m-veg2: #2a5136; --m-water: #17354a; --m-ctr: #55677a; --legend: #121913;
+}
+.festive { --pri-on-rail: #ffe3a6; } .festive .side, .festive .unit .sheet { position: relative; overflow: clip; }
+/* the snow is one tall layer slid down by exactly its repeat, so only the compositor works while it falls */
+.festive .side::before, .festive .unit .sheet::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -360px; bottom: 0; pointer-events: none; opacity: .8; will-change: transform;
+  background-image: radial-gradient(circle, #fff 1.6px, transparent 2.2px), radial-gradient(circle, #fff 1.1px, transparent 1.7px), radial-gradient(circle, #fff 2.1px, transparent 2.8px);
+  background-size: 110px 180px, 150px 360px, 190px 120px; background-position: 20px 0, 70px 40px, 120px 90px;
+  animation: snow 16s linear infinite;
+}
+@keyframes snow { to { transform: translateY(360px); } }
+.festive .side > *, .festive .sheet > .node-row { position: relative; z-index: 1; }
+.festive .sheet > .node-row { position: absolute; }
+.festive .unit .sheet::after { opacity: .95; }
+.festive[data-theme="dark"] .unit .sheet::after { opacity: .5; }
+.festive .side::before { opacity: .5; }
+
+/* ---------- the desktop title bar: drawn by Kodo in the colour of the side rail, dragged to move the window ---------- */
+:root { --tb: 0px; } .titlebar { display: none; }
+.has-bar { --tb: 34px; }
+.has-bar .titlebar { display: flex; align-items: center; position: fixed; left: 0; right: 0; top: 0; height: var(--tb); z-index: 60; background: var(--rail); color: var(--rail-muted); padding: 0 150px 0 14px; -webkit-app-region: drag; font-family: var(--cond); font-weight: 600; font-size: 15px; letter-spacing: .04em; box-sizing: border-box; }
+.has-bar .app { position: fixed; left: 0; right: 0; top: var(--tb); height: calc(100vh - var(--tb)); } .has-bar .lesson { top: var(--tb); } .has-bar .ob { min-height: calc(100vh - var(--tb)); }
+.has-bar .side { padding-top: 8px; }
