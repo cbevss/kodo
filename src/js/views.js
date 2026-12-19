@@ -108,7 +108,7 @@
     const next = K.nextHeartMs();
     const led = (cls, to, icon, label, val, title) => '<button class="stat ' + cls + '" data-act="go" data-to="' + to + '" title="' + title + '">' + K.icon(icon) + '<span>' + label + '</span><b>' + val + '</b></button>';
     const ledger = '<div class="ledger">' + led('flame' + (K.streakDoneToday() ? ' lit' : ''), 'profile', 'flame', 'Streak', S.streak, 'Day streak') +
-      led('gem', 'shop', 'gem', 'Gems', K.fmt(S.gems), 'Gems') + (K.unlimitedHearts() ? led('heart', 'learn', 'heart', 'Hearts', '&infin;', 'Unlimited hearts') : led('heart', 'shop', 'heart', 'Hearts', S.hearts, next ? 'Next heart in ' + hm(next) : 'Hearts are full')) + '</div>';
+      led('gem', 'shop', 'gem', 'Gems', K.gemsText(), K.unlimitedGems() ? 'Unlimited gems' : 'Gems') + (K.unlimitedHearts() ? led('heart', 'learn', 'heart', 'Hearts', '&infin;', 'Unlimited hearts') : led('heart', 'shop', 'heart', 'Hearts', S.hearts, next ? 'Next heart in ' + hm(next) : 'Hearts are full')) + '</div>';
     return '<nav class="side" aria-label="Main"><div class="logo">' + K.mascot('idle', 42, 'none') + '<b>kodo</b></div>' + nav + ledger + '</nav>' +
       '<main class="main" id="main"><div class="main-in">' + V.updateBar() + view + '</div></main>' +
       '<aside class="rail" aria-label="Legend">' + V.rail() + '</aside>';
@@ -402,7 +402,7 @@
     const S = K.S; const P = K.PRICES;
     const item = (icon, color, title, text, act, label, disabled) => '<div class="card item"><div class="pc-ic" style="--pc:' + color + '">' + K.icon(icon) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm ' + (disabled ? '' : 'primary') + '" data-act="buy" data-what="' + act + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button></div>';
     const price = (n) => K.icon('gem') + ' ' + n;
-    let h = '<div class="titleblock"><div><h1>Shop</h1><p>Earn gems from quests, chests, achievements and leagues.</p></div><dl class="tb-meta"><div><dt>Your gems</dt><dd>' + K.fmt(S.gems) + '</dd></div></dl></div><h2 style="margin-top:0">Power-ups</h2>';
+    let h = '<div class="titleblock"><div><h1>Shop</h1><p>Earn gems from quests, chests, achievements and leagues.</p></div><dl class="tb-meta"><div><dt>Your gems</dt><dd>' + K.gemsText() + '</dd></div></dl></div><h2 style="margin-top:0">Power-ups</h2>';
     if (!K.unlimitedHearts()) h += item('heart', 'var(--bad)', 'Heart refill', 'Back to five full hearts so you can keep learning.', 'refill', S.hearts >= K.MAX_HEARTS ? 'Full' : price(P.refill), S.hearts >= K.MAX_HEARTS);
     h += item('snow', 'var(--blue)', 'Streak freeze', 'Protects your streak for one missed day. You hold ' + S.freezes + ' of 2.', 'freeze', S.freezes >= 2 ? 'Equipped' : price(P.freeze), S.freezes >= 2);
     h += item('bolt', 'var(--gold-ink)', 'Double XP boost', 'Every session is worth twice the XP for 15 minutes.', 'boost', K.boostOn() ? 'Active' : price(P.boost), K.boostOn());
@@ -515,8 +515,8 @@
   };
   V.giftModal = (hd) => {
     const C = K.cloud; const p = C.social.friends.find((x) => x.handle === hd); if (!p) return '';
-    let h = '<div class="center">' + K.mascot('happy', 96, p.outfit) + '<h2>Send gems to ' + K.h(p.name) + '</h2><p class="muted">You have <b>' + K.fmt(K.S.gems) + '</b> gems. ' + (C.social.giftsLeft ? C.social.giftsLeft + ' of 5 gifts left today.' : 'You have sent all five gifts for today.') + '</p><div class="gift-row">';
-    C.GIFTS.forEach((n) => { h += '<button class="btn' + (n === 25 ? ' primary' : '') + '" data-act="soc-gift" data-h="' + K.h(p.handle) + '" data-n="' + n + '"' + (K.S.gems < n || !C.social.giftsLeft ? ' disabled' : '') + '>' + K.icon('gem') + ' ' + n + '</button>'; });
+    let h = '<div class="center">' + K.mascot('happy', 96, p.outfit) + '<h2>Send gems to ' + K.h(p.name) + '</h2><p class="muted">You have <b>' + (K.unlimitedGems() ? 'unlimited' : K.fmt(K.S.gems)) + '</b> gems. ' + (C.social.giftsLeft ? C.social.giftsLeft + ' of 5 gifts left today.' : 'You have sent all five gifts for today.') + '</p><div class="gift-row">';
+    C.GIFTS.forEach((n) => { h += '<button class="btn' + (n === 25 ? ' primary' : '') + '" data-act="soc-gift" data-h="' + K.h(p.handle) + '" data-n="' + n + '"' + (!K.canPay(n) || !C.social.giftsLeft ? ' disabled' : '') + '>' + K.icon('gem') + ' ' + n + '</button>'; });
     return h + '</div><p class="muted small" id="gift-msg" role="status"></p><button class="btn ghost" data-act="close-modal">Not now</button></div>';
   };
   V.account = (mode, email) => {

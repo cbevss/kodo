@@ -200,8 +200,8 @@
   C.gift = (name, gems) => {
     const n = Math.floor(Number(gems) || 0);
     if (!C.GIFTS.includes(n)) return Promise.resolve({ error: 'Pick a gift size.' });
-    if (K.S.gems < n) return Promise.resolve({ error: 'You do not have that many gems.' });
-    return social('gift_send', { p_handle: handle(name), p_gems: n }, () => { K.S.gems = Math.max(0, K.S.gems - n); K.S.stats.gifts = (K.S.stats.gifts || 0) + 1; K.checkBadges(); K.save(true); return { ok: true }; });
+    if (!K.canPay(n)) return Promise.resolve({ error: 'You do not have that many gems.' });
+    return social('gift_send', { p_handle: handle(name), p_gems: n }, () => { if (!K.unlimitedGems()) K.S.gems = Math.max(0, K.S.gems - n); K.S.stats.gifts = (K.S.stats.gifts || 0) + 1; K.checkBadges(); K.save(true); return { ok: true }; });
   };
 
   /* Brings this computer and the account in line. Returns true when the local save changed. */

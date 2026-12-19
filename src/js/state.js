@@ -168,6 +168,10 @@
      (a paid tier would then return true from K.unlimitedHearts for its members only). */
   K.FREE_UNLIMITED_HEARTS = true;
   K.unlimitedHearts = () => !!K.FREE_UNLIMITED_HEARTS;
+  /* The founder's account never runs out of gems. The Founder badge is granted on the server, so the app cannot give it to itself. */
+  K.unlimitedGems = () => !!(K.mySpecial && K.mySpecial().some((b) => b.id === 's:founder'));
+  K.canPay = (n) => K.unlimitedGems() || K.S.gems >= n;
+  K.gemsText = () => (K.unlimitedGems() ? '&infin;' : K.fmt(K.S.gems));
   K.tickHearts = () => {
     const S = K.S;
     if (K.unlimitedHearts()) { S.hearts = K.MAX_HEARTS; S.heartsAt = K.now(); return; }
@@ -556,7 +560,7 @@
   /* ---------- shop ---------- */
   K.buy = (what) => {
     const S = K.S;
-    const pay = (n) => { if (S.gems < n) return false; S.gems -= n; S.stats.spent += n; return true; };
+    const pay = (n) => { if (!K.canPay(n)) return false; if (!K.unlimitedGems()) S.gems -= n; S.stats.spent += n; return true; };
     if (what === 'refill') { if (K.unlimitedHearts()) return 'Hearts are unlimited'; if (S.hearts >= K.MAX_HEARTS) return 'Hearts are already full'; if (!pay(K.PRICES.refill)) return 'Not enough gems'; S.hearts = K.MAX_HEARTS; return ''; }
     if (what === 'freeze') { if (S.freezes >= 2) return 'You can hold 2 freezes at most'; if (!pay(K.PRICES.freeze)) return 'Not enough gems'; S.freezes += 1; return ''; }
     if (what === 'boost') { if (K.boostOn()) return 'A boost is already running'; if (!pay(K.PRICES.boost)) return 'Not enough gems'; S.stats.boosts = (S.stats.boosts || 0) + 1; S.boostUntil = K.now() + 15 * 60000; return ''; }

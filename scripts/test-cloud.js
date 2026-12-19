@@ -388,6 +388,9 @@ const play = (K, course, lessonKey, xp) => {
   server.profiles[Object.keys(server.profiles).find((id) => server.profiles[id].handle === 'mia_m')].special = ['founder', 'made_up_later'];
   await U1.K.cloud.sync();
   check('special badges come from the server and unknown ones are ignored', U1.K.mySpecial().map((b) => b.id).join() === 's:founder', U1.K.mySpecial());
+  U1.K.S.gems = 0; U1.K.S.freezes = 0;
+  check('the founder badge makes gems unlimited: buying costs nothing', U1.K.unlimitedGems() === true && U1.K.buy('freeze') === '' && U1.K.S.gems === 0 && U1.K.S.freezes === 1, [U1.K.S.gems, U1.K.S.freezes]);
+  check('a learner without it still pays', Q1.K.unlimitedGems() === false && (Q1.K.S.gems = 0, Q1.K.buy('freeze')) === 'Not enough gems');
   check('only earned or granted badges can be pinned', U1.K.togglePin('nope') === false && U1.K.togglePin('s:team') === false && U1.K.togglePin('first') === true && U1.K.togglePin('s:founder') === true, U1.K.S.pins);
   U1.K.S.settings.publicProfile = false; U1.K.save(true); await U1.K.cloud.sync();
   const miaRow = server.profiles[Object.keys(server.profiles).find((id) => server.profiles[id].handle === 'mia_m')];
