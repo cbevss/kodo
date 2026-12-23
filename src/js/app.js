@@ -43,6 +43,8 @@
     document.documentElement.classList.toggle('no-motion', !S.settings.motion);
     document.documentElement.classList.toggle('festive', K.festive());
     syncBar();
+    /* a phone tints its status bar from this, so it follows the theme too */
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) { const rail = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim(); if (rail) tc.setAttribute('content', rail); }
     if (K.inLesson()) return;
     if (!S.onboarded || !K.courses[S.course]) { $('app').className = 'app onboarding'; $('app').innerHTML = K.views.onboard(ob.step, ob.data); return; }
     K.tickHearts(); K.ensureQuests(); K.ensureLeague();

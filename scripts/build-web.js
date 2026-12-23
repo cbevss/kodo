@@ -12,7 +12,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'site'), out, { recursive: true });
 fs.cpSync(path.join(root, 'src'), path.join(out, 'app'), { recursive: true });
 
-for (const f of ['index.html', 'styles.css', 'site.js', '_headers', 'app/index.html', 'app/styles.css', 'app/js/app.js']) {
+for (const f of ['index.html', 'styles.css', 'site.js', '_headers', 'app/index.html', 'app/styles.css', 'app/js/app.js', 'app/manifest.webmanifest', 'app/assets/icon-180.png', 'app/assets/icon-192.png', 'app/assets/icon-512.png', 'app/assets/icon-maskable-512.png']) {
   if (!fs.existsSync(path.join(out, f))) { console.error('web build is missing ' + f); process.exit(1); }
 }
 let files = 0; let bytes = 0;
