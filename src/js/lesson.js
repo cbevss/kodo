@@ -380,7 +380,8 @@
     const c = document.getElementById('l-check'); if (c) c.disabled = !hasAnswer();
   };
 
-  K.lessonKey = (ev) => {
+  /* named apart from K.lessonKey in courses.js, which builds the "unit:lesson" key progress is stored under */
+  K.lessonKeydown = (ev) => {
     if (!L) return false;
     if (document.querySelector('.modal')) return false;
     if (ev.key === 'Enter') {

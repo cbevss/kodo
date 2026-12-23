@@ -162,6 +162,18 @@
     const st = K.cs(cid);
     for (let u = 0; u < ui; u++) for (let l = 0; l < K.unitLen(cid, u); l++) if (!st.done[key(u, l)]) st.done[key(u, l)] = 1;
   };
+  /* A lesson finished in 1.4.0 or 1.4.1 was not recorded where the course looks (see tidy in state.js). Which lesson
+     it was cannot be told, but the course never moved on, so it was the one the learner is on: mark that one done. */
+  K.recoverLost = () => {
+    let n = 0;
+    for (const id of Object.keys(K.S.courses)) {
+      const st = K.S.courses[id]; if (!st.lost) continue;
+      delete st.lost; n++;
+      if (!K.courses[id]) continue;
+      const p = K.position(id); if (p.u < K.courses[id].units.length) { st.done[key(p.u, p.l)] = 1; if (st.part) delete st.part[key(p.u, p.l)]; }
+    }
+    return n;
+  };
   /* a course asks where to start until the learner has answered once or has made progress in it */
   K.needsPlacement = (cid) => { const st = K.S.courses[cid]; return !st || (!st.placed && !Object.keys(st.done).length); };
   K.place = (cid, section) => {

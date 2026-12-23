@@ -276,7 +276,7 @@
   document.addEventListener('input', (ev) => K.lessonInput(ev.target));
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { if (document.querySelector('.modal')) ui.closeModal(); else if (K.inLesson()) K.lessonAct('l-quit'); return; }
-    if (K.lessonKey(ev)) return;
+    if (K.lessonKeydown(ev)) return;
     if (ev.key === 'Enter') {
       if (ev.target.closest && ev.target.closest('.acc')) { const b = document.querySelector('[data-act="acc-submit"]'); if (b && !b.disabled) A['acc-submit'](b.dataset); }
       else if (ev.target.id === 'ob-name') A['ob-name']();
@@ -299,7 +299,7 @@
 
   /* ---------- boot ---------- */
   K.boot = () => {
-    K.load(); if (K.cloud) K.cloud.start(); K.tickHearts(); K.checkStreak();
+    K.load(); if (K.recoverLost()) K.save(true, true); if (K.cloud) K.cloud.start(); K.tickHearts(); K.checkStreak();
     if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
     K.save(); K.render();
     /* a profile link: kodofox.com/app/?u=username opens that learner's profile */

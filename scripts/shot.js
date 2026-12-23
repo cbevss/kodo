@@ -74,6 +74,7 @@ app.whenReady().then(async () => {
     await click('[data-act="close-modal"]');
 
     /* play through a real lesson, capturing each exercise type once */
+    const before = await js('(function(){var p=K.position(K.S.course);return p.u+":"+p.l;})()');
     await click('.node.current');
     await click('[data-act="start"][data-mode="lesson"]');
     const seen = {}; let shots = 0;
@@ -108,6 +109,14 @@ app.whenReady().then(async () => {
       await js('(function(){var n=document.querySelector(\'[data-act="l-next"]\'); if(n) n.click();})()');
       await wait(60);
     }
+    /* finishing the lesson must be recorded under its own key, saved, and move the course on */
+    const after = await js(`(function(){ var c=K.S.course; var saved=JSON.parse(localStorage.getItem('kodo.save.v1')).courses[c]; var p=K.position(c); var was=${JSON.stringify(before)};
+      var bad=Object.keys(saved.done).concat(Object.keys(saved.part||{})).filter(function(k){return !/^\\d+:\\d+$/.test(k);});
+      return { bad:bad.join(','), got:!!(saved.done[was]||(saved.part||{})[was]), moved:!!saved.done[was]&&(p.u+':'+p.l)!==was, whole:!!saved.done[was], at:p.u+':'+p.l }; })()`);
+    if (after.bad) throw new Error('progress was saved under a bad key: ' + after.bad);
+    if (!after.got) throw new Error('lesson ' + before + ' was not recorded');
+    if (after.whole && !after.moved) throw new Error('the course did not move on from ' + before);
+    console.log('lesson ' + before + ' recorded, course now at ' + after.at);
     for (const r of ['practice', 'leagues', 'quests', 'shop', 'profile', 'courses', 'settings']) {
       await js('document.querySelector(\'[data-act="go"][data-to="' + r + '"]\').click()');
       await shot('09-' + r);

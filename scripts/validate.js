@@ -148,6 +148,24 @@ if (!errors.length) {
   /* progress saved by 1.1 against the old lessons is dropped, the rest is kept */
   store['kodo.save.v1'] = JSON.stringify(Object.assign(K.freshSave(), { xp: 77, courses: { go: { done: { '0.0': 2, '1.3': 1 }, legend: { '0.0': 1 }, chests: { 0: 1 }, xp: 77 } } }));
   K.load(); eq(Object.keys(K.S.courses.go.done).length, 0, 'old-format lessons are dropped'); eq(K.S.xp, 77, 'XP survives the move to the new courses'); eq(K.needsPlacement('go'), true, 'an old course asks where to start');
+  /* 1.4.0 and 1.4.1 filed finished lessons under a bad key: the lesson the learner was on is given back, once */
+  store['kodo.save.v1'] = JSON.stringify(Object.assign(K.freshSave(), { xp: 60, courses: { csharp: { done: { false: 2 }, part: {}, legend: {}, chests: {}, xp: 60, placed: 1, epoch: 0 }, go: { done: { '0:0': 1, false: 1 }, part: { '0:1': 1 }, legend: {}, chests: {}, xp: 20, placed: 1, epoch: 0 } } }));
+  K.load(); eq(K.recoverLost(), 2, 'both stuck courses are found');
+  eq(JSON.stringify(K.S.courses.csharp.done), '{"0:0":1}', 'a stuck first lesson is marked done'); eq(K.position('csharp').l, 1, 'and the course moves on');
+  eq(JSON.stringify(K.S.courses.go.done), '{"0:0":1,"0:1":1}', 'a stuck later lesson is marked done'); eq(K.S.courses.go.part['0:1'], undefined, 'with its parts cleared');
+  eq(K.recoverLost(), 0, 'nothing is given twice');
+  const stale = JSON.parse(JSON.stringify(K.S)); stale.courses.csharp = { done: { false: 5 }, part: {}, legend: {}, chests: {}, xp: 60, placed: 1, epoch: 0 };
+  K.S = K.mergeSaves(K.S, stale); store['kodo.save.v1'] = JSON.stringify(K.S); K.load();
+  eq(K.recoverLost(), 0, 'a copy from a computer still on the old version does not give another lesson'); eq(JSON.stringify(K.S.courses.csharp.done), '{"0:0":1}', 'and its bad key is dropped');
+}
+/* two files must not give K the same name: the later one silently replaces the earlier (K.rivals is replaced on purpose) */
+{
+  const owner = {};
+  fs.readdirSync(path.join(src, 'js')).forEach((f) => {
+    new Set((fs.readFileSync(path.join(src, 'js', f), 'utf8').match(/^\s*K\.([A-Za-z_]\w*)\s*=[^=]/gm) || []).map((m) => m.trim().split(/\s*=/)[0])).forEach((n) => {
+      if (owner[n] && n !== 'K.rivals') err(n + ' is defined in both ' + owner[n] + ' and ' + f); owner[n] = f;
+    });
+  });
 }
 
 if (errors.length) {

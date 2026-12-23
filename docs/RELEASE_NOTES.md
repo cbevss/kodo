@@ -1,3 +1,11 @@
+## Kodo 1.4.2
+
+- **Fixed: finishing a lesson did not move you on.** Since 1.4.0 a finished lesson was saved in the wrong place, so
+  the map kept you on the same lesson however many times you completed it. Lessons are saved properly again, on
+  the desktop app and on the web.
+- The lesson you were stuck on is marked done the first time you open this version. XP you earned was always kept.
+- Lessons made legendary in 1.4.0 or 1.4.1 lost their gold mark and need doing again.
+
 ## Kodo 1.4.1
 
 - **Christmas look.** From 1 December to 5 January Kodo wears a Santa hat, the colours turn red and green, and

@@ -45,6 +45,9 @@
   const tidy = (S) => {
     for (const id of Object.keys(S.courses || {})) {
       const c = S.courses[id]; if (!c || typeof c !== 'object') { delete S.courses[id]; continue; }
+      /* 1.4.0 and 1.4.1 filed every finished lesson under one bad key, so the course never moved on. Note it once, so
+         K.recoverLost can give back the lesson the learner was on. */
+      if (c.done && typeof c.done === 'object' && !c.fix) { if (['false', 'true', 'undefined'].some((k) => c.done[k] > 0)) c.lost = 1; c.fix = 1; }
       for (const m of ['done', 'legend', 'chests', 'part']) {
         if (!c[m] || typeof c[m] !== 'object') c[m] = {};
         for (const k of Object.keys(c[m])) if (m === 'chests' ? !/^u\d+$/.test(k) : !/^\d+:\d+$/.test(k)) delete c[m][k];
@@ -110,7 +113,8 @@
       const x = a.courses[id] || {}; const y = b.courses[id] || {};
       /* resetting one course starts a new epoch for that course: the newest reset wins for it */
       if (num(x.epoch) !== num(y.epoch)) { out.courses[id] = copy(num(x.epoch) > num(y.epoch) ? x : y); continue; }
-      out.courses[id] = { done: maxMap(x.done, y.done), part: maxMap(x.part, y.part), legend: maxMap(x.legend, y.legend), chests: maxMap(x.chests, y.chests), xp: Math.max(num(x.xp), num(y.xp)), placed: x.placed || y.placed ? 1 : 0, epoch: num(x.epoch) };
+      out.courses[id] = { done: maxMap(x.done, y.done), part: maxMap(x.part, y.part), legend: maxMap(x.legend, y.legend), chests: maxMap(x.chests, y.chests), xp: Math.max(num(x.xp), num(y.xp)), placed: x.placed || y.placed ? 1 : 0, epoch: num(x.epoch), fix: x.fix || y.fix ? 1 : 0 };
+      if (x.lost || y.lost) out.courses[id].lost = 1;
     }
     out.badges = {};
     for (const src of [b.badges, a.badges]) for (const k of Object.keys(src || {})) if (!out.badges[k] || later(out.badges[k], src[k])) out.badges[k] = src[k];
