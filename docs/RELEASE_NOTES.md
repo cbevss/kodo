@@ -1,3 +1,15 @@
+## Kodo 1.4.3
+
+- **New sounds.** Every sound is rebuilt as a soft chime or knock. Right answers climb in pitch as your run
+  grows, and there are new sounds for starting a lesson, moving on, teaching cards, picking code pieces,
+  finishing a part, a flawless lesson and your streak.
+- **Kodo reacts as you learn.** Kodo hops when you are right and shakes its head when you are not, pops up
+  with a word at 3, 5 and 10 in a row, after a miss and before the last question, and dances on the finish
+  screen while your XP counts up. Animations off in Settings stops all of it.
+- **The web app behaves like an app on phones.** Pinch and double-tap zoom are off, the page no longer bounces
+  past its edges, and phones that support it give a short buzz on each answer. The sound switch turns the buzz
+  off too.
+
 ## Kodo 1.4.2
 
 - **Fixed: finishing a lesson did not move you on.** Since 1.4.0 a finished lesson was saved in the wrong place, so

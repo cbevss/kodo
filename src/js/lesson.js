@@ -3,6 +3,23 @@
 (function (K) {
   const PRAISE = ['Nice!', 'Correct!', 'Nailed it!', 'Great work!', 'Exactly right!', 'You got it!', 'Clean code!', 'Compiles in my head!'];
   const OOPS = ['Not quite.', 'Almost!', 'Good try.', 'So close.'];
+  /* what Kodo says when it pops up over the answer panel */
+  const SAYS = {
+    3: ['Three in a row!', 'You are warming up.', 'That is three. Keep going.'], 5: ['Five in a row!', 'You are on a roll.', 'Five straight. Lovely.'],
+    10: ['Ten in a row. Unstoppable.', 'Ten! I am taking notes.'], more: ['Still going!', 'You have not missed in ages.'],
+    back: ['Back on track.', 'There it is.', 'See? You had it.'], slow: ['No rush. Read it once more.', 'Tricky one. Take your time.'], last: ['Last one!', 'One more and you are done.']
+  };
+  /* decides whether this answer earns a word from Kodo */
+  const cheerFor = (ok) => {
+    const m = L.o.mode; if (m === 'speed' || m === 'place') return null;
+    if (!ok) { L.missRun = (L.missRun || 0) + 1; return L.missRun === 2 ? { mood: 'think', text: K.pick(SAYS.slow) } : null; }
+    const missed = L.missRun > 0; L.missRun = 0; const c = L.combo;
+    if (c === 3 || c === 5 || c === 10) return { mood: c === 3 ? 'happy' : 'wow', text: K.pick(SAYS[c]), big: true };
+    if (c > 10 && c % 5 === 0) return { mood: 'wow', text: K.pick(SAYS.more), big: true };
+    if (missed) return { mood: 'wink', text: K.pick(SAYS.back) };
+    if (L.i === L.queue.length - 2 && L.queue.length > 4 && !L.requeue) return { mood: 'happy', text: K.pick(SAYS.last) };
+    return null;
+  };
   let L = null; let timer = null;
   const el = () => document.getElementById('lesson');
 
@@ -25,7 +42,7 @@
       marks: [], cards: 0, seen: [], wrongBy: {}
     };
     el().hidden = false; document.body.classList.add('in-lesson');
-    prepare(); render();
+    prepare(); render(); K.sfx('start');
     if (opts.mode === 'speed') {
       clearInterval(timer);
       timer = setInterval(() => {
@@ -138,7 +155,7 @@
 
   function footer() {
     const e = cur();
-    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="muted">Read this, then carry on. Questions about it come next.</span><span class="grow"></span><button class="btn primary" id="l-next" data-act="l-next">Continue</button></div></div>';
+    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="fb-face">' + K.mascot('think', 44, undefined, 'nod') + '</span><span class="muted">Read this, then carry on. Questions about it come next.</span><span class="grow"></span><button class="btn primary" id="l-next" data-act="l-next">Continue</button></div></div>';
     if (L.phase === 'answer') {
       const skip = e.type === 'match' ? '' : '<button class="btn ghost" data-act="l-skip">Skip</button>';
       return '<div class="l-foot"><div class="l-foot-in">' + skip + '<span class="grow"></span>' +
@@ -155,8 +172,10 @@
       detail += '<div class="fb-ans"><span>Correct answer</span><code class="mono pre">' + K.h(ans) + '</code></div>';
     }
     if (e.why) detail += '<div class="fb-why">' + K.h(e.why) + '</div>';
+    const ch = L.cheer;
     return '<div class="l-foot ' + (ok ? 'good' : 'bad') + '"><div class="l-foot-in">' +
-      '<div class="fb-face">' + K.mascot(ok ? 'happy' : 'sad', 54) + '</div>' +
+      (ch ? '<div class="peek" aria-live="polite"><p class="peek-say">' + K.h(ch.text) + '</p><div class="peek-fox">' + K.mascot(ch.mood, 84) + '</div></div>' : '') +
+      '<div class="fb-face">' + K.mascot(ok ? (L.combo >= 5 ? 'wow' : 'happy') : 'sad', 54, undefined, ok ? 'hop' : 'shakeno') + '</div>' +
       '<div class="fb-text"><b>' + K.h(L.last.msg) + (ok && L.combo >= 3 ? ' <em>' + L.combo + ' in a row</em>' : '') + '</b>' + detail + '</div>' +
       '<span class="grow"></span><button class="btn ' + (ok ? 'success' : 'danger') + '" id="l-next" data-act="l-next">Continue</button></div></div>';
   }
@@ -186,7 +205,7 @@
       '<div class="l-id">' + (n ? '<b class="l-no">' + n + '</b>' : '') + '<div><h1>' + K.h(title) + '</h1><p>' + sub + '</p></div></div>' +
       (o.mode === 'speed' ? '' : '<div class="l-steps"><div class="l-steps-h"><span>Control card</span><span>' + Math.min(L.i + 1, L.queue.length) + ' of ' + L.queue.length + '</span></div>' + punchCard() + '</div>') +
       '<div class="l-state">' + heartsHtml() + (L.combo >= 3 ? '<b class="l-combo">' + L.combo + ' in a row</b>' : '') + '</div>' +
-      '<div class="l-help">' + K.mascot(L.phase === 'card' ? 'think' : 'idle', 64) + '<div><p>' + tip + '</p>' + (L.seen.length && L.phase !== 'card' ? '<button class="link" data-act="l-recap">Show the cards again</button>' : '') + '</div></div></aside>' +
+      '<div class="l-help">' + K.mascot(L.phase === 'card' ? 'think' : L.phase === 'feedback' ? (L.last.ok ? (L.combo >= 5 ? 'wow' : 'happy') : 'sad') : L.combo >= 3 ? 'happy' : 'idle', 64, undefined, L.phase === 'card' ? 'nod' : L.phase === 'feedback' ? (L.last.ok ? 'hop' : 'shakeno') : 'bob') + '<div><p>' + tip + '</p>' + (L.seen.length && L.phase !== 'card' ? '<button class="link" data-act="l-recap">Show the cards again</button>' : '') + '</div></div></aside>' +
       '<div class="l-main"><div class="l-body"><div class="l-card' + (e.type === 'card' ? ' is-card' : '') + '">' + body() + '</div></div>' + footer() + '</div>';
     const t = document.getElementById('type-in');
     if (t && L.phase === 'answer') { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
@@ -201,7 +220,8 @@
       K.S.stats.bestCombo = Math.max(K.S.stats.bestCombo, L.combo);
       if (L.o.mode === 'mistakes') { K.S.mistakes = K.S.mistakes.filter((m) => m.id !== e.id); K.S.stats.fixed = (K.S.stats.fixed || 0) + 1; }
       L.last = { ok: true, msg: K.pick(PRAISE) };
-      K.sfx('correct');
+      L.cheer = cheerFor(true);
+      K.sfx('correct', L.combo); if (L.cheer && L.cheer.big) K.sfx('combo'); K.buzz(12);
     } else {
       L.mistakes++; L.combo = 0; K.S.stats.wrong++;
       if (L.o.mode === 'place') L.wrongBy[e.sec] = (L.wrongBy[e.sec] || 0) + 1;
@@ -213,7 +233,8 @@
       if (usesLives(L.o.mode)) L.lives--;
       if (L.o.mode === 'speed' || L.o.mode === 'mistakes' || L.o.mode === 'place') L.done++; else L.requeue = true;
       L.last = { ok: false, msg: skipped ? 'Skipped.' : K.pick(OOPS) };
-      K.sfx('wrong');
+      L.cheer = skipped ? null : cheerFor(false);
+      K.sfx('wrong'); K.buzz([30, 40, 30]);
     }
     K.save(true); render();
   }
@@ -231,13 +252,13 @@
   function next() {
     if (!L || (L.phase !== 'feedback' && L.phase !== 'card')) return;
     const e = cur();
-    if (L.phase === 'card') { L.marks[L.i] = 'read'; L.cards++; L.done++; L.seen.push(e); L.i++; if (L.i >= L.queue.length) { finish(); return; } prepare(); render(); return; }
+    if (L.phase === 'card') { L.marks[L.i] = 'read'; L.cards++; L.done++; L.seen.push(e); L.i++; if (L.i >= L.queue.length) { finish(); return; } prepare(); render(); K.sfx(cur().type === 'card' ? 'card' : 'next'); return; }
     if (usesHearts(L.o.mode) && K.S.hearts <= 0 && !L.last.ok) { fail('hearts'); return; }
     if (usesLives(L.o.mode) && L.lives <= 0) { fail('lives'); return; }
     if (L.requeue) { L.requeue = false; L.queue.push(Object.assign({}, e)); }
     L.i++;
     if (L.i >= L.queue.length || (L.o.mode === 'speed' && K.now() >= L.end)) { finish(); return; }
-    prepare(); render();
+    prepare(); render(); K.sfx(cur().type === 'card' ? 'card' : 'next');
   }
 
   function close() {
@@ -253,7 +274,7 @@
     const text = why === 'hearts' ? 'Hearts refill over time. You can also practise to earn one back, or refill with gems.'
       : jump ? 'Three mistakes ends a jump test. Work through the lessons or try again.' : 'Three mistakes ends a legendary run. Give it another go!';
     L.phase = 'failed';
-    el().innerHTML = '<div class="l-end">' + K.mascot('sad', 170) + '<h1>' + title + '</h1><p class="muted">' + text + '</p><div class="row center">' +
+    el().innerHTML = '<div class="l-end">' + K.mascot('sad', 170, undefined, 'droop') + '<h1>' + title + '</h1><p class="muted">' + text + '</p><div class="row center">' +
       (why === 'hearts' ? '<button class="btn primary" data-act="l-refill">' + K.icon('gem') + ' Refill for ' + K.PRICES.refill + '</button>' : '') +
       '<button class="btn" id="l-next" data-act="l-close">' + (legend || jump ? 'Back to path' : 'End lesson') + '</button></div></div>';
   }
@@ -296,7 +317,7 @@
     const had = Object.assign({}, S.badges);
     const newAch = K.checkAch();
     const newBadges = K.allBadges().filter((b) => S.badges[b.id] && !had[b.id]);
-    K.save(true); K.sfx('done');
+    K.save(true); K.sfx(o.mode === 'lesson' && partial ? 'part' : perfect && answered > 0 ? 'perfect' : 'done'); K.buzz([20, 60, 20, 60, 40]);
 
     const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : partial ? 'Part ' + (o.part + 1) + ' of ' + parts + ' done' : perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
     /* the finished control: its circle draws itself around Kodo, numbered as on the course */
@@ -317,11 +338,27 @@
     }
 
     L.phase = 'done'; L.after = { streakUp: streakUp };
-    el().innerHTML = '<div class="l-end"><div class="endmark">' + K.mascot('cheer', 150) + ctl + '</div><h1>' + titles[o.mode] + '</h1>' +
-      '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.icon('bolt') + xp + '</b></div>' +
+    el().innerHTML = '<div class="l-end"><div class="endmark">' + flags(perfect ? 22 : 14) + K.mascot(perfect ? 'wow' : 'cheer', 150, undefined, 'party') + ctl + '</div><h1>' + titles[o.mode] + '</h1>' +
+      '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.icon('bolt') + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
       '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.icon('target') + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
       '<div class="tile blue"><span>Time</span><b>' + K.icon('clock') + K.dur(ms) + '</b></div></div>' + extra +
       '<div class="row center"><button class="btn primary big" id="l-next" data-act="l-after">Continue</button></div></div>';
+    countUp();
+  }
+
+  /* a burst of little course flags behind Kodo; placed by a fixed pattern so it looks the same every time */
+  const FLAG_COLORS = ['var(--pri)', 'var(--gold)', 'var(--good)', 'var(--blue)', 'var(--bad)'];
+  function flags(n) {
+    let h = '<div class="flags" aria-hidden="true">';
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (i % 2) * 0.3; const r = 120 + (i * 37) % 70; h += '<i style="--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r - 30) + 'px;--r:' + ((i * 97) % 360) + 'deg;--d:' + (i % 5) * 40 + 'ms;--c:' + FLAG_COLORS[i % FLAG_COLORS.length] + '"></i>'; }
+    return h + '</div>';
+  }
+  /* the XP on the end screen counts up from zero */
+  function countUp() {
+    const n = el().querySelector('.num'); if (!n || document.documentElement.classList.contains('no-motion') || !window.requestAnimationFrame) return;
+    const to = Number(n.dataset.n) || 0; const t0 = K.now(); n.textContent = '0';
+    const step = () => { if (!n.isConnected) return; const p = Math.min(1, (K.now() - t0 - 250) / 650); n.textContent = String(Math.round(to * Math.max(0, p) * (2 - Math.max(0, p)))); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   }
 
   function streakScreen() {
@@ -330,7 +367,8 @@
       const day = K.addDays(week, i); const on = (S.dayXp[day] || 0) > 0;
       dots += '<div class="wd' + (on ? ' on' : '') + (day === K.today() ? ' today' : '') + '"><span>' + d + '</span><i>' + (on ? K.icon('check') : '') + '</i></div>';
     });
-    el().innerHTML = '<div class="l-end"><h1>' + S.streak + ' day streak</h1>' +
+    K.sfx('streak');
+    el().innerHTML = '<div class="l-end">' + K.mascot('wow', 120, undefined, 'party') + '<h1>' + S.streak + ' day streak</h1>' +
       '<p class="muted">' + (S.streak === 1 ? 'One day punched. Come back tomorrow for the next.' : 'Today is punched. Practise again tomorrow to keep the streak going.') + '</p>' +
       '<div class="weekdots">' + dots + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
   }
@@ -358,8 +396,8 @@
     const b = t.closest('[data-opt],[data-pick],[data-unpick],[data-m]');
     if (!b || b.disabled) return;
     if (b.dataset.opt !== undefined) { L.sel = Number(b.dataset.opt); K.sfx('tap'); render(); }
-    else if (b.dataset.pick !== undefined) { v.picked.push(Number(b.dataset.pick)); K.sfx('tap'); render(); }
-    else if (b.dataset.unpick !== undefined) { v.picked = v.picked.filter((id) => id !== Number(b.dataset.unpick)); K.sfx('tap'); render(); }
+    else if (b.dataset.pick !== undefined) { v.picked.push(Number(b.dataset.pick)); K.sfx('pick'); render(); }
+    else if (b.dataset.unpick !== undefined) { v.picked = v.picked.filter((id) => id !== Number(b.dataset.unpick)); K.sfx('unpick'); render(); }
     else if (b.dataset.m !== undefined) {
       const side = b.dataset.m[0]; const idx = Number(b.dataset.m.slice(1));
       if (side === 'L') v.pickL = idx; else v.pickR = idx;

@@ -37,6 +37,8 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* an app, not a page: no double-tap or pinch zoom, no rubber-band scroll, no text resizing when a phone is turned */
+html { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.45; overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; font-variant-numeric: tabular-nums; accent-color: var(--pri-btn); caret-color: var(--pri); }
 ::selection { background: var(--pri-btn); color: #fff; }
 h1 { font-family: var(--cond); font-size: 38px; line-height: 1.05; margin: 0 0 6px; font-weight: 700; letter-spacing: .005em; text-wrap: balance; }
@@ -296,6 +298,33 @@ h2 + .card:has(+ :not(.card)), h2 + .card:last-child { border-radius: 0; }
 /* mascot + motion */
 .kodo { flex: none; overflow: visible; } .kodo.bob .k-body { animation: bob 3.2s ease-in-out infinite; transform-origin: 100px 170px; } .kodo.bounce .k-body { animation: none; }
 .kodo .k-eyes { animation: blink 4.5s infinite; transform-origin: 100px 102px; }
+/* Kodo reacts: ears twitch now and then, a hop for a right answer, a slow shake for a wrong one, a nod while reading */
+.kodo .k-ear-l { transform-origin: 62px 74px; animation: ear-l 6.5s ease-in-out infinite; } .kodo .k-ear-r { transform-origin: 138px 74px; animation: ear-r 6.5s ease-in-out infinite; }
+.kodo .k-body { transform-origin: 100px 170px; }
+.kodo.hop .k-body { animation: hop .62s cubic-bezier(.3, 1.3, .5, 1) both; } .kodo.shakeno .k-body { animation: shakeno .7s ease-in-out both; }
+.kodo.nod .k-body { animation: nod 3.4s ease-in-out infinite; } .kodo.droop .k-body { animation: droop 2.8s ease-in-out infinite; }
+.kodo.party .k-body { animation: party 1.1s ease-in-out infinite; } .kodo .k-paw-l { transform-origin: 16px 150px; animation: wave-l .55s ease-in-out infinite alternate; } .kodo .k-paw-r { transform-origin: 184px 150px; animation: wave-r .55s ease-in-out infinite alternate; }
+@keyframes ear-l { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(-9deg); } 92% { transform: rotate(3deg); } 95% { transform: rotate(-5deg); } }
+@keyframes ear-r { 0%, 42%, 54%, 100% { transform: rotate(0); } 45% { transform: rotate(9deg); } 48% { transform: rotate(-3deg); } 51% { transform: rotate(5deg); } }
+@keyframes hop { 0% { transform: translateY(0) scale(1, 1); } 18% { transform: translateY(2px) scale(1.08, .9); } 48% { transform: translateY(-13px) scale(.95, 1.07); } 72% { transform: translateY(0) scale(1.06, .93); } 100% { transform: translateY(0) scale(1, 1); } }
+@keyframes shakeno { 0%, 100% { transform: translateY(0) rotate(0); } 15% { transform: rotate(-8deg); } 35% { transform: rotate(7deg); } 55% { transform: rotate(-5deg); } 75% { transform: translateY(2px) rotate(3deg); } }
+@keyframes nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-4deg); } 60% { transform: rotate(3deg) translateY(1px); } }
+@keyframes droop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(4px) rotate(-3deg); } }
+@keyframes party { 0%, 100% { transform: translateY(0) rotate(-4deg) scale(1, 1); } 25% { transform: translateY(-10px) rotate(0) scale(.97, 1.04); } 50% { transform: translateY(0) rotate(4deg) scale(1.03, .97); } 75% { transform: translateY(-10px) rotate(0) scale(.97, 1.04); } }
+@keyframes wave-l { from { transform: translateY(0) rotate(0); } to { transform: translateY(-16px) rotate(-14deg); } } @keyframes wave-r { from { transform: translateY(-16px) rotate(14deg); } to { transform: translateY(0) rotate(0); } }
+/* Kodo pops up from behind the answer panel with a word of its own */
+.l-foot-in { position: relative; }
+.peek { position: absolute; right: 12px; bottom: 100%; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; overflow: hidden; padding: 8px 0 0 8px; z-index: 3; }
+.peek-fox { height: 58px; animation: peek-up .5s cubic-bezier(.3, 1.4, .5, 1) both; } .peek-fox .kodo { display: block; }
+.peek-say { margin: 0 0 14px; padding: 6px 11px; background: var(--panel); border: 1px solid var(--text); color: var(--text); font-weight: 600; font-size: 15px; line-height: 1.25; max-width: 210px; animation: peek-say .3s .18s var(--ease) both; }
+@keyframes peek-up { from { transform: translateY(100%); } } @keyframes peek-say { from { opacity: 0; transform: translateX(8px); } }
+/* the end of a lesson: flags burst out from behind Kodo */
+.flags { position: absolute; left: 50%; top: 50%; width: 0; height: 0; } .flags i { position: absolute; left: -5px; top: -4px; width: 10px; height: 8px; background: var(--c); opacity: 0; animation: flag 1.5s var(--d) cubic-bezier(.15, .7, .3, 1) both; }
+@keyframes flag { 0% { transform: translate(0, 0) rotate(0) scale(.4); opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--x), calc(var(--y) + 46px)) rotate(var(--r)) scale(1); opacity: 0; } }
+.endmark .kodo { position: relative; } .tile b .num { font-style: normal; }
+/* an answer that has been checked settles into place; a punched box pops */
+.opt.good, .bugline.good, .slot.good { animation: settle .32s var(--ease); } @keyframes settle { 40% { transform: scale(1.025); } }
+.btn:active:not(:disabled), .opt:active:not(:disabled), .chip:active:not(:disabled) { transform: translateY(1px) scale(.985); }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 @keyframes beacon { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pri-btn) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--pri-btn) 0%, transparent); } }

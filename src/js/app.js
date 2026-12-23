@@ -298,7 +298,17 @@
   };
 
   /* ---------- boot ---------- */
+  /* iOS ignores the viewport's "no zoom", so pinches and double taps are turned away here as well */
+  const noZoom = () => {
+    const stop = (ev) => { ev.preventDefault(); };
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, stop, { passive: false }));
+    document.addEventListener('touchmove', (ev) => { if (ev.touches && ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
+    let last = 0;
+    document.addEventListener('touchend', (ev) => { const t = Date.now(); if (t - last < 320 && !(ev.target.closest && ev.target.closest('input, textarea'))) ev.preventDefault(); last = t; }, { passive: false });
+  };
+
   K.boot = () => {
+    noZoom();
     K.load(); if (K.recoverLost()) K.save(true, true); if (K.cloud) K.cloud.start(); K.tickHearts(); K.checkStreak();
     if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
     K.save(); K.render();

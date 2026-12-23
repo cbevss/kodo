@@ -7,6 +7,8 @@
     cheer: '<g fill="none" stroke="#2b2140" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M64 96l18 7-18 7"/><path d="M136 96l-18 7 18 7"/></g>',
     sad: '<g><circle cx="74" cy="106" r="10" fill="#2b2140"/><circle cx="126" cy="106" r="10" fill="#2b2140"/><circle cx="77" cy="103" r="3" fill="#fff"/><circle cx="129" cy="103" r="3" fill="#fff"/><path d="M60 92l24-7M140 92l-24-7" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/><path d="M68 120q-5 9 0 13 5-4 0-13z" fill="#4cc2ff"/></g>',
     think: '<g><circle cx="74" cy="102" r="11" fill="#2b2140"/><circle cx="126" cy="102" r="11" fill="#2b2140"/><circle cx="79" cy="97" r="3.6" fill="#fff"/><circle cx="131" cy="97" r="3.6" fill="#fff"/><path d="M112 84l28-8" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/></g>',
+    wow: '<g class="k-eyes"><circle cx="74" cy="101" r="13" fill="#2b2140"/><circle cx="126" cy="101" r="13" fill="#2b2140"/><circle cx="79" cy="96" r="4.6" fill="#fff"/><circle cx="131" cy="96" r="4.6" fill="#fff"/><circle cx="69" cy="106" r="2.2" fill="#fff"/><circle cx="121" cy="106" r="2.2" fill="#fff"/></g>',
+    wink: '<g><circle cx="74" cy="102" r="11" fill="#2b2140"/><circle cx="78" cy="98" r="3.6" fill="#fff"/><path d="M115 105q11-15 22 0" fill="none" stroke="#2b2140" stroke-width="6" stroke-linecap="round"/></g>',
     sleep: '<g fill="none" stroke="#2b2140" stroke-width="6" stroke-linecap="round"><path d="M63 102q11 10 22 0"/><path d="M115 102q11 10 22 0"/></g><text x="150" y="60" font-size="26" font-weight="800" fill="#b78bff" font-family="sans-serif">z</text><text x="166" y="42" font-size="18" font-weight="800" fill="#b78bff" font-family="sans-serif">z</text>'
   };
   const MOUTH = {
@@ -17,6 +19,10 @@
     think: '<path d="M92 140h18" fill="none" stroke="#2b2140" stroke-width="5" stroke-linecap="round"/>',
     sleep: '<ellipse cx="100" cy="140" rx="6" ry="5" fill="#2b2140"/>'
   };
+  MOUTH.wow = MOUTH.cheer; MOUTH.wink = MOUTH.happy;
+  /* two paws, raised when Kodo is pleased */
+  const PAWS = '<g class="k-paws"><g class="k-paw k-paw-l"><ellipse cx="16" cy="132" rx="15" ry="18" fill="#ff8a3d" stroke="#e86f1f" stroke-width="3"/><path d="M10 120v8M17 118v9M24 121v7" stroke="#e86f1f" stroke-width="3" stroke-linecap="round"/></g>' +
+    '<g class="k-paw k-paw-r"><ellipse cx="184" cy="132" rx="15" ry="18" fill="#ff8a3d" stroke="#e86f1f" stroke-width="3"/><path d="M176 121v7M183 118v9M190 120v8" stroke="#e86f1f" stroke-width="3" stroke-linecap="round"/></g></g>';
   const HATS = {
     none: '',
     /* worn by everyone while the Christmas look is on */
@@ -36,8 +42,8 @@
     const hat = festive ? HATS.santa : HATS[outfit !== undefined ? outfit : (K.S ? K.S.outfit : 'none')] || '';
     return '<svg class="kodo kodo-' + m + ' ' + (cls || '') + '" width="' + (size || 120) + '" height="' + (size || 120) + '" viewBox="-10 -30 220 210" role="img" aria-label="Kodo the fox">' +
       '<g class="k-body">' +
-      '<path d="M34 76L44 12l46 38z" fill="#ff8a3d"/><path d="M166 76l-10-64-46 38z" fill="#ff8a3d"/>' +
-      '<path d="M46 62l4-30 22 20z" fill="#2b2140"/><path d="M154 62l-4-30-22 20z" fill="#2b2140"/>' +
+      '<g class="k-ear k-ear-l"><path d="M34 76L44 12l46 38z" fill="#ff8a3d"/><path d="M46 62l4-30 22 20z" fill="#2b2140"/></g>' +
+      '<g class="k-ear k-ear-r"><path d="M166 76l-10-64-46 38z" fill="#ff8a3d"/><path d="M154 62l-4-30-22 20z" fill="#2b2140"/></g>' +
       '<ellipse cx="100" cy="106" rx="74" ry="62" fill="#ff8a3d"/>' +
       '<path d="M26 108q10 60 74 60t74-60q-22 12-40 6-18-8-34 14-16-22-34-14-18 6-40-6z" fill="#fff4e6"/>' +
       '<path d="M86 66l-9 8 9 8M114 66l9 8-9 8M104 62l-8 24" fill="none" stroke="#e86f1f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' +
@@ -45,7 +51,7 @@
       '<path d="M91 121q9-5 18 0-3 9-9 9t-9-9z" fill="#2b2140"/>' +
       MOUTH[m] +
       '<ellipse cx="52" cy="128" rx="10" ry="6" fill="#ffb3a1" opacity=".75"/><ellipse cx="148" cy="128" rx="10" ry="6" fill="#ffb3a1" opacity=".75"/>' +
-      hat +
+      hat + (m === 'cheer' || m === 'wow' ? PAWS : '') +
       '</g></svg>';
   };
 })(typeof window !== 'undefined' ? window.K : globalThis.K);
