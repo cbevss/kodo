@@ -19,7 +19,7 @@
     ui.modal('<h2>' + K.h(title) + '</h2><p class="muted">' + K.h(text) + '</p><div class="row end"><button class="btn" data-act="close-modal">' + K.h(no || 'Cancel') + '</button><button class="btn danger" data-act="confirm-yes">' + K.h(yes) + '</button></div>');
   };
   ui.noHearts = () => {
-    ui.modal('<div class="center">' + K.mascot('sad', 120) + '<h2>You are out of hearts</h2><p class="muted">Next heart in about ' + Math.ceil(K.nextHeartMs() / 60000) + ' minutes. Practice is free and earns one back.</p><div class="stack">' +
+    ui.modal('<div class="center">' + K.fox('sad', 170, undefined, 'droop') + '<h2>You are out of hearts</h2><p class="muted">Next heart in about ' + Math.ceil(K.nextHeartMs() / 60000) + ' minutes. Practice is free and earns one back.</p><div class="stack">' +
       '<button class="btn primary" data-act="start" data-mode="practice">Practise to earn a heart</button>' +
       '<button class="btn" data-act="buy" data-what="refill">' + K.icon('gem') + ' Refill for ' + K.PRICES.refill + '</button>' +
       '<button class="btn ghost" data-act="close-modal">Not now</button></div></div>');
@@ -37,6 +37,18 @@
     barWas = color + symbol; Promise.resolve(host.titleBar(color, symbol)).catch(() => {});
   };
 
+  /* when a lesson moves the course on, Kodo hops along the trail from the old stone to the new one */
+  const foxAt = () => { const n = document.querySelector('.node.current'); const f = document.querySelector('.here'); if (!n || !f) return null; const r = f.getBoundingClientRect(); return { key: n.dataset.u + ':' + n.dataset.l, x: r.left, y: r.top + $('main').scrollTop }; };
+  const walk = (was) => {
+    const now = foxAt(); if (!was || !now || was.key === now.key) return;
+    const f = document.querySelector('.here'); const quiet = !K.moves();
+    document.querySelector('.node.current').scrollIntoView({ block: 'center', behavior: quiet ? 'auto' : 'smooth' });
+    if (quiet || Math.abs(was.y - now.y) > 900) return;
+    const dx = was.x - now.x; const dy = was.y - now.y; const N = 4; const steps = [];
+    for (let i = 0; i <= N * 2; i++) { const t = i / (N * 2); steps.push({ transform: 'translate(' + Math.round(dx * (1 - t)) + 'px,' + Math.round(dy * (1 - t) - (i % 2 ? 26 : 0)) + 'px)' }); }
+    f.animate(steps, { duration: 1500, delay: 250, fill: 'backwards', easing: 'linear' });
+  };
+
   K.render = () => {
     const S = K.S;
     document.documentElement.dataset.theme = S.settings.theme;
@@ -48,11 +60,12 @@
     if (K.inLesson()) return;
     if (!S.onboarded || !K.courses[S.course]) { $('app').className = 'app onboarding'; $('app').innerHTML = K.views.onboard(ob.step, ob.data); return; }
     K.tickHearts(); K.ensureQuests(); K.ensureLeague();
-    const main = $('main'); const keep = main ? main.scrollTop : 0; const prev = $('app').dataset.route;
+    const main = $('main'); const keep = main ? main.scrollTop : 0; const stood = foxAt(); const prev = $('app').dataset.route;
     $('app').className = 'app'; $('app').dataset.route = route;
     $('app').innerHTML = K.views.shell(route);
     if (prev === route) $('main').scrollTop = keep;
-    else if (route === 'learn') { const c = document.querySelector('.node.current'); if (c) c.scrollIntoView({ block: 'center' }); }
+    else { document.querySelector('.main-in').classList.add('enter'); if (route === 'learn') { const c = document.querySelector('.node.current'); if (c) c.scrollIntoView({ block: 'center' }); } }
+    if (prev === route && route === 'learn') walk(stood);
     const ver = $('ver'); if (ver && K.version) ver.textContent = 'v' + K.version;
     const last = S.league.last;
     if (last && !last.seen && !document.querySelector('.modal')) { last.seen = true; K.save(); ui.modal(K.views.leagueResult(last)); }
@@ -77,7 +90,7 @@
     start: (d) => { ui.closeModal(); K.startLesson({ course: K.S.course, unit: Number(d.u || 0), lesson: Number(d.l || 0), mode: d.mode }); },
     jump: (d) => {
       const u = Number(d.u);
-      ui.modal('<div class="center">' + K.mascot('think', 120) + '<h2>Jump to unit ' + (u + 1) + '?</h2><p class="muted">Pass a short test on the units you would skip. Three mistakes and the test ends. No hearts are used.</p><div class="row center"><button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="start" data-mode="jump" data-u="' + u + '">Start the test</button></div></div>');
+      ui.modal('<div class="center">' + K.fox('think', 170, undefined, 'nod') + '<h2>Jump to unit ' + (u + 1) + '?</h2><p class="muted">Pass a short test on the units you would skip. Three mistakes and the test ends. No hearts are used.</p><div class="row center"><button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="start" data-mode="jump" data-u="' + u + '">Start the test</button></div></div>');
     },
     chest: (d) => {
       const u = Number(d.u); const st = K.cs();
@@ -85,11 +98,19 @@
       if (!K.unitDone(K.S.course, u)) { ui.toast('Finish every lesson in this unit to open the chest.'); return; }
       const gems = 20 + Math.floor(Math.random() * 31);
       st.chests['u' + u] = 1; K.S.gems += gems; K.S.stats.chests++; K.checkAch(); K.save(true); K.sfx('chest');
-      ui.modal('<div class="center"><div class="chest-big">' + K.icon('chest') + '</div><h2>Unit complete!</h2><p>You found <b>' + gems + ' gems</b> in the chest.</p><button class="btn primary" data-act="close-modal">Collect</button></div>');
+      ui.modal('<div class="center"><div class="chest-big">' + K.art('chest', 150, 'shut') + K.art('chestOpen', 150, 'open') + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => '<span class="spill" style="--x:' + (i * 34 - 119) + 'px;--y:' + (-70 - (i * 47) % 60) + 'px;--d:' + (700 + i * 45) + 'ms">' + K.art('gem', 26) + '</span>').join('') + '</div><h2>Unit complete!</h2><p>You found <b>' + gems + ' gems</b> in the chest.</p><button class="btn primary" data-act="close-modal">Collect</button></div>');
       K.render();
     },
     'pick-course': (d) => { if (!K.courses[d.id]) return; K.S.course = d.id; K.cs(d.id); K.save(true); go('learn'); },
-    sec: (d) => { K.views.sec = { cid: K.S.course, i: Number(d.i) }; K.render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; },
+    /* tap Kodo and Kodo answers */
+    poke: (d, ev) => {
+      const b = ev.target.closest('.fox-btn'); if (!b) return; const old = b.querySelector('.kodo'); const h = Number(old.getAttribute('height')) || 120;
+      const r = K.pick([['wow', 'hop', 'Hee hee!'], ['wink', 'shakeno', 'That tickles!'], ['cheer', 'party', 'Let us go!'], ['happy', 'hop', 'Hello, ' + (K.S.name || 'friend') + '!']]);
+      b.innerHTML = K.fox(r[0], h, undefined, r[1]); K.sfx('pick'); K.buzz(10);
+      const say = b.parentNode.querySelector('.say'); if (say) say.textContent = r[2];
+    },
+    sections: () => ui.modal(K.views.sections(), 'wide'),
+    sec: (d) => { ui.closeModal(); K.views.sec = { cid: K.S.course, i: Number(d.i) }; K.render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; },
     place: (d) => {
       const s = Number(d.s); const cid = K.S.course;
       if (!s) { K.place(cid, 0); K.save(true); K.views.sec = null; K.render(); return; }

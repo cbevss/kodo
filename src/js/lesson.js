@@ -1,8 +1,10 @@
 'use strict';
 /* The lesson player: renders exercises, checks answers, awards XP. */
 (function (K) {
+  const V = { week: () => K.views.week() };
   const PRAISE = ['Nice!', 'Correct!', 'Nailed it!', 'Great work!', 'Exactly right!', 'You got it!', 'Clean code!', 'Compiles in my head!'];
   const OOPS = ['Not quite.', 'Almost!', 'Good try.', 'So close.'];
+  const FLAG_COLORS = ['#ff8a1f', '#ffc928', '#2fc46b', '#35b6f5', '#ff5c7f'];
   /* what Kodo says when it pops up over the answer panel */
   const SAYS = {
     3: ['Three in a row!', 'You are warming up.', 'That is three. Keep going.'], 5: ['Five in a row!', 'You are on a roll.', 'Five straight. Lovely.'],
@@ -42,7 +44,7 @@
       marks: [], cards: 0, seen: [], wrongBy: {}
     };
     el().hidden = false; document.body.classList.add('in-lesson');
-    prepare(); render(); K.sfx('start');
+    prepare(); render(); openUp(); K.sfx('start');
     if (opts.mode === 'speed') {
       clearInterval(timer);
       timer = setInterval(() => {
@@ -53,6 +55,23 @@
   };
 
   const cur = () => L.queue[L.i];
+
+  /* the lesson opens as a circle growing out of the spot that was tapped */
+  const tap = { x: null, y: null };
+  document.addEventListener('pointerdown', (ev) => { tap.x = ev.clientX; tap.y = ev.clientY; }, true);
+  function openUp() {
+    if (!K.moves() || !el().animate) return;
+    const at = (tap.x === null ? '50%' : tap.x + 'px') + ' ' + (tap.y === null ? '60%' : tap.y + 'px');
+    el().animate([{ clipPath: 'circle(0px at ' + at + ')' }, { clipPath: 'circle(150vmax at ' + at + ')' }], { duration: 650, easing: 'cubic-bezier(.5, 0, .2, 1)' });
+  }
+  /* a code piece flies between the bank and the tray: drawn from where it was to where it is now */
+  function fly(sel, from) {
+    const t = el().querySelector(sel); if (!t || !from || !K.moves() || !t.animate) return;
+    const to = t.getBoundingClientRect();
+    t.animate([{ transform: 'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scale(1.08)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3, 1.3, .5, 1)' });
+  }
+  const sectionNow = () => { const o = L.o; const c = K.courses[o.course]; return c && (o.mode === 'lesson' || o.mode === 'legend' || o.mode === 'jump') ? K.sectionOf(o.course, o.unit) : c ? K.sectionOf(o.course, Math.min(K.position(o.course).u, c.units.length - 1)) : 0; };
+  const scene = () => { const w = K.world(sectionNow()); return '<div class="l-scene' + (w.ink === '#ffffff' ? ' night' : '') + '" style="' + K.worldVars(sectionNow()) + '" aria-hidden="true">' + [1, 2].map((n) => '<svg class="air a' + n + '" viewBox="-50 -50 100 56"><use href="#t-' + w.air + '"/></svg>').join('') + K.hills(sectionNow(), 220) + '</div>'; };
 
   function prepare() {
     const e = cur(); L.sel = null; L.phase = e.type === 'card' ? 'card' : 'answer';
@@ -81,12 +100,12 @@
 
   const heartsHtml = () => {
     const m = L.o.mode;
-    if (usesHearts(m)) return '<div class="l-hearts">' + K.icon('heart') + '<b>' + K.S.hearts + '</b></div>';
-    if (m === 'lesson') return '<div class="l-hearts" title="Unlimited hearts">' + K.icon('heart') + '<b>&infin;</b></div>';
-    if (usesLives(m)) return '<div class="l-hearts gold">' + K.icon('heart') + '<b>' + L.lives + '</b></div>';
-    if (m === 'speed') return '<div class="l-hearts time">' + K.icon('clock') + '<b id="l-time">' + K.dur(L.end - K.now()) + '</b></div>';
-    if (m === 'place') return '<div class="l-hearts free">' + K.icon('arrow') + '<b>Placement</b></div>';
-    return '<div class="l-hearts free">' + K.icon('dumbbell') + '<b>Practice</b></div>';
+    if (usesHearts(m)) return '<div class="l-hearts">' + K.art('heart', 30) + '<b>' + K.S.hearts + '</b></div>';
+    if (m === 'lesson') return '<div class="l-hearts" title="Unlimited hearts">' + K.art('heart', 30) + '<b>&infin;</b></div>';
+    if (usesLives(m)) return '<div class="l-hearts gold">' + K.art('heart', 30) + '<b>' + L.lives + '</b></div>';
+    if (m === 'speed') return '<div class="l-hearts time">' + K.art('clock', 30) + '<b id="l-time">' + K.dur(L.end - K.now()) + '</b></div>';
+    if (m === 'place') return '<div class="l-hearts free">' + K.art('map', 30) + '<b>Placement</b></div>';
+    return '<div class="l-hearts free">' + K.art('dumbbell', 30) + '<b>Practice</b></div>';
   };
   function paintTimer() { const t = document.getElementById('l-time'); if (t) t.textContent = K.dur(L.end - K.now()); }
 
@@ -115,7 +134,7 @@
         if (lock && o === e.answer) cls += ' good';
         if (lock && L.sel === i && o !== e.answer) cls += ' bad';
         const mono = e.type === 'output' || (e.type === 'mcq' && looksLikeCode(o));
-        h += '<button class="opt' + cls + '" data-opt="' + i + '"' + (lock ? ' disabled' : '') + '><span class="key">' + (i + 1) + '</span><span class="' + (mono ? 'mono pre' : '') + '">' + K.h(o) + '</span></button>';
+        h += '<button class="opt' + cls + '" data-opt="' + i + '" style="--i:' + i + '"' + (lock ? ' disabled' : '') + '><span class="key">' + (i + 1) + '</span><span class="' + (mono ? 'mono pre' : '') + '">' + K.h(o) + '</span></button>';
       });
       h += '</div>';
     } else if (e.type === 'blank') {
@@ -155,11 +174,11 @@
 
   function footer() {
     const e = cur();
-    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="fb-face">' + K.mascot('think', 44, undefined, 'nod') + '</span><span class="muted">Read this, then carry on. Questions about it come next.</span><span class="grow"></span><button class="btn primary" id="l-next" data-act="l-next">Continue</button></div></div>';
+    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="fb-face">' + K.mascot('think', 48, undefined, 'nod') + '</span><span class="muted">Read this first. Questions about it come next.</span><span class="grow"></span><button class="btn primary big" id="l-next" data-act="l-next">Got it</button></div></div>';
     if (L.phase === 'answer') {
-      const skip = e.type === 'match' ? '' : '<button class="btn ghost" data-act="l-skip">Skip</button>';
+      const skip = e.type === 'match' ? '' : '<button class="btn ghost big" data-act="l-skip">Skip</button>';
       return '<div class="l-foot"><div class="l-foot-in">' + skip + '<span class="grow"></span>' +
-        (e.type === 'match' ? '<span class="muted">Match every pair to continue</span>' : '<button class="btn primary" id="l-check" data-act="l-check"' + (hasAnswer() ? '' : ' disabled') + '>Check</button>') +
+        (e.type === 'match' ? '<span class="muted">Match every pair to continue</span>' : '<button class="btn primary big" id="l-check" data-act="l-check"' + (hasAnswer() ? '' : ' disabled') + '>Check</button>') +
         '</div></div>';
     }
     const ok = L.last.ok;
@@ -172,41 +191,46 @@
       detail += '<div class="fb-ans"><span>Correct answer</span><code class="mono pre">' + K.h(ans) + '</code></div>';
     }
     if (e.why) detail += '<div class="fb-why">' + K.h(e.why) + '</div>';
-    const ch = L.cheer;
-    return '<div class="l-foot ' + (ok ? 'good' : 'bad') + '"><div class="l-foot-in">' +
-      (ch ? '<div class="peek" aria-live="polite"><p class="peek-say">' + K.h(ch.text) + '</p><div class="peek-fox">' + K.mascot(ch.mood, 84) + '</div></div>' : '') +
-      '<div class="fb-face">' + K.mascot(ok ? (L.combo >= 5 ? 'wow' : 'happy') : 'sad', 54, undefined, ok ? 'hop' : 'shakeno') + '</div>' +
-      '<div class="fb-text"><b>' + K.h(L.last.msg) + (ok && L.combo >= 3 ? ' <em>' + L.combo + ' in a row</em>' : '') + '</b>' + detail + '</div>' +
-      '<span class="grow"></span><button class="btn ' + (ok ? 'success' : 'danger') + '" id="l-next" data-act="l-next">Continue</button></div></div>';
+    const ch = L.cheer; const fresh = L.fbShown !== L.i; L.fbShown = L.i;
+    return '<div class="l-foot ' + (ok ? 'good' : 'bad') + (fresh ? ' enter' : '') + '"><div class="l-foot-in">' +
+      '<div class="peek" aria-live="polite">' + (ch ? '<p class="peek-say">' + K.h(ch.text) + '</p>' : '') + '<div class="peek-fox">' + K.fox(ch ? ch.mood : ok ? 'happy' : 'sad', 128, undefined, ok ? 'hop' : 'shakeno') + '</div></div>' +
+      '<div class="fb-mark">' + K.icon(ok ? 'check' : 'x') + (ok ? '<span class="burst" aria-hidden="true">' + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => '<i style="--t:' + i * 45 + 'deg;--c:' + FLAG_COLORS[i % 5] + '"></i>').join('') + '</span>' : '') + '</div>' +
+      '<div class="fb-text"><b>' + K.h(L.last.msg) + (ok && L.combo >= 3 ? ' <em>' + K.art('flame', 20) + L.combo + ' in a row</em>' : '') + '</b>' + detail + '</div>' +
+      '<span class="grow"></span><button class="btn big ' + (ok ? 'success' : 'danger') + '" id="l-next" data-act="l-next">' + (ok ? 'Continue' : 'Got it') + '</button></div></div>';
   }
 
   const MODE_NAMES = { jump: 'Skip test', practice: 'Unit rewind', mistakes: 'Mistakes review', speed: 'Speed round', place: 'Placement check' };
   const inCourse = () => { const o = L.o; const c = K.courses[o.course]; return (o.mode === 'lesson' || o.mode === 'legend') && c && c.units[o.unit]; };
 
-  /* The control card: one box per step, punched as the learner goes. A box with a line in it is a teaching card. */
-  function punchCard() {
-    let h = '<div class="punch" role="img" aria-label="Step ' + Math.min(L.i + 1, L.queue.length) + ' of ' + L.queue.length + '">';
-    L.queue.forEach((e, i) => {
-      const m = L.marks[i]; const cls = i === L.i && L.phase !== 'done' ? ' now' : m === 'ok' ? ' ok' : m === 'bad' ? ' bad' : m === 'read' ? ' read' : '';
-      h += '<i class="pb' + (e.type === 'card' ? ' card' : '') + cls + '"></i>';
-    });
-    return h + '</div>';
+  /* how far along the lesson is: Kodo's face runs along the bar */
+  function progress() {
+    const of = L.queue.length; const at = L.phase === 'feedback' ? L.i + 1 : L.i; const p = Math.round(100 * at / of);
+    return '<div class="l-bar" role="img" aria-label="Step ' + Math.min(L.i + 1, of) + ' of ' + of + '"><i style="width:' + p + '%" data-p="' + p + '"></i><span class="runner" style="left:' + p + '%">' + K.mascot(L.phase === 'feedback' && !L.last.ok ? 'sad' : L.combo >= 3 ? 'cheer' : 'happy', 38, undefined, '') + '</span></div>';
+  }
+  /* each click redraws the screen, so the bar is put back where it was and then let go */
+  function slideBar() {
+    const i = el().querySelector('.l-bar i'); const r = el().querySelector('.runner'); if (!i) return;
+    const to = Number(i.dataset.p); const was = L.barAt || 0; L.barAt = to; if (was === to || !K.moves()) return;
+    i.style.width = was + '%'; r.style.left = was + '%'; i.getBoundingClientRect(); i.style.width = to + '%'; r.style.left = to + '%'; r.classList.add('run');
   }
 
   function render() {
     if (!L) return;
     const o = L.o; const c = K.courses[o.course]; const e = cur();
-    const n = inCourse() ? K.lessonNo(o.course, o.unit, o.lesson) : 0;
     const title = inCourse() ? K.lessonTitle(o.course, o.unit, o.lesson) : MODE_NAMES[o.mode] || 'Practice';
-    const sub = inCourse() ? 'Unit ' + (o.unit + 1) + ' &middot; ' + K.h(c.units[o.unit].t) + (o.mode === 'legend' ? ' &middot; Legendary' : '') : (c ? K.h(c.name) : '');
-    const tip = L.phase === 'card' ? 'New idea. Take your time.' : L.seen.length ? 'Not sure? The cards from this lesson are one click away.' : o.mode === 'place' ? 'Answer what you can. Skip what you have not met.' : 'Number keys pick an answer. Enter checks it.';
-    el().innerHTML =
-      '<aside class="l-rail"><button class="l-quit" data-act="l-quit">' + K.icon('x') + '<span>Leave</span></button>' +
-      '<div class="l-id">' + (n ? '<b class="l-no">' + n + '</b>' : '') + '<div><h1>' + K.h(title) + '</h1><p>' + sub + '</p></div></div>' +
-      (o.mode === 'speed' ? '' : '<div class="l-steps"><div class="l-steps-h"><span>Control card</span><span>' + Math.min(L.i + 1, L.queue.length) + ' of ' + L.queue.length + '</span></div>' + punchCard() + '</div>') +
-      '<div class="l-state">' + heartsHtml() + (L.combo >= 3 ? '<b class="l-combo">' + L.combo + ' in a row</b>' : '') + '</div>' +
-      '<div class="l-help">' + K.mascot(L.phase === 'card' ? 'think' : L.phase === 'feedback' ? (L.last.ok ? (L.combo >= 5 ? 'wow' : 'happy') : 'sad') : L.combo >= 3 ? 'happy' : 'idle', 64, undefined, L.phase === 'card' ? 'nod' : L.phase === 'feedback' ? (L.last.ok ? 'hop' : 'shakeno') : 'bob') + '<div><p>' + tip + '</p>' + (L.seen.length && L.phase !== 'card' ? '<button class="link" data-act="l-recap">Show the cards again</button>' : '') + '</div></div></aside>' +
-      '<div class="l-main"><div class="l-body"><div class="l-card' + (e.type === 'card' ? ' is-card' : '') + '">' + body() + '</div></div>' + footer() + '</div>';
+    const sub = inCourse() ? 'Unit ' + (o.unit + 1) + (o.mode === 'legend' ? ', legendary' : '') : (c ? K.h(c.name) : '');
+    const tip = L.phase === 'card' ? 'New idea! Take your time.' : L.phase === 'feedback' ? (L.cheer ? L.cheer.text : '') : o.mode === 'place' ? 'Answer what you can. Skip the rest.' : L.missRun >= 2 && L.seen.length ? 'Stuck? Tap the book to look back.' : L.i === L.queue.length - 1 ? 'Last one!' : '';
+    const mood = L.phase === 'card' ? 'think' : L.phase === 'feedback' ? (L.cheer ? L.cheer.mood : L.last.ok ? (L.combo >= 5 ? 'wow' : 'happy') : 'sad') : L.combo >= 3 ? 'happy' : 'idle';
+    const move = L.phase === 'card' ? 'nod' : L.phase === 'feedback' ? (L.last.ok ? (L.combo >= 5 ? 'party' : 'hop') : 'shakeno') : 'bob';
+    const key = L.i + (e.type === 'card' ? 'c' : 'q'); const fresh = L.shown !== key; L.shown = key;
+    el().innerHTML = scene() +
+      '<header class="l-top"><button class="iconbtn" data-act="l-quit" aria-label="Leave the lesson" title="Leave">' + K.icon('x') + '</button>' +
+      '<div class="l-mid">' + (o.mode === 'speed' ? '' : progress()) + '<h1 class="l-name"><b>' + K.h(title) + '</b> ' + sub + '</h1></div>' +
+      (L.seen.length && L.phase !== 'card' ? '<button class="iconbtn" data-act="l-recap" aria-label="Show the cards again" title="Show the cards again">' + K.art('book', 28) + '</button>' : '') +
+      (L.combo >= 3 ? '<span class="l-combo' + (L.combo >= 10 ? ' blaze' : '') + '" title="' + L.combo + ' in a row">' + K.art('flame', 28) + '<b>' + L.combo + '</b></span>' : '') + heartsHtml() + '</header>' +
+      '<div class="l-main"><div class="l-body"><div class="buddy">' + (tip ? '<p class="say">' + K.h(tip) + '</p>' : '') + K.fox(mood, 210, undefined, move) + '</div>' +
+      '<div class="l-card' + (e.type === 'card' ? ' is-card' : '') + (fresh ? ' enter' : '') + (L.phase === 'feedback' && !L.last.ok ? ' oops' : '') + '">' + body() + '</div></div>' + footer() + '</div>';
+    slideBar();
     const t = document.getElementById('type-in');
     if (t && L.phase === 'answer') { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
   }
@@ -274,7 +298,7 @@
     const text = why === 'hearts' ? 'Hearts refill over time. You can also practise to earn one back, or refill with gems.'
       : jump ? 'Three mistakes ends a jump test. Work through the lessons or try again.' : 'Three mistakes ends a legendary run. Give it another go!';
     L.phase = 'failed';
-    el().innerHTML = '<div class="l-end">' + K.mascot('sad', 170, undefined, 'droop') + '<h1>' + title + '</h1><p class="muted">' + text + '</p><div class="row center">' +
+    el().innerHTML = scene() + '<div class="l-end"><div class="end-in">' + K.fox('sad', 230, undefined, 'droop') + '<h1>' + title + '</h1><p class="muted">' + text + '</p></div><div class="row center">' +
       (why === 'hearts' ? '<button class="btn primary" data-act="l-refill">' + K.icon('gem') + ' Refill for ' + K.PRICES.refill + '</button>' : '') +
       '<button class="btn" id="l-next" data-act="l-close">' + (legend || jump ? 'Back to path' : 'End lesson') + '</button></div></div>';
   }
@@ -319,9 +343,9 @@
     const newBadges = K.allBadges().filter((b) => S.badges[b.id] && !had[b.id]);
     K.save(true); K.sfx(o.mode === 'lesson' && partial ? 'part' : perfect && answered > 0 ? 'perfect' : 'done'); K.buzz([20, 60, 20, 60, 40]);
 
-    const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : partial ? 'Part ' + (o.part + 1) + ' of ' + parts + ' done' : perfect ? 'Flawless lesson' : 'Lesson complete', legend: 'Legendary', jump: 'Skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time' };
-    /* the finished control: its circle draws itself around Kodo, numbered as on the course */
-    const ctl = (o.mode === 'lesson' || o.mode === 'legend') && o.unit != null && o.lesson != null ? '<b>' + K.lessonNo(o.course, o.unit, o.lesson) + '</b>' : '';
+    const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : partial ? 'Part ' + (o.part + 1) + ' of ' + parts + ' done!' : perfect ? 'Flawless lesson!' : 'Lesson complete!', legend: 'Legendary!', jump: 'You skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time is up!' };
+    /* three stars for no mistakes, two for a few, one for getting there */
+    const stars = perfect ? 3 : acc >= 80 ? 2 : 1;
     let extra = '';
     if ((o.mode === 'practice' || o.mode === 'mistakes') && !K.unlimitedHearts()) extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
     if (gems) extra += '<p class="note">' + K.icon('gem') + ' +' + gems + ' gems for going legendary.</p>';
@@ -331,26 +355,31 @@
     if (o.mode === 'place') {
       const c = K.courses[o.course]; const sec = c.sections[placedAt];
       L.phase = 'done'; L.after = { streakUp: false };
-      el().innerHTML = '<div class="l-end">' + K.mascot(placedAt > 0 ? 'cheer' : 'happy', 150) + '<h1>' + (placedAt > 0 ? 'You start at section ' + (placedAt + 1) : 'You start at the beginning') + '</h1><p class="muted">' +
+      el().innerHTML = scene() + rain(placedAt > 0 ? 40 : 0) + '<div class="l-end"><div class="end-in">' + K.fox(placedAt > 0 ? 'cheer' : 'happy', 230, undefined, placedAt > 0 ? 'party' : 'bob') + '<h1>' + (placedAt > 0 ? 'You start at section ' + (placedAt + 1) : 'You start at the beginning') + '</h1><p class="muted">' +
         (placedAt > 0 ? 'Everything before <b>' + K.h(sec.t) + '</b> is marked as done. You can still open any earlier lesson to practise it.' : 'A few of the early questions were new to you, so the course starts from lesson 1. Nothing is skipped, and nothing is assumed.') + '</p>' + extra +
-        '<div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Go to the map</button></div></div>';
+        '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Go to the map</button></div></div>';
       return;
     }
 
     L.phase = 'done'; L.after = { streakUp: streakUp };
-    el().innerHTML = '<div class="l-end"><div class="endmark">' + flags(perfect ? 22 : 14) + K.mascot(perfect ? 'wow' : 'cheer', 150, undefined, 'party') + ctl + '</div><h1>' + titles[o.mode] + '</h1>' +
-      '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.icon('bolt') + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
-      '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.icon('target') + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
-      '<div class="tile blue"><span>Time</span><b>' + K.icon('clock') + K.dur(ms) + '</b></div></div>' + extra +
-      '<div class="row center"><button class="btn primary big" id="l-next" data-act="l-after">Continue</button></div></div>';
+    el().innerHTML = scene() + rain(perfect ? 70 : 36) + '<div class="l-end"><div class="end-in"><div class="endmark">' + flags(perfect ? 22 : 14) + '<div class="stars" role="img" aria-label="' + stars + ' of 3 stars">' + [1, 2, 3].map((i) => '<span class="' + (i <= stars ? 'on' : '') + '" style="--i:' + i + '">' + K.art('star', i === 2 ? 78 : 58) + '</span>').join('') + '</div>' + K.fox(perfect ? 'wow' : 'cheer', 230, undefined, 'party') + '</div><h1>' + titles[o.mode] + '</h1>' +
+      '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.art('bolt', 30) + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
+      '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.art('target', 30) + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
+      '<div class="tile blue"><span>Time</span><b>' + K.art('clock', 30) + K.dur(ms) + '</b></div></div>' + extra +
+      '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-after">Continue</button></div></div>';
     countUp();
   }
 
-  /* a burst of little course flags behind Kodo; placed by a fixed pattern so it looks the same every time */
-  const FLAG_COLORS = ['var(--pri)', 'var(--gold)', 'var(--good)', 'var(--blue)', 'var(--bad)'];
+  /* a burst of little squares behind Kodo; placed by a fixed pattern so it looks the same every time */
   function flags(n) {
     let h = '<div class="flags" aria-hidden="true">';
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (i % 2) * 0.3; const r = 120 + (i * 37) % 70; h += '<i style="--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r - 30) + 'px;--r:' + ((i * 97) % 360) + 'deg;--d:' + (i % 5) * 40 + 'ms;--c:' + FLAG_COLORS[i % FLAG_COLORS.length] + '"></i>'; }
+    return h + '</div>';
+  }
+  /* confetti drifting down the whole screen, once */
+  function rain(n) {
+    let h = '<div class="rain" aria-hidden="true">';
+    for (let i = 0; i < n; i++) h += '<i class="' + ['', 'dot', 'strip'][i % 3] + '" style="left:' + (i * 61.8) % 100 + '%;--c:' + FLAG_COLORS[i % 5] + ';--d:' + (i * 83) % 1400 + 'ms;--s:' + (2600 + (i * 211) % 1800) + 'ms;--r:' + ((i * 97) % 720 - 360) + 'deg;--w:' + ((i * 53) % 120 - 60) + 'px"></i>';
     return h + '</div>';
   }
   /* the XP on the end screen counts up from zero */
@@ -362,15 +391,11 @@
   }
 
   function streakScreen() {
-    const S = K.S; const week = K.weekStart(); let dots = '';
-    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, i) => {
-      const day = K.addDays(week, i); const on = (S.dayXp[day] || 0) > 0;
-      dots += '<div class="wd' + (on ? ' on' : '') + (day === K.today() ? ' today' : '') + '"><span>' + d + '</span><i>' + (on ? K.icon('check') : '') + '</i></div>';
-    });
+    const S = K.S;
     K.sfx('streak');
-    el().innerHTML = '<div class="l-end">' + K.mascot('wow', 120, undefined, 'party') + '<h1>' + S.streak + ' day streak</h1>' +
-      '<p class="muted">' + (S.streak === 1 ? 'One day punched. Come back tomorrow for the next.' : 'Today is punched. Practise again tomorrow to keep the streak going.') + '</p>' +
-      '<div class="weekdots">' + dots + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
+    el().innerHTML = scene() + rain(30) + '<div class="l-end"><div class="end-in"><div class="bigflame">' + K.art('flame', 190) + '<b>' + S.streak + '</b>' + K.fox('wow', 150, undefined, 'party') + '</div><h1>' + S.streak + ' day streak!</h1>' +
+      '<p class="muted">' + (S.streak === 1 ? 'The fire is lit. Come back tomorrow to keep it burning.' : 'Your fire is growing. Come back tomorrow to keep it burning.') + '</p>' +
+      V.week() + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
   }
 
   K.lessonAct = (act) => {
@@ -396,8 +421,8 @@
     const b = t.closest('[data-opt],[data-pick],[data-unpick],[data-m]');
     if (!b || b.disabled) return;
     if (b.dataset.opt !== undefined) { L.sel = Number(b.dataset.opt); K.sfx('tap'); render(); }
-    else if (b.dataset.pick !== undefined) { v.picked.push(Number(b.dataset.pick)); K.sfx('pick'); render(); }
-    else if (b.dataset.unpick !== undefined) { v.picked = v.picked.filter((id) => id !== Number(b.dataset.unpick)); K.sfx('unpick'); render(); }
+    else if (b.dataset.pick !== undefined) { const r = b.getBoundingClientRect(); v.picked.push(Number(b.dataset.pick)); K.sfx('pick'); render(); fly('[data-unpick="' + b.dataset.pick + '"]', r); }
+    else if (b.dataset.unpick !== undefined) { const r = b.getBoundingClientRect(); v.picked = v.picked.filter((id) => id !== Number(b.dataset.unpick)); K.sfx('unpick'); render(); fly('[data-pick="' + b.dataset.unpick + '"]', r); }
     else if (b.dataset.m !== undefined) {
       const side = b.dataset.m[0]; const idx = Number(b.dataset.m.slice(1));
       if (side === 'L') v.pickL = idx; else v.pickR = idx;

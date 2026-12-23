@@ -49,6 +49,8 @@
   };
   K.monthId = () => K.today().slice(0, 7);
 
+  /* may things move? off in Settings, or when the device asks for less motion */
+  K.moves = () => !document.documentElement.classList.contains('no-motion') && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   K.fmt = (n) => Number(n).toLocaleString('en-US');
   K.clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   K.dur = (ms) => {

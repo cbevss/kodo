@@ -1,3 +1,22 @@
+## Kodo 1.5.0
+
+A whole new look, made to be fun at any age.
+
+- **Twelve worlds.** Every section of a course is now a place, from Sunny Meadow and Pebble Beach to Candy Valley and
+  Starlight Space. A trail of stepping stones winds down through each unit to a treasure chest. Tap the section name to
+  see all the worlds and look around.
+- **Kodo has a whole body.** The fox wags, waves, twitches its ears and blinks. Kodo stands beside you in a lesson,
+  hops along the trail when you finish one, and does something when you tap it.
+- **Livelier lessons.** Questions spring in, code pieces fly into place and Kodo runs along the progress bar. Finishing
+  a lesson gives you up to three stars and confetti, and your streak gets its own fire.
+- **Bigger, rounder, clearer.** A new rounded font, bright colours, buttons that squash when you press them and drawn
+  icons on every screen. Text is checked for contrast in both light and dark.
+- **Your week at a glance.** The side panel shows today's goal, the days you learned this week and your quests.
+- The Christmas look now lays snow over every world.
+
+Your progress, streak, gems and outfits are unchanged. Animations off in Settings, or reduced motion on your device, stops
+the movement.
+
 ## Kodo 1.4.3
 
 - **New sounds.** Every sound is rebuilt as a soft chime or knock. Right answers climb in pitch as your run

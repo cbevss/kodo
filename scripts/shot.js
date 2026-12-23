@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   });
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const shot = async (name) => {
-    await wait(700);
+    await wait(350);
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(out, name + '.png'), img.toPNG());
     console.log('saved ' + name + '.png');

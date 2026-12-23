@@ -4,103 +4,66 @@
   const V = K.views = {};
 
   /* ---------- the map ----------
-     Each unit is one map sheet, 640 by 230. The terrain is drawn from a seed so a unit always looks the same;
-     the course (start triangle, five controls, finish) is overprinted on top, as on an orienteering map. */
-  /* the sheet is 640 wide on a desktop and 360 on a phone, where the course zigzags straight down the map, one control to a step */
-  let MW = 640; const MH0 = 230; const ROW = 190; const NW = 360; const NSTEP = 88; const NPAD = 56;
+     Each unit is one page of a picture book: a sky with its name on it, then a trail that winds down through the world of
+     its section. Lessons are stepping stones on the trail and the chest is at the end. The scenery comes from a seed, so
+     a unit always looks the same. The page is 640 wide on a desktop and 360 on a phone. */
   V.narrow = () => typeof window !== 'undefined' && window.innerWidth <= 700;
-  const ROUTES = [
-    [[48, 172], [136, 96], [232, 150], [326, 84], [420, 146], [512, 86], [592, 146]],
-    [[48, 66], [134, 148], [230, 86], [324, 150], [420, 90], [512, 150], [592, 92]],
-    [[46, 120], [128, 84], [224, 140], [318, 84], [414, 148], [508, 96], [592, 150]],
-    [[48, 178], [140, 150], [222, 84], [320, 128], [412, 82], [506, 140], [590, 90]]
-  ];
-  /* A unit with more lessons than one row holds gets a taller sheet, and its course runs down the map in rows,
-     left to right and then back again. n is the number of lessons on the map, review included. */
-  const sheetH = (n, nar) => (nar ? NPAD * 2 + (n + 1) * NSTEP : MH0 + (rowsFor(n) - 1) * ROW);
-  const rowsFor = (n, nar) => (nar ? Math.max(1, Math.round((NPAD * 2 + (n + 1) * NSTEP) / 330)) : n + 2 <= 7 ? 1 : Math.ceil((n + 2) / 6));
-  const route = (ui, n, nar) => {
-    const M = n + 2; const rows = rowsFor(n, nar); const pts = [];
-    if (nar) {
-      const r = K.rng('route:n:' + ui + ':' + n);
-      const flip = ui % 2;
-      for (let i = 0; i < M; i++) pts.push([Math.round(((i + flip) % 2 ? NW - 96 : 96) + (r() - .5) * 36), Math.round(NPAD + i * NSTEP + (r() - .5) * 10)]);
-      return pts;
-    }
-    if (rows === 1 && M === 7) return ROUTES[ui % ROUTES.length];
-    const r = K.rng('route:' + ui + ':' + n); const per = Math.ceil(M / rows);
-    for (let i = 0; i < M; i++) {
-      const row = Math.floor(i / per); const col = i % per; const back = row % 2 === 1;
-      const t = per > 1 ? col / (per - 1) : 0; const x = 52 + (back ? 1 - t : t) * (MW - 104);
-      const high = (col + row + ui) % 2 === 0; const y = row * ROW + (high ? 84 : 150) + (r() - .5) * 16;
-      pts.push([Math.round(x), Math.round(y)]);
+  const STEP = 112; const TOP = 104; const END = 96; const ROOM = 64;
+  const f1 = (n) => n.toFixed(1);
+  /* stones swing from side to side; the one Kodo stands on gets more room above it */
+  const route = (ui, n, nar, here) => {
+    const w = nar ? 360 : 640; const r = K.rng('trail:' + ui); const amp = nar ? 86 : 158; const ph = r() * 6.28; const pts = []; let y = TOP;
+    for (let i = 0; i <= n; i++) {
+      if (i) y += STEP;
+      if (i === here) y += ROOM;
+      pts.push([Math.round(w / 2 + amp * Math.sin(ph + i * 1.02) + (r() - .5) * 16), y]);
     }
     return pts;
   };
-  const f1 = (n) => n.toFixed(1);
-  /* the ring round a lesson taken in parts: one arc for each part, drawn solid once that part is done */
+  const bend = (a, b) => { const m = (a[1] + b[1]) / 2; return 'C' + a[0] + ' ' + f1(m) + ' ' + b[0] + ' ' + f1(m) + ' ' + b[0] + ' ' + b[1]; };
+  const along = (a, b, t) => { const u = 1 - t; const m = (a[1] + b[1]) / 2; return [u * u * u * a[0] + 3 * u * u * t * a[0] + 3 * u * t * t * b[0] + t * t * t * b[0], u * u * u * a[1] + 3 * u * u * t * m + 3 * u * t * t * m + t * t * t * b[1]]; };
+  /* the ring round a lesson taken in parts: one arc for each part, filled once that part is done */
   const ring = (n, done) => {
-    const R = 25; const C = 30; const gap = n > 3 ? 20 : 26; const span = 360 / n - gap; let h = '';
+    const R = 25; const C = 30; const gap = n > 3 ? 24 : 30; const span = 360 / n - gap; let h = '';
     const at = (deg) => { const a = (deg - 90) * Math.PI / 180; return f1(C + R * Math.cos(a)) + ' ' + f1(C + R * Math.sin(a)); };
     for (let i = 0; i < n; i++) { const a = i * 360 / n + gap / 2; h += '<path' + (i < done ? ' class="on"' : '') + ' d="M' + at(a) + 'A' + R + ' ' + R + ' 0 ' + (span > 180 ? 1 : 0) + ' 1 ' + at(a + span) + '"/>'; }
     return '<svg class="ring" viewBox="0 0 60 60" aria-hidden="true">' + h + '</svg>';
   };
-  const loop = (pts) => {
-    const n = pts.length; const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    let d = 'M' + mid(pts[n - 1], pts[0]).map(f1).join(' ');
-    for (let i = 0; i < n; i++) { const m = mid(pts[i], pts[(i + 1) % n]); d += 'Q' + f1(pts[i][0]) + ' ' + f1(pts[i][1]) + ' ' + f1(m[0]) + ' ' + f1(m[1]); }
-    return d + 'Z';
+  const wave = (w, y, amp, ph) => { let d = 'M0 ' + f1(y + amp * Math.sin(ph)); for (let x = 40; x <= w; x += 40) d += 'L' + x + ' ' + f1(y + amp * Math.sin(ph + x / w * 5)); return d; };
+  let clips = 0;
+  const scene = (seed, si, P, w, H, walked, here) => {
+    const r = K.rng('scene:' + seed); const W = K.world(si); const nar = w < 500; let h = '';
+    const land = wave(w, 46, 14, r() * 6) + 'V' + H + 'H0z'; const clip = 'land' + (++clips);
+    h += '<clipPath id="' + clip + '"><path d="' + land + '"/></clipPath><path d="' + land + '" fill="var(--g1)"/>';
+    for (let y = 170; y < H; y += 190) h += '<path d="' + wave(w, y, 20, r() * 6) + 'V' + (y + 84) + 'H0z" fill="var(--g2)" stroke="var(--g2)" stroke-linejoin="round" stroke-width="10"/>';
+    const start = [P[0][0] + (w / 2 - P[0][0]) * .45, 6]; const last = P[P.length - 1]; const out = [w / 2, H + 40];
+    let d = 'M' + start.join(' ') + bend(start, P[0]); for (let i = 1; i < P.length; i++) d += bend(P[i - 1], P[i]); d += bend(last, out);
+    h += '<g clip-path="url(#' + clip + ')"><path d="' + d + '" fill="none" stroke="var(--edge)" stroke-width="' + (nar ? 52 : 60) + '"/><path d="' + d + '" fill="none" stroke="var(--road)" stroke-width="' + (nar ? 41 : 48) + '"/>';
+    h += '<path class="steps" d="' + d + '"/>';
+    if (walked >= 0) { let g = 'M' + start.join(' ') + bend(start, P[0]); for (let i = 1; i <= walked; i++) g += bend(P[i - 1], P[i]); h += '<path class="steps on" d="' + g + '"/>'; }
+    h += '</g>';
+    /* scenery keeps clear of the trail, of the stones, of Kodo, and of its neighbours */
+    const taken = []; const mark = (x, y, R) => taken.push([x, y, R]); let a = start;
+    P.concat([out]).forEach((q) => { for (let t = 0; t <= 1; t += .125) { const z = along(a, q, t); mark(z[0], z[1], nar ? 34 : 44); } a = q; });
+    P.forEach((q) => mark(q[0], q[1], nar ? 52 : 62));
+    if (here >= 0 && P[here]) { const side = P[here][0] < w / 2 ? 1 : -1; mark(P[here][0] + side * 92, P[here][1] - 30, 86); mark(P[here][0] + side * 110, P[here][1] - 90, 80); }
+    const found = [];
+    const put = (list, tries, size, lo, hi) => { for (let i = 0; i < tries; i++) {
+      const x = 26 + r() * (w - 52); const y = 92 + r() * (H - 108); const k = lo + r() * (hi - lo); const name = list[Math.floor(r() * list.length)]; const flip = r() > .5;
+      if (taken.some((t) => Math.hypot(t[0] - x, (t[1] - (y - size * k * .45))) < t[2] + size * k * .5)) continue;
+      mark(x, y - size * k * .45, size * k * .5); found.push([y, K.thing(name, x, y, k, flip)]);
+    } };
+    put(W.big, Math.round(H / (nar ? 10 : 6)), 84, nar ? .62 : .85, nar ? .85 : 1.25); put(W.small, Math.round(H / (nar ? 9 : 8)), 58, .65, 1);
+    return h + '<path class="dusk" d="' + land + '"/><g class="things">' + found.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('') + '</g>';
   };
-  const shape = (r) => ({ p1: r() * 6.28, p2: r() * 6.28, n1: 2 + Math.floor(r() * 2), n2: 4 + Math.floor(r() * 3), sx: 1.15 + r() * .5 });
-  const blob = (sh, cx, cy, rad, wob) => {
-    const pts = [];
-    for (let i = 0; i < 26; i++) { const t = i / 26 * 6.2832; const R = rad * (1 + wob * Math.sin(sh.n1 * t + sh.p1) + wob * .55 * Math.sin(sh.n2 * t + sh.p2)); pts.push([cx + R * Math.cos(t) * sh.sx, cy + R * Math.sin(t)]); }
-    return loop(pts);
-  };
-  const terrain = (seed, P, H, nrows) => {
-    const MH = H || MH0; const rows = nrows || 1; const band = MH / rows;
-    const r = K.rng('map:' + seed); let h = '';
-    /* of eight candidate spots take the one farthest from every control, so no pond sits under a circle */
-    const at = () => {
-      let best = null; let bd = -1;
-      for (let i = 0; i < 8; i++) {
-        const c = [40 + r() * (MW - 80), 20 + r() * (MH - 40)]; let d = 1e9;
-        (P || []).forEach((p) => { d = Math.min(d, Math.hypot(p[0] - c[0], p[1] - c[1])); });
-        if (d > bd) { bd = d; best = c; }
-      }
-      return best;
-    };
-    let p = at(); h += '<path class="m-open" d="' + blob(shape(r), p[0], p[1], 34 + r() * 22, .22) + '"/>';
-    for (let i = 0; i < 3 * rows; i++) { p = at(); h += '<path class="' + (i % 3 ? 'm-veg' : 'm-veg2') + '" d="' + blob(shape(r), p[0], p[1], 30 + r() * 34, .26) + '"/>'; }
-    p = at(); h += '<path class="m-water" d="' + blob(shape(r), p[0], p[1], 16 + r() * 16, .2) + '"/>';
-    for (let k = 0; k < 3 * rows; k++) {
-      p = at(); const sh = shape(r); const rings = 4 + Math.floor(r() * 3); const step = 15 + r() * 7;
-      for (let i = 1; i <= rings; i++) h += '<path class="m-ctr' + (i % 4 === 0 ? ' idx' : '') + '" d="' + blob(sh, p[0], p[1], i * step, .16) + '"/>';
-    }
-    for (let k = 0; k < rows; k++) {
-      let d = ''; const y0 = k * band + 30 + r() * Math.max(20, band - 60); const a = 14 + r() * 18; const ph = r() * 6.28;
-      for (let x = -10; x <= MW + 10; x += 20) d += (d ? 'L' : 'M') + x + ' ' + f1(y0 + a * Math.sin(x / 70 + ph) + a * .4 * Math.sin(x / 23 + ph * 2));
-      h += '<path class="m-path" d="' + d + '"/>';
-    }
-    for (let x = 70; x < MW; x += 150) h += '<path class="m-north" d="M' + x + ' 0V' + MH + '"/>';
-    return h;
-  };
-  const leg = (a, b, ra, rb, ahead) => {
-    const dx = b[0] - a[0]; const dy = b[1] - a[1]; const len = Math.sqrt(dx * dx + dy * dy) || 1; const ux = dx / len; const uy = dy / len;
-    return '<path class="c-leg' + (ahead ? ' ahead' : '') + '" d="M' + f1(a[0] + ux * ra) + ' ' + f1(a[1] + uy * ra) + 'L' + f1(b[0] - ux * rb) + ' ' + f1(b[1] - uy * rb) + '"/>';
-  };
-  const startMark = (a, b, ahead) => {
-    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]); let pts = '';
-    for (let i = 0; i < 3; i++) { const t = ang + i * 2.0944; pts += f1(a[0] + 15 * Math.cos(t)) + ',' + f1(a[1] + 15 * Math.sin(t)) + ' '; }
-    return '<polygon class="c-start' + (ahead ? ' ahead' : '') + '" points="' + pts.trim() + '"/>';
-  };
+  /* what floats across a unit's sky: two clouds (or fish, or stars), and the sun or the moon */
+  const air = (si, ui) => { const W = K.world(si); const one = (n) => '<svg class="air a' + n + '" viewBox="-50 -50 100 56" style="--at:' + (-(ui * 7 + n * 13) % 40) + 's" aria-hidden="true"><use href="#t-' + W.air + '"/></svg>';
+    return '<span class="sun' + (W.ink === '#ffffff' ? ' moon' : '') + '" aria-hidden="true"></span>' + one(1) + one(2) + one(3); };
 
   const lum = (hex) => { const n = parseInt(String(hex).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); };
   K.badge = (c, size) => '<span class="lang-badge" style="--bc:' + c.color + ';--bi:' + (1.05 / (lum(c.color) + .05) >= 4.5 ? '#fff' : '#16201a') + ';--bs:' + (size || 44) + 'px">' + K.h(c.badge) + '</span>';
-  /* one progress bar everywhere: an ink bar on a pale track */
-  const bar = (frac) => '<div class="bar"><i style="width:' + Math.round(K.clamp(frac, 0, 1) * 100) + '%"></i></div>';
-  /* a map scale bar: the daily goal is a distance to cover */
-  const scale = (val, max, unit) => '<div class="scale" role="img" aria-label="' + val + ' of ' + max + ' ' + unit + '"><i style="width:' + Math.round(K.clamp(val / max, 0, 1) * 100) + '%"></i></div><div class="scale-n"><span>0</span><b>' + val + ' ' + unit + '</b><span>' + max + '</span></div>';
+  /* one progress bar everywhere */
+  const bar = (frac) => '<div class="bar"' + (frac >= 1 ? ' data-full' : '') + '><i style="width:' + Math.round(K.clamp(frac, 0, 1) * 100) + '%"></i></div>';
   const hm = (ms) => { const m = Math.ceil(ms / 60000); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; };
   const dh = (ms) => { const h = Math.floor(ms / 3600000); return h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h ' + Math.floor((ms % 3600000) / 60000) + 'm'; };
 
@@ -110,54 +73,39 @@
   V.shell = (route) => {
     const S = K.S;
     let nav = '';
-    NAV.forEach((n) => { nav += '<button class="nav' + (route === n[0] ? ' on' : '') + '" data-act="go" data-to="' + n[0] + '">' + K.icon(n[1]) + '<span>' + n[2] + '</span></button>'; });
+    NAV.forEach((n) => { nav += '<button class="nav' + (route === n[0] ? ' on' : '') + '" data-act="go" data-to="' + n[0] + '">' + K.art(n[1], 30) + '<span>' + n[2] + '</span></button>'; });
     const view = (V[route] || V.learn)();
     const next = K.nextHeartMs();
-    const led = (cls, to, icon, label, val, title) => '<button class="stat ' + cls + '" data-act="go" data-to="' + to + '" title="' + title + '">' + K.icon(icon) + '<span>' + label + '</span><b>' + val + '</b></button>';
+    const led = (cls, to, icon, label, val, title) => '<button class="stat ' + cls + '" data-act="go" data-to="' + to + '" title="' + title + '">' + K.art(icon, 26) + '<span>' + label + '</span><b>' + val + '</b></button>';
     const ledger = '<div class="ledger">' + led('flame' + (K.streakDoneToday() ? ' lit' : ''), 'profile', 'flame', 'Streak', S.streak, 'Day streak') +
       led('gem', 'shop', 'gem', 'Gems', K.gemsText(), K.unlimitedGems() ? 'Unlimited gems' : 'Gems') + (K.unlimitedHearts() ? led('heart', 'learn', 'heart', 'Hearts', '&infin;', 'Unlimited hearts') : led('heart', 'shop', 'heart', 'Hearts', S.hearts, next ? 'Next heart in ' + hm(next) : 'Hearts are full')) + '</div>';
-    return '<nav class="side" aria-label="Main"><div class="logo">' + K.mascot('idle', 42, 'none') + '<b>kodo</b></div>' + nav + ledger + '</nav>' +
+    return K.sprites() + '<nav class="side" aria-label="Main"><div class="logo">' + K.mascot('idle', 46, 'none') + '<b>kodo</b></div>' + nav + ledger + '</nav>' +
       '<main class="main" id="main"><div class="main-in">' + V.updateBar() + view + '</div></main>' +
-      '<aside class="rail" aria-label="Legend">' + V.rail() + '</aside>';
+      '<aside class="rail" aria-label="Today">' + V.rail() + '</aside>';
   };
 
   V.rail = () => {
     const S = K.S;
     let h = '';
-    if (K.boostOn()) h += '<div class="card boost">' + K.icon('bolt') + '<div><b>Double XP is on</b><span>' + hm(S.boostUntil - K.now()) + ' left</span></div></div>';
-    if (S.frozeNote) h += '<div class="card freeze">' + K.icon('snow') + '<div><b>Streak freeze used</b><span>It covered ' + S.frozeNote + ' missed day' + (S.frozeNote > 1 ? 's' : '') + '.</span></div><button class="iconbtn sm" data-act="dismiss-freeze" title="Dismiss">' + K.icon('x') + '</button></div>';
-    const tx = K.todayXp();
-    h += '<div class="card"><div class="card-h"><b>Today</b><button class="link" data-act="go" data-to="settings">Change goal</button></div><div class="goal">' +
-      scale(tx, S.dailyGoal, 'XP') +
-      '<p>' + (tx >= S.dailyGoal ? 'Goal reached for today.' : (S.dailyGoal - tx) + ' XP to go.') + '</p></div></div>';
-    h += V.controlSheet();
-    const k = (cls, inner, text) => '<li><i class="kd ' + cls + '">' + inner + '</i>' + text + '</li>';
-    h += '<div class="card"><div class="card-h"><b>Map key</b></div><ul class="mapkey">' +
-      '<li><svg class="kd-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3z"/></svg>Start of a unit</li>' +
-      k('done', K.icon('check'), 'Lesson done') + k('current', K.icon('play'), 'Your next lesson') + k('locked', '', 'Locked lesson') +
-      k('legend', K.icon('crown'), 'Legendary') + k('chest', '', 'Unit chest') +
-      '<li class="wide"><i class="kd parts">' + ring(3, 1) + '</i>A lesson in parts: one arc fills for each part you finish</li></ul></div>';
-    return h;
+    if (K.boostOn()) h += '<div class="card boost">' + K.art('bolt', 34) + '<div><b>Double XP is on</b><span>' + hm(S.boostUntil - K.now()) + ' left</span></div></div>';
+    if (S.frozeNote) h += '<div class="card freeze">' + K.art('snow', 34) + '<div><b>Streak freeze used</b><span>It covered ' + S.frozeNote + ' missed day' + (S.frozeNote > 1 ? 's' : '') + '.</span></div><button class="iconbtn sm" data-act="dismiss-freeze" title="Dismiss">' + K.icon('x') + '</button></div>';
+    const tx = K.todayXp(); const met = tx >= S.dailyGoal;
+    h += '<div class="card goal"><div class="card-h"><b>Today</b><button class="link" data-act="go" data-to="settings">Change goal</button></div>' +
+      '<div class="goal-in"><button class="fox-btn" data-act="poke" aria-label="Say hello to Kodo">' + K.fox(met ? 'cheer' : 'happy', 104, undefined, met ? 'party' : 'bob') + '</button><div class="grow"><p class="goal-n"><b>' + tx + '</b> of ' + S.dailyGoal + ' XP</p>' + bar(tx / S.dailyGoal) +
+      '<p class="muted">' + (met ? 'You did it! See you tomorrow.' : tx ? 'Only ' + (S.dailyGoal - tx) + ' XP to go.' : 'One lesson gets you going.') + '</p></div></div></div>';
+    h += '<div class="card"><div class="card-h"><b>' + (S.streak ? S.streak + ' day streak' : 'Start a streak') + '</b></div>' + V.week() + '</div>';
+    K.ensureQuests();
+    h += '<div class="card"><div class="card-h"><b>Daily quests</b><button class="link" data-act="go" data-to="quests">See all</button></div>';
+    S.quests.list.forEach((q) => { h += '<div class="quest sm">' + K.art(K.questIcon(q), 34) + '<div><b>' + K.h(K.questText(q)) + '</b>' + bar(q.p / q.n) + '</div></div>'; });
+    return h + '</div>';
+  };
+  /* the week as seven days, lit for each day practised */
+  V.week = () => {
+    const week = K.weekStart();
+    return '<div class="week">' + 'MTWTFSS'.split('').map((d, i) => { const day = K.addDays(week, i); const on = (K.S.dayXp[day] || 0) > 0; return '<div class="wd' + (on ? ' on' : '') + (day === K.today() ? ' today' : '') + '" style="--i:' + i + '"><i>' + (on ? K.art('flame', 24) : '') + '</i><span>' + d + '</span></div>'; }).join('') + '</div>';
   };
 
   /* ---------- learn ---------- */
-  /* The control sheet: the current unit's lessons as rows, the same controls as on the map. */
-  V.controlSheet = () => {
-    const cid = K.S.course; const c = K.courses[cid]; const st = K.cs(cid); const pos = K.position(cid);
-    if (K.needsPlacement(cid)) return '';
-    const ui = Math.min(pos.u, c.units.length - 1); const u = c.units[ui];
-    let h = '<div class="card"><div class="card-h"><b>Unit ' + (ui + 1) + ': ' + K.h(u.t) + '</b><button class="link" data-act="guide" data-u="' + ui + '">Notes</button></div><div class="sheet-rows">';
-    for (let l = 0; l < K.unitLen(cid, ui); l++) {
-      const done = K.lessonDone(cid, ui, l); const legend = st.legend[K.lessonKey(ui, l)]; const current = pos.u === ui && pos.l === l;
-      const cls = legend ? 'legend' : done ? 'done' : current ? 'current' : 'locked';
-      const state = legend ? K.icon('crown') : done ? K.icon('check') : current ? 'Start' : K.icon('lock');
-      h += '<button class="srow ' + cls + '" data-act="node" data-u="' + ui + '" data-l="' + l + '"><span class="n">' + K.lessonNo(cid, ui, l) + '</span><span class="t">' + K.h(K.lessonTitle(cid, ui, l)) + '</span><span class="s">' + state + '</span></button>';
-    }
-    const open = st.chests['u' + ui]; const ready = K.unitDone(cid, ui) && !open;
-    h += '<button class="srow ' + (open ? 'done' : ready ? 'current' : 'locked') + '" data-act="chest" data-u="' + ui + '"><span class="n">' + K.icon('chest') + '</span><span class="t">Unit chest</span><span class="s">' + (open ? K.icon('check') : ready ? 'Open' : K.icon('lock')) + '</span></button>';
-    return h + '</div></div>';
-  };
-
   /* the languages this learner has started, one click apart */
   V.courseStrip = () => {
     const S = K.S; const mine = K.order.filter((id) => S.courses[id] || id === S.course);
@@ -172,8 +120,9 @@
   /* "How well do you know it?" The answer decides where the course starts. */
   V.placement = () => {
     const cid = K.S.course; const c = K.courses[cid];
-    const row = (s, title, text) => '<button class="prow" data-act="place" data-s="' + s + '"><span class="n">' + (s ? s + 1 : 1) + '</span><span class="grow"><b>' + title + '</b><span>' + text + '</span></span><span class="s">' + (s ? 'Take the check' : 'Start') + '</span></button>';
-    let h = V.courseStrip() + '<div class="titleblock">' + K.badge(c, 48) + '<div><h1>How well do you know ' + K.h(c.name) + '?</h1><p>Kodo uses your answer to choose where the course starts. Every answer is fine.</p></div></div><div class="prows">' +
+    const PIC = { 0: 'flower', 1: 'bush', 2: 'tree', 3: 'tent', 6: 'rocket', 9: 'planet' };
+    const row = (s, title, text) => '<button class="prow" data-act="place" data-s="' + s + '"><svg class="pic" viewBox="-46 -92 92 98" style="' + K.worldVars(0) + '" aria-hidden="true"><use href="#t-' + PIC[s] + '"/></svg><span class="grow"><b>' + title + '</b><span>' + text + '</span></span><span class="s">' + (s ? 'Take the check' : 'Start') + '</span></button>';
+    let h = V.courseStrip() + '<div class="titleblock">' + K.fox('think', 130, undefined, 'nod') + '<div><h1>How well do you know ' + K.h(c.name) + '?</h1><p>Kodo uses your answer to choose where the course starts. Every answer is fine.</p></div></div><div class="prows">' +
       row(0, 'I am new to it', 'Start at lesson 1. Nothing is assumed, and every idea is shown before you are asked about it.') +
       row(1, 'I know a little', 'A 5-question check on section 1. Pass it and you start at section 2, ' + K.h(c.sections[1].t) + '.') +
       row(2, 'I can write small programs', 'A 10-question check on sections 1 and 2. Pass it and you start at section 3, ' + K.h(c.sections[2].t) + '.') +
@@ -191,81 +140,62 @@
     const S = K.S; const cid = S.course; const c = K.courses[cid];
     if (K.needsPlacement(cid)) return V.placement();
     const st = K.cs(cid); const pos = K.position(cid);
-    const nar = V.narrow(); MW = nar ? NW : 640;
-    const total = K.courseLessons(cid); const doneN = K.lessonsDone(cid);
+    const nar = V.narrow(); const w = nar ? 360 : 640;
     const curSec = K.sectionOf(cid, pos.u);
     if (!V.sec || V.sec.cid !== cid) V.sec = { cid: cid, i: curSec };
     const si = K.clamp(V.sec.i, 0, c.sections.length - 1); const sec = c.sections[si];
-    let h = V.courseStrip() + '<div class="titleblock">' + K.badge(c, 48) + '<div><h1>' + K.h(c.name) + '</h1><p>' + K.h(c.blurb) + '</p></div>' +
-      '<dl class="tb-meta"><div><dt>Lessons done</dt><dd>' + doneN + ' / ' + total + '</dd></div></dl></div>';
-    h += '<div class="sectabs" role="tablist" aria-label="Sections">';
-    c.sections.forEach((s2, i) => {
-      const done = K.sectionDone(cid, i); let n = 0; let of = 0;
-      s2.units.forEach((u, k) => { const len = K.unitLen(cid, s2.first + k); of += len; for (let l = 0; l < len; l++) if (K.lessonDone(cid, s2.first + k, l)) n++; });
-      h += '<button class="sectab' + (i === si ? ' on' : '') + (done ? ' done' : '') + (i > curSec ? ' ahead' : '') + '" role="tab" aria-selected="' + (i === si) + '" data-act="sec" data-i="' + i + '"><span class="sn">Section ' + (i + 1) + '</span><b>' + K.h(s2.t) + '</b>' + bar(n / of) + '<small>' + (done ? 'Complete' : i > curSec ? 'Not reached' : n + ' of ' + of + ' lessons') + '</small></button>';
-    });
-    h += '</div><div class="sechead"><p>' + K.h(sec.d) + '</p>' + (sec.first > pos.u ? '<button class="btn sm" data-act="jump" data-u="' + sec.first + '">' + K.icon('arrow') + ' Test into this section</button>' : '') + '</div>';
+    const wd = K.world(si);
+    const step = (to, dir) => '<button class="iconbtn go-' + dir + '" data-act="sec" data-i="' + to + '"' + (to < 0 || to >= c.sections.length ? ' disabled' : '') + ' aria-label="' + (dir === 'prev' ? 'Previous' : 'Next') + ' section">' + K.icon('arrow') + '</button>';
+    const prog = V.secProgress(cid, si);
+    let h = V.courseStrip() + '<div class="world" style="' + K.worldVars(si) + '">' + step(si - 1, 'prev') + '<button class="world-in" data-act="sections"><h1>' + K.h(sec.t) + '</h1><span>Section ' + (si + 1) + ' of ' + c.sections.length + ', ' + wd.name + '</span>' + bar(prog.n / prog.of) + '</button>' + step(si + 1, 'next') + '</div>';
+    h += '<div class="sechead"><p>' + K.h(sec.d) + '</p>' + (sec.first > pos.u ? '<button class="btn sm" data-act="jump" data-u="' + sec.first + '">Test into this section</button>' : '') + '</div>';
     sec.units.forEach((u, k) => {
-      const ui = sec.first + k;
-      const locked = ui > pos.u; const N = K.unitLen(cid, ui); const P = route(ui, N, nar); const MH = sheetH(N, nar); const unitDone = K.unitDone(cid, ui);
-      const reached = (l) => !locked && (K.lessonDone(cid, ui, l) || (pos.u === ui && pos.l === l));
-      let course = startMark(P[0], P[1], locked);
-      for (let i = 0; i <= N; i++) course += leg(P[i], P[i + 1], i === 0 ? 17 : 23, i === N ? 31 : 23, i === N ? !unitDone : !reached(i));
-      h += '<section class="unit' + (locked ? ' locked' : '') + '"><div class="unit-head"><span class="uno" aria-hidden="true">' + (ui + 1) + '</span><div><h3><span hidden>Unit ' + (ui + 1) + ': </span>' + K.h(u.t) + '</h3><p>' + K.h(u.d) + '</p></div>' +
-        '<div class="unit-btns">' + (locked && ui !== sec.first ? '<button class="btn sm" data-act="jump" data-u="' + ui + '">' + K.icon('arrow') + ' Skip test</button>' : '') +
-        '<button class="btn sm" data-act="guide" data-u="' + ui + '">' + K.icon('book') + ' Notes</button></div></div>' +
-        '<div class="sheet"' + (MH !== MH0 || nar ? ' style="aspect-ratio:' + MW + '/' + MH + '"' : '') + '><svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" aria-hidden="true">' + terrain(cid + ':' + ui, P, MH, rowsFor(N, nar)) + course + '</svg>';
-      const place = (pt) => ' style="--x:' + f1(pt[0] / MW * 100) + '%;--y:' + f1(pt[1] / MH * 100) + '%"';
-      /* a tag goes above or below, on the side away from the neighbouring controls and inside the sheet */
-      const up = (i) => { const y = P[i][1]; if (y > MH - 78) return true; if (y < 86) return false; const a = P[i - 1]; const b = P[i + 1] || a; return (a[1] + b[1]) / 2 > y; };
-      /* a control number takes the corner farthest from both legs; `not` keeps it off the tag's side */
-      const corner = (i, not) => {
-        const p = P[i]; const dirs = [P[i - 1], P[i + 1]].filter(Boolean).map((q) => { const dx = q[0] - p[0]; const dy = q[1] - p[1]; const d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; });
-        let best = 'ne'; let bs = 9;
-        [['ne', .7, -.7], ['nw', -.7, -.7], ['se', .7, .7], ['sw', -.7, .7]].forEach((q) => {
-          if (not && q[0][0] === not) return;
-          const sc = Math.max.apply(null, dirs.map((v) => v[0] * q[1] + v[1] * q[2]));
-          if (sc < bs) { bs = sc; best = q[0]; }
-        });
-        return best;
-      };
+      const ui = sec.first + k; const N = K.unitLen(cid, ui); const locked = ui > pos.u; const unitDone = K.unitDone(cid, ui);
+      const here = pos.u === ui && pos.l < N ? pos.l : -1; const P = route(ui, N, nar, here); const H = P[N][1] + END;
+      let walked = -1; for (let l = 0; l < N; l++) if (K.lessonDone(cid, ui, l) || l === here) walked = l; else break; if (unitDone) walked = N;
+      h += '<section class="unit' + (locked ? ' locked' : '') + (wd.ink === '#ffffff' ? ' night' : '') + '" style="' + K.worldVars(si) + '">' + air(si, ui) + '<div class="unit-head"><div><h2>' + K.h(u.t) + '</h2><p>Unit ' + (ui + 1) + '. ' + K.h(u.d) + '</p></div>' +
+        '<div class="unit-btns">' + (locked && ui !== sec.first ? '<button class="btn sm" data-act="jump" data-u="' + ui + '">Skip test</button>' : '') +
+        '<button class="btn sm" data-act="guide" data-u="' + ui + '">' + K.art('book', 20) + ' Notes</button></div></div>' +
+        '<div class="sheet" style="aspect-ratio:' + w + '/' + H + '"><svg viewBox="0 0 ' + w + ' ' + H + '" aria-hidden="true">' + scene(cid + ':' + ui, si, P, w, H, walked, here) + '</svg>';
+      const place = (pt, i) => ' style="--x:' + f1(pt[0] / w * 100) + '%;--y:' + f1(pt[1] / H * 100) + '%;--i:' + i + '"';
       for (let l = 0; l < N; l++) {
-        const pt = P[l + 1]; const done = K.lessonDone(cid, ui, l); const legend = st.legend[K.lessonKey(ui, l)]; const current = pos.u === ui && pos.l === l;
-        const cls = (legend ? ' legend' : done ? ' done' : current ? ' current' : ' locked') + (l >= N - 1 ? ' review' : ''); const tagUp = up(l + 1);
+        const pt = P[l]; const done = K.lessonDone(cid, ui, l); const legend = st.legend[K.lessonKey(ui, l)]; const current = l === here; const review = l >= N - 1;
+        const cls = legend ? ' legend' : done ? ' done' : current ? ' current' : ' locked';
         const name = K.lessonTitle(cid, ui, l); const pn = K.partCount(cid, ui, l); const pd = pn > 1 ? K.partsDone(cid, ui, l) : 0;
-        h += '<div class="node-row"' + place(pt) + '>' +
-          '<button class="node' + cls + (pn > 1 ? ' ringed' : '') + '" data-act="node" data-u="' + ui + '" data-l="' + l + '" title="' + K.h(name) + '" aria-label="Unit ' + (ui + 1) + ', ' + K.h(name) + (legend ? ', legendary' : done ? ', done' : current ? ', start' : ', locked') + (pn > 1 ? ', ' + pd + ' of ' + pn + ' parts done' : '') + '">' +
-          (pn > 1 ? ring(pn, pd) : '') +
-          (legend ? K.icon('crown') : done ? K.icon('check') : current ? K.icon('play') : '') +
-          '<span class="ctl-n ' + corner(l + 1, current ? (tagUp ? 'n' : 's') : '') + '">' + K.lessonNo(cid, ui, l) + '</span>' +
-          (current ? '<span class="ctl-tag' + (nar ? (pt[0] < MW / 2 ? ' side-r' : ' side-l') : tagUp ? ' up' : '') + '"><span class="tag-fox">' + K.mascot('happy', 46, undefined, 'bob') + '</span>' + K.h(name) + '</span>' : '') + '</button></div>';
+        h += '<div class="node-row"' + place(pt, l) + '>' +
+          '<button class="node' + cls + (review ? ' review' : '') + (pn > 1 ? ' ringed' : '') + '" data-act="node" data-u="' + ui + '" data-l="' + l + '" title="' + K.h(name) + '" aria-label="Unit ' + (ui + 1) + ', ' + K.h(name) + (legend ? ', legendary' : done ? ', done' : current ? ', start' : ', locked') + (pn > 1 ? ', ' + pd + ' of ' + pn + ' parts done' : '') + '">' +
+          (pn > 1 && !done ? ring(pn, pd) : '') + (legend ? K.icon('crown') : done ? K.icon('check') : current ? K.icon('play') : review ? K.icon('star') : '<b>' + K.lessonNo(cid, ui, l) + '</b>') + '</button>' +
+          (current ? '<div class="here ' + (pt[0] < w / 2 ? 'r' : 'l') + '"><p class="say" id="here-say">' + K.h(name) + '</p><button class="fox-btn" data-act="poke" aria-label="Say hello to Kodo">' + K.fox('happy', nar ? 112 : 128, undefined, 'bob') + '</button></div>' : '') + '</div>';
       }
       const open = st.chests['u' + ui]; const ready = unitDone && !open;
-      h += '<div class="node-row"' + place(P[N + 1]) + '><button class="node chest' + (open ? ' opened' : ready ? ' ready' : ' locked') + '" data-act="chest" data-u="' + ui + '" aria-label="Unit ' + (ui + 1) + ' chest' + (open ? ', opened' : ready ? ', ready to open' : ', locked') + '">' + K.icon(open ? 'check' : 'chest') +
-        (ready ? '<span class="ctl-tag' + (nar ? (P[N + 1][0] < MW / 2 ? ' side-r' : ' side-l') : ' end' + (up(N + 1) ? ' up' : '')) + '">Open the chest</span>' : '') + '</button></div></div></section>';
+      h += '<div class="node-row"' + place(P[N], N) + '><button class="node chest' + (open ? ' opened' : ready ? ' ready' : ' locked') + '" data-act="chest" data-u="' + ui + '" aria-label="Unit ' + (ui + 1) + ' chest' + (open ? ', opened' : ready ? ', ready to open' : ', locked') + '">' + K.art(open ? 'chestOpen' : 'chest', 74) + '</button>' + (ready ? '<p class="say open-me">Open me!</p>' : '') + '</div></div></section>';
     });
-    if (si < c.sections.length - 1) h += '<div class="secnext"><button class="btn" data-act="sec" data-i="' + (si + 1) + '">Section ' + (si + 2) + ': ' + K.h(c.sections[si + 1].t) + ' ' + K.icon('arrow') + '</button></div>';
-    if (pos.u >= c.units.length) h += '<div class="card finish">' + K.mascot('cheer', 110) + '<div><h3>You finished ' + K.h(c.name) + '</h3><p class="muted">Go legendary on any lesson, keep your streak alive in Practice, or pick up another language.</p></div></div>';
-    MW = 640;
+    if (si < c.sections.length - 1) h += '<div class="secnext"><button class="btn big" data-act="sec" data-i="' + (si + 1) + '">Next: ' + K.h(c.sections[si + 1].t) + ' ' + K.icon('arrow') + '</button></div>';
+    if (pos.u >= c.units.length) h += '<div class="card finish">' + K.fox('cheer', 150, undefined, 'party') + '<div><h3>You finished ' + K.h(c.name) + '!</h3><p class="muted">Go legendary on any lesson, keep your streak alive in Practice, or pick up another language.</p></div></div>';
     return h;
   };
-
-  /* first run: a sample sheet with a whole course drawn on it, the fox at the start */
-  V.welcomeSheet = () => {
-    const P = ROUTES[0]; let course = startMark(P[0], P[1], false);
-    for (let i = 0; i < P.length - 1; i++) course += leg(P[i], P[i + 1], i === 0 ? 17 : 21, i === P.length - 2 ? 27 : 21, false);
-    for (let i = 1; i < P.length - 1; i++) course += '<circle class="c-ctl" cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="18"/><text class="c-num" x="' + (P[i][0] + 22) + '" y="' + (P[i][1] - 14) + '">' + i + '</text>';
-    const e = P[P.length - 1]; course += '<circle class="c-ctl" cx="' + e[0] + '" cy="' + e[1] + '" r="15"/><circle class="c-ctl" cx="' + e[0] + '" cy="' + e[1] + '" r="23"/>';
-    return '<div class="sheet"><svg viewBox="0 0 ' + MW + ' ' + MH0 + '" preserveAspectRatio="none" aria-hidden="true">' + terrain('welcome', P) + course + '</svg>' +
-      '<div class="ob-fox" style="--x:' + f1(P[0][0] / MW * 100) + '%;--y:' + f1(P[0][1] / MH0 * 100) + '%">' + K.mascot('happy', 84, 'none', 'bob') + '</div></div>';
+  V.secProgress = (cid, i) => { const s2 = K.courses[cid].sections[i]; let n = 0; let of = 0; s2.units.forEach((u, k) => { const len = K.unitLen(cid, s2.first + k); of += len; for (let l = 0; l < len; l++) if (K.lessonDone(cid, s2.first + k, l)) n++; }); return { n: n, of: of }; };
+  /* every section of the course as its own little world */
+  V.sections = () => {
+    const cid = K.S.course; const c = K.courses[cid]; const cur = K.sectionOf(cid, K.position(cid).u); const on = V.sec && V.sec.cid === cid ? V.sec.i : cur;
+    let h = '<h2>' + K.h(c.name) + '</h2><p class="muted">' + K.lessonsDone(cid) + ' of ' + K.courseLessons(cid) + ' lessons done. Pick a world to look around.</p><div class="worlds">';
+    c.sections.forEach((s2, i) => {
+      const p = V.secProgress(cid, i); const W = K.world(i); const done = K.sectionDone(cid, i);
+      h += '<button class="wcard' + (i === on ? ' on' : '') + (i > cur ? ' ahead' : '') + '" data-act="sec" data-i="' + i + '" style="' + K.worldVars(i) + '"><svg viewBox="0 0 200 92" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 62Q50 40 100 58T200 50V92H0z" fill="var(--g1)"/>' + K.thing(W.big[0], 48, 66, .72) + K.thing(W.big[1], 146, 66, .72) + K.thing(W.small[0], 98, 76, .8) + '</svg>' +
+        '<b>' + (i + 1) + '. ' + K.h(s2.t) + '</b>' + bar(p.n / p.of) + '<small>' + (done ? 'Finished!' : i > cur ? 'Not reached yet' : p.n + ' of ' + p.of + ' lessons') + '</small></button>';
+    });
+    return h + '</div><div class="row end"><button class="btn" data-act="close-modal">Close</button></div>';
   };
+
+  /* first run: Kodo on a hill, saying hello */
+  V.stage = (si, inner) => '<div class="stage" style="' + K.worldVars(si) + '"><span class="sun" aria-hidden="true"></span>' + [1, 2, 3].map((n) => '<svg class="air a' + n + '" viewBox="-50 -50 100 56" aria-hidden="true"><use href="#t-puff"/></svg>').join('') + K.hills(si, 220) + '<div class="stage-fox">' + inner + '</div></div>';
 
   V.nodeModal = (ui, l) => {
     const cid = K.S.course; const c = K.courses[cid]; const st = K.cs(cid); const pos = K.position(cid);
     const done = K.lessonDone(cid, ui, l); const current = pos.u === ui && pos.l === l; const legend = st.legend[K.lessonKey(ui, l)];
     const W = K.written(cid, ui); const review = l >= W; const pn = K.partCount(cid, ui, l); const pd = K.partsDone(cid, ui, l);
-    let h = '<h2>' + K.h(K.lessonTitle(cid, ui, l)) + '</h2><p class="muted">Unit ' + (ui + 1) + ', ' + K.h(c.units[ui].t) + ' &middot; Lesson ' + (l + 1) + ' of ' + (W + 1) + (pn > 1 ? ' &middot; ' + (done ? pn + ' parts' : 'Part ' + (pd + 1) + ' of ' + pn) : '') + '</p>';
-    if (!done && !current) return h + '<div class="center">' + K.mascot('think', 110) + '</div><p>Finish the lessons before this one to unlock it, or use <b>Skip test</b> on the unit to test out.</p><div class="row end"><button class="btn" data-act="close-modal">Got it</button></div>';
+    let h = (done || current ? '<div class="center">' + K.fox(legend ? 'wow' : 'happy', 130, undefined, 'bob') + '</div>' : '') + '<h2>' + K.h(K.lessonTitle(cid, ui, l)) + '</h2><p class="muted">Unit ' + (ui + 1) + ', ' + K.h(c.units[ui].t) + ' &middot; Lesson ' + (l + 1) + ' of ' + (W + 1) + (pn > 1 ? ' &middot; ' + (done ? pn + ' parts' : 'Part ' + (pd + 1) + ' of ' + pn) : '') + '</p>';
+    if (!done && !current) return h + '<div class="center">' + K.fox('think', 150, undefined, 'nod') + '</div><p>Finish the lessons before this one to unlock it, or use <b>Skip test</b> on the unit to test out.</p><div class="row end"><button class="btn" data-act="close-modal">Got it</button></div>';
     if (review) h += '<p>' + W * 3 + ' questions drawn from the ' + W + ' lessons of this unit. Nothing new is introduced.</p>';
     else {
       const cards = K.unitPool(cid, ui).cards.filter((e) => e.li === l);
@@ -356,9 +286,9 @@
   /* ---------- practice ---------- */
   V.practice = () => {
     const S = K.S; const c = K.courses[S.course]; const n = S.mistakes.filter((m) => K.courses[m.cid]).length; const pos = K.position(S.course);
-    const row = (icon, color, title, text, mode, label, off) => '<div class="card item"><div class="pc-ic" style="--pc:' + color + '">' + K.icon(icon) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm' + (off ? '' : ' primary') + '" data-act="start" data-mode="' + mode + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
+    const row = (icon, color, title, text, mode, label, off) => '<div class="card item"><div class="pc-ic">' + K.art(icon, 46) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm' + (off ? '' : ' primary') + '" data-act="start" data-mode="' + mode + '"' + (off ? ' disabled' : '') + '>' + label + '</button></div>';
     const earns = K.unlimitedHearts() ? '' : ' Earns a heart.';
-    let h = '<div class="titleblock"><div><h1>Practice</h1><p>Sharpen what you already know.' + (K.unlimitedHearts() ? '' : ' Practice never costs hearts.') + '</p></div></div>';
+    let h = '<div class="titleblock">' + K.fox('wink', 130, undefined, 'bob') + '<div><h1>Practice</h1><p>Sharpen what you already know.' + (K.unlimitedHearts() ? '' : ' Practice never costs hearts.') + '</p></div></div>';
     h += row('target', 'var(--bad)', 'Mistakes review', n ? n + ' exercise' + (n > 1 ? 's' : '') + ' you got wrong, waiting for a rematch.' + earns : 'Nothing to review. Exercises you get wrong are kept here.', 'mistakes', 'Review', !n);
     const known = K.learnedCount(S.course);
     h += row('dumbbell', 'var(--good)', 'Unit rewind', known ? 'Ten mixed exercises from the ' + K.h(c.name) + ' lessons you have finished.' + earns : 'Finish a ' + K.h(c.name) + ' lesson first. Practice only uses what you have been taught.', 'practice', 'Practise', !known);
@@ -372,7 +302,7 @@
   V.leagues = () => {
     const S = K.S; const rows = K.leagueBoard(); const L = S.league; const top = rows.length ? rows[0].xp : 0;
     const upTo = K.TIERS[Math.min(L.tier + 1, K.TIERS.length - 1)];
-    let h = '<div class="titleblock"><div><h1>' + K.TIERS[L.tier] + ' League</h1><p>Tier ' + (L.tier + 1) + ' of ' + K.TIERS.length + '. Top ' + K.PROMOTE + ' move up' + (L.tier > 0 ? ', bottom ' + K.DEMOTE + ' move down' : '') + '.</p></div><dl class="tb-meta"><div><dt>Ends in</dt><dd>' + dh(K.leagueEndsMs()) + '</dd></div><div><dt>Your XP</dt><dd>' + K.fmt(L.xp) + '</dd></div></dl></div>' +
+    let h = '<div class="titleblock"><span class="tier" style="color:' + K.TIER_COLORS[L.tier] + '">' + K.art('shield', 84) + '</span><div><h1>' + K.TIERS[L.tier] + ' League</h1><p>Tier ' + (L.tier + 1) + ' of ' + K.TIERS.length + '. Top ' + K.PROMOTE + ' move up' + (L.tier > 0 ? ', bottom ' + K.DEMOTE + ' move down' : '') + '.</p></div><dl class="tb-meta"><div><dt>Ends in</dt><dd>' + dh(K.leagueEndsMs()) + '</dd></div><div><dt>Your XP</dt><dd>' + K.fmt(L.xp) + '</dd></div></dl></div>' +
       '<table class="board"><thead><tr><th class="rank">Place</th><th>Learner</th><th class="num">XP</th><th class="num">Behind</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
       if (i === K.PROMOTE) h += '<tr class="zone"><td colspan="4">Places 1 to ' + K.PROMOTE + ' move up' + (L.tier + 1 < K.TIERS.length ? ' to ' + upTo : '') + '</td></tr>';
@@ -396,14 +326,14 @@
   V.quests = () => {
     const S = K.S; K.ensureQuests();
     const midnight = new Date(K.now()); midnight.setHours(24, 0, 0, 0);
-    let h = '<div class="titleblock"><div><h1>Daily quests</h1><p>Three fresh quests every day.</p></div><dl class="tb-meta"><div><dt>Resets in</dt><dd>' + dh(midnight - K.now()) + '</dd></div></dl></div>';
+    let h = '<div class="titleblock">' + K.fox('wow', 130, undefined, 'bob') + '<div><h1>Daily quests</h1><p>Three fresh quests every day.</p></div><dl class="tb-meta"><div><dt>Resets in</dt><dd>' + dh(midnight - K.now()) + '</dd></div></dl></div>';
     S.quests.list.forEach((q, i) => {
       const done = q.p >= q.n;
-      h += '<div class="card quest' + (i ? '' : ' listtop') + '"><span class="q-ic">' + K.icon(K.questIcon(q)) + '</span><div class="grow"><b>' + K.h(K.questText(q)) + '</b>' + bar(q.p / q.n) + '<small class="muted">' + Math.floor(q.p) + ' / ' + q.n + '</small></div>' +
+      h += '<div class="card quest' + (i ? '' : ' listtop') + '"><span class="q-ic">' + K.art(K.questIcon(q), 46) + '</span><div class="grow"><b>' + K.h(K.questText(q)) + '</b>' + bar(q.p / q.n) + '<small class="muted">' + Math.floor(q.p) + ' / ' + q.n + '</small></div>' +
         (q.claimed ? '<span class="pill ok">' + K.icon('check') + ' Claimed</span>' : '<button class="btn sm ' + (done ? 'gold' : '') + '" data-act="claim" data-i="' + i + '"' + (done ? '' : ' disabled') + '>' + K.icon('gem') + ' ' + q.gems + '</button>') + '</div>';
     });
     const m = S.month; const md = new Date(K.now()).toLocaleString('en-US', { month: 'long' });
-    h += '<h2>' + md + ' challenge</h2><div class="card quest"><span class="q-ic gold">' + K.icon('trophy') + '</span><div class="grow"><b>Complete ' + K.MONTH_TARGET + ' quests this month</b>' + bar(m.done / K.MONTH_TARGET) + '<small class="muted">' + Math.min(m.done, K.MONTH_TARGET) + ' / ' + K.MONTH_TARGET + '</small></div>' +
+    h += '<h2>' + md + ' challenge</h2><div class="card quest"><span class="q-ic gold">' + K.art('trophy', 46) + '</span><div class="grow"><b>Complete ' + K.MONTH_TARGET + ' quests this month</b>' + bar(m.done / K.MONTH_TARGET) + '<small class="muted">' + Math.min(m.done, K.MONTH_TARGET) + ' / ' + K.MONTH_TARGET + '</small></div>' +
       (m.claimed ? '<span class="pill ok">' + K.icon('check') + ' Badge earned</span>' : '<button class="btn sm gold" data-act="claim-month"' + (m.done >= K.MONTH_TARGET ? '' : ' disabled') + '>' + K.icon('gem') + ' 300</button>') + '</div>';
     return h;
   };
@@ -411,16 +341,16 @@
   /* ---------- shop ---------- */
   V.shop = () => {
     const S = K.S; const P = K.PRICES;
-    const item = (icon, color, title, text, act, label, disabled) => '<div class="card item"><div class="pc-ic" style="--pc:' + color + '">' + K.icon(icon) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm ' + (disabled ? '' : 'primary') + '" data-act="buy" data-what="' + act + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button></div>';
+    const item = (icon, color, title, text, act, label, disabled) => '<div class="card item"><div class="pc-ic">' + K.art(icon, 46) + '</div><div class="grow"><b>' + title + '</b><p class="muted">' + text + '</p></div><button class="btn sm ' + (disabled ? '' : 'primary') + '" data-act="buy" data-what="' + act + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button></div>';
     const price = (n) => K.icon('gem') + ' ' + n;
-    let h = '<div class="titleblock"><div><h1>Shop</h1><p>Earn gems from quests, chests, achievements and leagues.</p></div><dl class="tb-meta"><div><dt>Your gems</dt><dd>' + K.gemsText() + '</dd></div></dl></div><h2 style="margin-top:0">Power-ups</h2>';
+    let h = '<div class="titleblock">' + K.fox('happy', 130, undefined, 'bob') + '<div><h1>Shop</h1><p>Earn gems from quests, chests, achievements and leagues.</p></div><dl class="tb-meta"><div><dt>Your gems</dt><dd>' + K.gemsText() + '</dd></div></dl></div><h2 style="margin-top:0">Power-ups</h2>';
     if (!K.unlimitedHearts()) h += item('heart', 'var(--bad)', 'Heart refill', 'Back to five full hearts so you can keep learning.', 'refill', S.hearts >= K.MAX_HEARTS ? 'Full' : price(P.refill), S.hearts >= K.MAX_HEARTS);
     h += item('snow', 'var(--blue)', 'Streak freeze', 'Protects your streak for one missed day. You hold ' + S.freezes + ' of 2.', 'freeze', S.freezes >= 2 ? 'Equipped' : price(P.freeze), S.freezes >= 2);
     h += item('bolt', 'var(--gold-ink)', 'Double XP boost', 'Every session is worth twice the XP for 15 minutes.', 'boost', K.boostOn() ? 'Active' : price(P.boost), K.boostOn());
     h += '<h2>Outfits for Kodo</h2><div class="grid outfits">';
     K.OUTFITS.forEach((o) => {
       const own = S.outfits.includes(o.id); const on = S.outfit === o.id;
-      h += '<div class="card outfit' + (on ? ' on' : '') + '">' + K.mascot('happy', 104, o.id) + '<b>' + o.name + '</b><button class="btn sm ' + (on ? '' : 'primary') + '" data-act="buy" data-what="' + o.id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Wearing' : own ? 'Wear' : price(o.price)) + '</button></div>';
+      h += '<div class="card outfit' + (on ? ' on' : '') + '">' + K.fox('happy', 150, o.id, on ? 'party' : '') + '<b>' + o.name + '</b><button class="btn sm ' + (on ? '' : 'primary') + '" data-act="buy" data-what="' + o.id + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Wearing' : own ? 'Wear' : price(o.price)) + '</button></div>';
     });
     return h + '</div>';
   };
@@ -429,8 +359,8 @@
   V.profile = () => {
     const S = K.S; const st = S.stats; const total = st.correct + st.wrong;
     const cloudOn = !!(K.cloud && K.cloud.on); const me = cloudOn && K.cloud.user() ? K.cloud.social.profile : null;
-    const tile = (icon, color, val, label) => '<div class="ptile"><span style="color:' + color + '">' + K.icon(icon) + '</span><div><b>' + val + '</b><small>' + label + '</small></div></div>';
-    let h = '<div class="titleblock">' + K.mascot('happy', 76) + '<div><h1>' + K.h(S.name || 'Coder') + '</h1><p>' + (me ? '<b class="handle">@' + K.h(me.handle) + '</b> &middot; ' : '') + 'Learning since ' + K.parseDay(S.joined).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</p></div><dl class="tb-meta"><div><dt>Level</dt><dd>' + K.level() + '</dd></div></dl></div>';
+    const tile = (icon, color, val, label) => '<div class="ptile">' + K.art(icon, 38) + '<div><b>' + val + '</b><small>' + label + '</small></div></div>';
+    let h = '<div class="titleblock">' + K.fox('happy', 140, undefined, 'bob') + '<div><h1>' + K.h(S.name || 'Coder') + '</h1><p>' + (me ? '<b class="handle">@' + K.h(me.handle) + '</b> &middot; ' : '') + 'Learning since ' + K.parseDay(S.joined).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</p></div><dl class="tb-meta"><div><dt>Level</dt><dd>' + K.level() + '</dd></div></dl></div>';
     const pins = K.myPins();
     h += '<div class="card pinned"><div class="card-h"><b>Pinned badges</b><span class="grow"></span>' + (me ? '<button class="link" data-act="copy-link" data-h="' + K.h(me.handle) + '">Copy profile link</button>' : '') + '<button class="btn sm" data-act="pins-open">' + (pins.length ? 'Change' : 'Choose badges') + '</button></div>' +
       (pins.length ? V.pinRow(pins) : '<p class="muted small">Pick up to ' + K.MAX_PINS + ' badges to show first on your profile.</p>') +
@@ -446,7 +376,7 @@
     h += '</div><h2>Languages</h2><div class="card pcourses">' + V.courseList(K.myCourses()) + '</div>' + V.badges() + '<h2>Achievements</h2><p class="muted">' + K.ACH.reduce((n, a) => n + K.achLevel(a), 0) + ' of ' + K.ACH.reduce((n, a) => n + a.tiers.length, 0) + ' levels reached. Each level pays 20 gems.</p><div class="grid two">';
     K.ACH.forEach((a) => {
       const lv = K.achLevel(a); const maxed = lv >= a.tiers.length; const goal = a.tiers[Math.min(lv, a.tiers.length - 1)]; const v = a.v(S);
-      h += '<div class="card ach' + (lv ? ' has' : '') + '"><div class="ach-ic">' + K.icon(a.icon) + '<em>' + (maxed ? 'Max' : 'Lv ' + lv) + '</em></div><div class="grow"><b>' + a.name + '</b><p class="muted small">' + (maxed ? 'Fully completed.' : a.d(goal)) + '</p>' + bar(maxed ? 1 : v / goal) + '<small class="muted">' + K.fmt(Math.min(v, goal)) + ' / ' + K.fmt(goal) + '</small></div></div>';
+      h += '<div class="card ach' + (lv ? ' has' : '') + '"><div class="ach-ic">' + K.art(a.icon, 40) + '<em>' + (maxed ? 'Max' : 'Lv ' + lv) + '</em></div><div class="grow"><b>' + a.name + '</b><p class="muted small">' + (maxed ? 'Fully completed.' : a.d(goal)) + '</p>' + bar(maxed ? 1 : v / goal) + '<small class="muted">' + K.fmt(Math.min(v, goal)) + ' / ' + K.fmt(goal) + '</small></div></div>';
     });
     h += '</div>';
     return h;
@@ -596,9 +526,9 @@
     [[10, 'Casual'], [20, 'Regular'], [30, 'Serious'], [50, 'Intense']].forEach((g) => { goals += '<button class="seg' + (S.dailyGoal === g[0] ? ' on' : '') + '" data-act="goal" data-n="' + g[0] + '"><b>' + g[1] + '</b><span>' + g[0] + ' XP</span></button>'; });
     return '<div class="titleblock"><div><h1>Settings</h1><p>Profile, daily goal, preferences and your data.</p></div></div><h2 style="margin-top:0">Profile</h2><div class="card set"><div class="grow"><b>Display name</b><p class="muted small">Shown on your profile and in leagues.</p></div><input id="name-in" class="input" maxlength="20" value="' + K.h(S.name) + '"><button class="btn sm primary" data-act="save-name">Save</button></div>' + handleCards() + cloudCards() +
       '<h2>Daily goal</h2><div class="segs">' + goals + '</div>' +
-      '<h2>Preferences</h2>' + tog('sound', 'Sound effects', 'Chimes for right and wrong answers.') +
-      '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Light is the day map. Dark is the night course.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
-      tog('motion', 'Animations', 'Transitions, the fox bobbing and other motion.') +
+      '<h2>Preferences</h2>' + tog('sound', 'Sound effects', 'Chimes, taps and little tunes, and a buzz on phones that have one.') +
+      '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Light is daytime. Dark is night, with the lamps low.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
+      tog('motion', 'Animations', 'Kodo moving about, drifting clouds, confetti and everything else that moves.') +
       (K.festiveSeason() ? '<div class="card set"><div class="grow"><b>Christmas look</b><p class="muted small">A Santa hat for Kodo, festive colours and snow. It ends by itself on 6 January.</p></div><button class="toggle' + (s.festive !== false ? ' on' : '') + '" data-act="toggle" data-key="festive" role="switch" aria-checked="' + (s.festive !== false) + '"><i></i></button></div>' : '') + tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.') + updateCards() +
       '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">' + (K.cloud && K.cloud.user() ? 'Your progress is saved online too. Export a copy as a file if you want one.' : 'Progress is stored on this computer only. Export it to move to another machine.') + '</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
       '<div class="card set"><div class="grow"><b>Reset ' + K.h(K.courses[S.course].name) + ' progress</b><p class="muted small">Start ' + K.h(K.courses[S.course].name) + ' again from the placement question. Your other languages, XP, streak, gems and badges are kept.</p></div><button class="btn sm danger" data-act="reset">Reset ' + K.h(K.courses[S.course].name) + '</button></div>' +
@@ -608,15 +538,15 @@
 
   /* ---------- onboarding ---------- */
   V.onboard = (step, data) => {
-    let h = '<div class="ob"><div class="ob-card">';
-    if (step === 0) h += V.welcomeSheet() + '<div class="titleblock ob-tb"><div><h1>Learn to code in five-minute lessons</h1><p>' + K.order.length + ' languages, 100 or more lessons each. Every lesson shows you an idea first, then lets you try it.</p></div><button class="btn primary big" data-act="ob-next">Get started</button></div>' + (K.cloud && K.cloud.on ? '<button class="link" data-act="acc-open" data-mode="in">I already have an account</button>' : '');
-    else if (step === 1) h += K.mascot('think', 120, 'none') + '<h1>What is your name?</h1><p class="muted">Shown on your profile and in the weekly league.</p><input id="ob-name" class="input big" maxlength="20" placeholder="Your name" value="' + K.h(data.name || '') + '" autofocus><button class="btn primary big" data-act="ob-name">Continue</button>';
+    let h = K.sprites() + '<div class="ob"><div class="ob-card s' + step + '">';
+    if (step === 0) h += V.stage(0, K.fox('happy', 230, 'none', 'bob')) + '<div class="ob-tb"><div><h1>Learn to code in five-minute lessons</h1><p>' + K.order.length + ' languages, 100 or more lessons each. Every lesson shows you an idea first, then lets you try it.</p></div><button class="btn primary big" data-act="ob-next">Get started</button></div>' + (K.cloud && K.cloud.on ? '<button class="link" data-act="acc-open" data-mode="in">I already have an account</button>' : '');
+    else if (step === 1) h += V.stage(1, K.fox('wink', 190, 'none', 'bob')) + '<h1>What is your name?</h1><p class="muted">Shown on your profile and in the weekly league.</p><input id="ob-name" class="input big" maxlength="20" placeholder="Your name" value="' + K.h(data.name || '') + '" autofocus><button class="btn primary big" data-act="ob-name">Continue</button>';
     else if (step === 2) {
       h += '<h1>What do you want to learn first?</h1><p class="muted">You can add more languages later.</p><div class="grid courses ob-grid">';
       K.order.forEach((id) => { const c = K.courses[id]; h += '<button class="course' + (data.course === id ? ' on' : '') + '" data-act="ob-course" data-id="' + id + '">' + K.badge(c, 46) + '<b>' + K.h(c.name) + '</b><span>' + K.h(c.blurb) + '</span></button>'; });
       h += '</div><button class="btn primary big" data-act="ob-next"' + (data.course ? '' : ' disabled') + '>Continue</button>';
     } else {
-      h += K.mascot('cheer', 130, 'none') + '<h1>Pick a daily goal</h1><p class="muted">One lesson is about 10 to 20 XP.</p><div class="segs">';
+      h += V.stage(3, K.fox('cheer', 190, 'none', 'party')) + '<h1>Pick a daily goal</h1><p class="muted">One lesson is about 10 to 20 XP.</p><div class="segs">';
       [[10, 'Casual'], [20, 'Regular'], [30, 'Serious'], [50, 'Intense']].forEach((g) => { h += '<button class="seg' + (data.goal === g[0] ? ' on' : '') + '" data-act="ob-goal" data-n="' + g[0] + '"><b>' + g[1] + '</b><span>' + g[0] + ' XP / day</span></button>'; });
       h += '</div><button class="btn primary big" data-act="ob-done">Start learning</button>';
     }

@@ -1,7 +1,7 @@
 {
   "name": "kodo",
   "productName": "Kodo",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "description": "Kodo - learn to code in bite-sized lessons. A gamified, offline coding tutor for 16 languages.",
   "main": "main.js",
   "homepage": "https://github.com/cbevss/kodo",
