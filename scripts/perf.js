@@ -41,7 +41,7 @@ app.whenReady().then(async () => {
     }
     console.log('start-up (5 runs): scripts ' + loads[0].scripts + ', page ready median ' + med(loads.map((l) => l.load)) + ' ms, slowest ' + Math.max.apply(null, loads.map((l) => l.load)) + ' ms');
 
-    const draw = await js(`(function(){var out={};['learn','practice','leagues','quests','shop','profile','courses','settings'].forEach(function(r){
+    const draw = await js(`(function(){var out={};['learn','practice','leagues','quests','shop','profile','settings'].forEach(function(r){
       var b=document.querySelector('[data-act="go"][data-to="'+r+'"]');if(!b)return;var t=[];b.dispatchEvent(new MouseEvent('click',{bubbles:true}));for(var i=0;i<7;i++){var a=performance.now();K.render();document.body.offsetHeight;t.push(performance.now()-a);}if(document.getElementById('app').dataset.route!==r)out[r+'!']='not shown';
       t.sort(function(x,y){return x-y});out[r]=Math.round(t[3]*10)/10;});return out;})()`);
     console.log('draw a screen, median ms: ' + JSON.stringify(draw));

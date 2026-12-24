@@ -73,6 +73,9 @@ app.whenReady().then(async () => {
     await shot('04-guidebook');
     await click('[data-act="close-modal"]');
 
+    /* friends for the streak screen at the end of the lesson: one who has played today, one who has not, one with no streak */
+    await js(`(function(){ window.__c={on:K.cloud.on,user:K.cloud.user,ref:K.cloud.refreshSocial,social:K.cloud.social}; K.cloud.on=true; K.cloud.user=function(){return {email:'ada@example.test'}}; K.cloud.refreshSocial=function(){return Promise.resolve({ok:true})};
+      var f=function(n,t,d){return {name:n,handle:n.toLowerCase(),outfit:'none',today:d,together:t,togetherToday:false,streak:5}}; K.cloud.social={profile:{handle:'ada'},at:K.now(),friends:[f('Mia',12,true),f('Leo',4,false),f('Pia',0,false)],requests:[],sent:[]}; })()`);
     /* play through a real lesson, capturing each exercise type once */
     const before = await js('(function(){var p=K.position(K.S.course);return p.u+":"+p.l;})()');
     await click('.node.current');
@@ -88,7 +91,7 @@ app.whenReady().then(async () => {
       })()`);
       if (state === 'closed') break;
       if (state === 'done') { await shot('07-lesson-complete'); await click('[data-act="l-after"]'); continue; }
-      if (state === 'streak') { await shot('08-streak'); await click('[data-act="l-close"]'); continue; }
+      if (state === 'streak') { await js(`(function(){ var t=[].map.call(document.querySelectorAll('.fs li'),function(l){return l.querySelector('b').textContent+l.querySelector('strong').textContent+(l.classList.contains('lit')?' lit':'');}).join(); if(t!=='Mia13 lit,Leo4') throw new Error('friend streaks are wrong: '+t); if(document.querySelector('.roll .now').textContent!==String(K.S.streak)) throw new Error('the streak number is wrong'); })()`); seen.streak = 1; await shot('08-streak'); await click('[data-act="l-close"]'); continue; }
       if (state === 'card') { if (!seen.card) { seen.card = 1; await shot('05-card'); } await click('[data-act="l-next"]'); continue; }
       const kind = state;
       if (!seen[kind] && kind !== 'Tap the matching pairs') { seen[kind] = 1; shots++; await shot('05-exercise-' + shots); }
@@ -109,6 +112,8 @@ app.whenReady().then(async () => {
       await js('(function(){var n=document.querySelector(\'[data-act="l-next"]\'); if(n) n.click();})()');
       await wait(60);
     }
+    if (!seen.streak) throw new Error('the streak screen did not show');
+    await js('(function(){var c=window.__c;K.cloud.on=c.on;K.cloud.user=c.user;K.cloud.refreshSocial=c.ref;K.cloud.social=c.social;K.render();})()');
     /* finishing the lesson must be recorded under its own key, saved, and move the course on */
     const after = await js(`(function(){ var c=K.S.course; var saved=JSON.parse(localStorage.getItem('kodo.save.v1')).courses[c]; var p=K.position(c); var was=${JSON.stringify(before)};
       var bad=Object.keys(saved.done).concat(Object.keys(saved.part||{})).filter(function(k){return !/^\\d+:\\d+$/.test(k);});
@@ -117,7 +122,17 @@ app.whenReady().then(async () => {
     if (!after.got) throw new Error('lesson ' + before + ' was not recorded');
     if (after.whole && !after.moved) throw new Error('the course did not move on from ' + before);
     console.log('lesson ' + before + ' recorded, course now at ' + after.at);
-    for (const r of ['practice', 'leagues', 'quests', 'shop', 'profile', 'courses', 'settings']) {
+    /* the language switcher and the score page, then a change of language and back: the map must open at that language's next lesson */
+    await click('.switch');
+    await shot('09-languages');
+    await click('[data-act="score-open"]');
+    await shot('09-score');
+    await click('[data-act="close-modal"]');
+    for (const id of ['javascript', 'python']) {
+      await click('.switch'); await click('.ltile[data-id="' + id + '"]');
+      await js(`(function(){ if(K.S.course!=='${id}') throw new Error('did not switch to ${id}'); if(document.querySelector('.modal')) throw new Error('the switcher stayed open'); var n=document.querySelector('.node.current').getBoundingClientRect(); if(n.top<0||n.bottom>innerHeight) throw new Error('${id}: the next lesson is off the screen after switching'); })()`);
+    }
+    for (const r of ['practice', 'leagues', 'quests', 'shop', 'profile', 'settings']) {
       await js('document.querySelector(\'[data-act="go"][data-to="' + r + '"]\').click()');
       await shot('09-' + r);
     }
@@ -126,7 +141,7 @@ app.whenReady().then(async () => {
     await shot('10-dark-theme');
 
     /* friends screens, drawn from sample data (no network is used) */
-    await js(`(function(){ K.S.settings.theme=${JSON.stringify(process.env.KODO_THEME || 'light')}; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="friends"]').click(); })()`);
+    await js(`(function(){ K.S.settings.theme=${JSON.stringify(process.env.KODO_THEME || 'light')}; K.save(); K.cloud.on = true; document.querySelector('[data-act="go"][data-to="leagues"]').click(); document.querySelector('.pages [data-to="friends"]').click(); })()`);
     await wait(300);
     await shot('13-friends-signed-out');
     await js(`(function(){ K.cloud.user = function(){ return { email: 'ada@example.test', uid: 'x' }; }; K.render(); })()`);

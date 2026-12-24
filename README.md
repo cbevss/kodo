@@ -59,9 +59,10 @@ right section, so nobody has to sit through `Hello, World` twice.
 
 **Everything that keeps you coming back**
 
-- **Learning path** drawn as a map: each unit is a sheet with a course of numbered controls, unit notes, and a chest at the finish
+- **Learning path**: every section has its own colour, and each unit is a path of lessons with notes and a chest at the end
 - **Unlimited hearts**: a wrong answer never locks you out of a lesson
-- **Several languages at once**: switch from the top of the map; each keeps its own progress, and resetting one leaves the rest alone
+- **A score for every language**: 2 points a unit, up to 120 for a whole course, with a page showing what each milestone covers
+- **Several languages at once**: switch from the header on any page; each keeps its own progress, and resetting one leaves the rest alone
 - **Badges and achievements**: over 140 badges, five of them per language, and 36 achievements with tiers
 - **XP, levels and a daily goal** with a progress ring
 - **Streaks** with streak freezes for the days life gets in the way
@@ -85,6 +86,7 @@ Your progress stays on your own computer. An account is optional: see [Cloud sav
 |---|---|
 | ![An exercise](docs/05-exercise-1.png) | ![Feedback](docs/06-feedback.png) |
 | ![Lesson complete](docs/07-lesson-complete.png) | ![Streak](docs/08-streak.png) |
+| ![A score for every language](docs/09-score.png) | ![Switching language](docs/09-languages.png) |
 | ![Leagues](docs/09-leagues.png) | ![Shop](docs/09-shop.png) |
 | ![Profile](docs/09-profile.png) | ![Dark theme](docs/10-dark-theme.png) |
 

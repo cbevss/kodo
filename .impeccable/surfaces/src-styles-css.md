@@ -14,6 +14,6 @@ colours, never copied from another product; light and dark themes; no remote ass
 
 ## Direction contract
 
-THESIS: A course is a journey through twelve picture-book worlds, walked with a fox.
+THESIS: A plain page, one bright accent for each section, solid things to press, and one fox beside the next lesson.
 
-The full system is in DESIGN.md. It replaced the orienteering-map look.
+The full system is in DESIGN.md. It replaced the picture-book look, which the owner found too cartoony.

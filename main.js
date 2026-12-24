@@ -25,7 +25,7 @@ function createWindow() {
     icon: path.join(__dirname, 'src', 'assets', 'icon.png'),
     autoHideMenuBar: true,
     /* Windows: Kodo draws its own title bar in the colours of the theme; the system only adds the three window buttons */
-    ...(CUSTOM_BAR ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#2a2350', height: BAR_H } } : {}),
+    ...(CUSTOM_BAR ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#2c2e36', height: BAR_H } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

@@ -1,3 +1,22 @@
+## Kodo 1.6.0
+
+A calmer, cleaner Kodo, and a score for every language.
+
+- **A plain, tidy look.** The illustrated worlds are gone. The map is a clean page with one bright colour for each section, a
+  unit banner that stays at the top, and round lesson buttons: a tick when done, a lock when still ahead. Kodo waits beside
+  your next lesson.
+- **A score for every language.** Every unit you finish adds 2 points, up to 120 for a whole course. Units you skip with a test
+  count too. Open the score to see what each milestone covers. Lessons you have already done are counted.
+- **Switch language from the header.** Tap the language to see all of yours with their scores, or to add another. The map opens
+  at your next lesson.
+- **Five tabs instead of nine.** Quests and the shop are under Rewards, the league and friends are under Compete, and settings
+  are under Profile.
+- **Your streak catches fire.** The first lesson of the day lights the flame and rolls the number on. Streaks you share with
+  friends are shown underneath, with who has played today.
+- The app opens faster, and the bottom tabs no longer sit under the home bar on iPhones.
+
+Your progress, streak, gems and outfits are unchanged.
+
 ## Kodo 1.5.0
 
 A whole new look, made to be fun at any age.

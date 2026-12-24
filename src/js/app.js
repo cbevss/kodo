@@ -101,7 +101,16 @@
       ui.modal('<div class="center"><div class="chest-big">' + K.art('chest', 150, 'shut') + K.art('chestOpen', 150, 'open') + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => '<span class="spill" style="--x:' + (i * 34 - 119) + 'px;--y:' + (-70 - (i * 47) % 60) + 'px;--d:' + (700 + i * 45) + 'ms">' + K.art('gem', 26) + '</span>').join('') + '</div><h2>Unit complete!</h2><p>You found <b>' + gems + ' gems</b> in the chest.</p><button class="btn primary" data-act="close-modal">Collect</button></div>');
       K.render();
     },
-    'pick-course': (d) => { if (!K.courses[d.id]) return; K.S.course = d.id; K.cs(d.id); K.save(true); go('learn'); },
+    /* the language switcher hangs from the button that opens it */
+    'switch-open': (d, ev) => {
+      if (document.querySelector('.modal.drop')) { ui.closeModal(); return; }
+      ui.modal(K.views.switcher()); const m = document.querySelector('.modal'); m.classList.add('drop');
+      const b = ev.target.closest('.switch').getBoundingClientRect(); const nar = K.views.narrow();
+      m.style.setProperty('--dy', Math.round(nar ? $('main').getBoundingClientRect().top : b.top) + 'px'); m.style.setProperty('--dx', Math.round(nar ? 0 : b.right + 14) + 'px');
+    },
+    'score-open': (d) => { if (K.courses[d.id]) ui.modal(K.views.scoreModal(d.id)); },
+    /* the map opens at the next lesson of the language picked, not where the last one was scrolled to */
+    'pick-course': (d) => { if (!K.courses[d.id]) return; const same = d.id === K.S.course && route === 'learn'; if (!same) { K.S.course = d.id; K.cs(d.id); K.views.sec = null; K.save(true); $('app').dataset.route = ''; K.sfx('tap'); } go('learn'); },
     /* tap Kodo and Kodo answers */
     poke: (d, ev) => {
       const b = ev.target.closest('.fox-btn'); if (!b) return; const old = b.querySelector('.kodo'); const h = Number(old.getAttribute('height')) || 120;

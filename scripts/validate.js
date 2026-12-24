@@ -114,6 +114,14 @@ if (!errors.length) {
   K.place('csharp', 7); eq(K.position('csharp').u, 35, 'placing at section 8 starts at unit 36'); eq(K.courseProgress('csharp') >= 0.5 && K.courseProgress('csharp') < 0.65, true, 'seven of twelve sections is past half way');
   K.cs('python').done[K.lessonKey(0, 0)] = 1; K.cs('python').xp = 10; K.S.xp = 10; K.S.stats.lessons = 1;
   eq(K.buildLesson({ course: 'python', mode: 'practice', attempt: 1 }).every((e) => e.ui === 0 && e.li === 0), true, 'practice only uses finished lessons');
+  /* the score: 2 points a unit, 10 a section, 120 a course, the same in every language, never rounded up */
+  eq(K.score('csharp'), 70, 'seven sections are worth 70'); eq(K.score('python') > 0 && K.score('python') < K.UNIT_POINTS, true, 'one lesson is part of a unit');
+  for (const id of K.order) {
+    const was = K.S.courses[id]; const c = K.courses[id]; delete K.S.courses[id]; eq(K.score(id), 0, id + ': starts at 0');
+    eq(K.scoreMax(id), 120, id + ': the whole course is 120'); eq(K.scoreMarks(id).map((m) => m.at).join(), '2,10,20,30,40,50,60,70,80,90,100,110,120', id + ': marks at each section');
+    let last = 0; for (let u = 0; u < c.units.length; u++) for (let l = 0; l < K.unitLen(id, u); l++) { K.cs(id).done[K.lessonKey(u, l)] = 1; const now = K.score(id); if (now < last) err(id + ': the score fell at ' + u + ':' + l); last = now; if (l === K.unitLen(id, u) - 1 && now !== (u + 1) * 2) err(id + ': unit ' + (u + 1) + ' ends at ' + now); }
+    eq(K.scoreNext(id), null, id + ': nothing is left after 120'); if (was) K.S.courses[id] = was; else delete K.S.courses[id];
+  }
   /* badges earned when courses had 4 sections are put right, keeping their date */
   K.S.badges['csharp-done'] = '2026-01-02'; K.S.badges.graduate = '2026-01-02'; K.checkBadges();
   eq(K.S.badges['csharp-done'], undefined, 'an old graduate badge is taken back'); eq(K.S.badges['csharp-s4'], '2026-01-02', 'and kept as the section 4 badge with its date'); eq(K.S.badges.graduate, undefined, 'the finish line badge waits for a whole course');

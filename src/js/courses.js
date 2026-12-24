@@ -156,6 +156,22 @@
   K.unitsDone = (cid) => { const c = K.courses[cid]; let n = 0; for (let u = 0; u < c.units.length; u++) if (K.unitDone(cid, u)) n++; return n; };
   K.sectionsDone = (cid) => { const c = K.courses[cid]; let n = 0; for (let s = 0; s < c.sections.length; s++) if (K.sectionDone(cid, s)) n++; return n; };
   K.courseProgress = (cid) => { const c = K.courses[cid]; return K.S.courses[cid] ? K.lessonsDone(cid) / Math.max(1, K.courseLessons(cid)) : 0; };
+  /* The score of a language: every unit is worth the same 2 points, shared out over its lessons and their parts, so a
+     whole section is 10 and a finished course is 120. One decimal, always rounded down: a score is never flattered. */
+  K.UNIT_POINTS = 2;
+  K.score = (cid) => {
+    const c = K.courses[cid]; const st = K.S.courses[cid]; if (!c || !st) return 0; let sum = 0;
+    for (let u = 0; u < c.units.length; u++) {
+      const len = K.unitLen(cid, u); let n = 0;
+      for (let l = 0; l < len; l++) n += K.lessonDone(cid, u, l) ? 1 : st.part && st.part[key(u, l)] ? K.partsDone(cid, u, l) / K.partCount(cid, u, l) : 0;
+      sum += n / len;
+    }
+    return Math.floor(sum * K.UNIT_POINTS * 10 + 1e-6) / 10;
+  };
+  K.scoreMax = (cid) => K.courses[cid].units.length * K.UNIT_POINTS;
+  /* the marks on the way up: the first unit, then the end of each section */
+  K.scoreMarks = (cid) => { const c = K.courses[cid]; return [{ at: K.UNIT_POINTS, t: c.units[0].t, d: c.units[0].d }].concat(c.sections.map((s) => ({ at: (s.first + s.units.length) * K.UNIT_POINTS, t: s.t, d: s.d }))); };
+  K.scoreNext = (cid) => { const now = K.score(cid); const m = K.scoreMarks(cid); const i = m.findIndex((x) => x.at > now); return i < 0 ? null : { from: i ? m[i - 1].at : 0, to: m[i].at, t: m[i].t }; };
   K.sectionOf = (cid, ui) => { const c = K.courses[cid]; const u = c.units[Math.min(ui, c.units.length - 1)]; return u ? u.sec : 0; };
   K.lessonTitle = (cid, ui, li) => { const u = K.courses[cid].units[ui]; return li < u.lessons.length ? u.lessons[li].t : 'Unit review'; };
   K.markJump = (cid, ui) => {

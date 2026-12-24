@@ -70,9 +70,6 @@
     const to = t.getBoundingClientRect();
     t.animate([{ transform: 'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scale(1.08)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3, 1.3, .5, 1)' });
   }
-  const sectionNow = () => { const o = L.o; const c = K.courses[o.course]; return c && (o.mode === 'lesson' || o.mode === 'legend' || o.mode === 'jump') ? K.sectionOf(o.course, o.unit) : c ? K.sectionOf(o.course, Math.min(K.position(o.course).u, c.units.length - 1)) : 0; };
-  const scene = () => { const w = K.world(sectionNow()); return '<div class="l-scene' + (w.ink === '#ffffff' ? ' night' : '') + '" style="' + K.worldVars(sectionNow()) + '" aria-hidden="true">' + [1, 2].map((n) => '<svg class="air a' + n + '" viewBox="-50 -50 100 56"><use href="#t-' + w.air + '"/></svg>').join('') + K.hills(sectionNow(), 220) + '</div>'; };
-
   function prepare() {
     const e = cur(); L.sel = null; L.phase = e.type === 'card' ? 'card' : 'answer';
     const v = L.view = {};
@@ -174,7 +171,7 @@
 
   function footer() {
     const e = cur();
-    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="fb-face">' + K.mascot('think', 48, undefined, 'nod') + '</span><span class="muted">Read this first. Questions about it come next.</span><span class="grow"></span><button class="btn primary big" id="l-next" data-act="l-next">Got it</button></div></div>';
+    if (L.phase === 'card') return '<div class="l-foot"><div class="l-foot-in"><span class="muted">Read this first. Questions about it come next.</span><span class="grow"></span><button class="btn primary big" id="l-next" data-act="l-next">Got it</button></div></div>';
     if (L.phase === 'answer') {
       const skip = e.type === 'match' ? '' : '<button class="btn ghost big" data-act="l-skip">Skip</button>';
       return '<div class="l-foot"><div class="l-foot-in">' + skip + '<span class="grow"></span>' +
@@ -202,16 +199,16 @@
   const MODE_NAMES = { jump: 'Skip test', practice: 'Unit rewind', mistakes: 'Mistakes review', speed: 'Speed round', place: 'Placement check' };
   const inCourse = () => { const o = L.o; const c = K.courses[o.course]; return (o.mode === 'lesson' || o.mode === 'legend') && c && c.units[o.unit]; };
 
-  /* how far along the lesson is: Kodo's face runs along the bar */
+  /* how far along the lesson is */
   function progress() {
     const of = L.queue.length; const at = L.phase === 'feedback' ? L.i + 1 : L.i; const p = Math.round(100 * at / of);
-    return '<div class="l-bar" role="img" aria-label="Step ' + Math.min(L.i + 1, of) + ' of ' + of + '"><i style="width:' + p + '%" data-p="' + p + '"></i><span class="runner" style="left:' + p + '%">' + K.mascot(L.phase === 'feedback' && !L.last.ok ? 'sad' : L.combo >= 3 ? 'cheer' : 'happy', 38, undefined, '') + '</span></div>';
+    return '<div class="l-bar" role="img" aria-label="Step ' + Math.min(L.i + 1, of) + ' of ' + of + '"><i style="width:' + p + '%" data-p="' + p + '"></i></div>';
   }
   /* each click redraws the screen, so the bar is put back where it was and then let go */
   function slideBar() {
-    const i = el().querySelector('.l-bar i'); const r = el().querySelector('.runner'); if (!i) return;
+    const i = el().querySelector('.l-bar i'); if (!i) return;
     const to = Number(i.dataset.p); const was = L.barAt || 0; L.barAt = to; if (was === to || !K.moves()) return;
-    i.style.width = was + '%'; r.style.left = was + '%'; i.getBoundingClientRect(); i.style.width = to + '%'; r.style.left = to + '%'; r.classList.add('run');
+    i.style.width = was + '%'; i.getBoundingClientRect(); i.style.width = to + '%';
   }
 
   function render() {
@@ -223,7 +220,7 @@
     const mood = L.phase === 'card' ? 'think' : L.phase === 'feedback' ? (L.cheer ? L.cheer.mood : L.last.ok ? (L.combo >= 5 ? 'wow' : 'happy') : 'sad') : L.combo >= 3 ? 'happy' : 'idle';
     const move = L.phase === 'card' ? 'nod' : L.phase === 'feedback' ? (L.last.ok ? (L.combo >= 5 ? 'party' : 'hop') : 'shakeno') : 'bob';
     const key = L.i + (e.type === 'card' ? 'c' : 'q'); const fresh = L.shown !== key; L.shown = key;
-    el().innerHTML = scene() +
+    el().innerHTML =
       '<header class="l-top"><button class="iconbtn" data-act="l-quit" aria-label="Leave the lesson" title="Leave">' + K.icon('x') + '</button>' +
       '<div class="l-mid">' + (o.mode === 'speed' ? '' : progress()) + '<h1 class="l-name"><b>' + K.h(title) + '</b> ' + sub + '</h1></div>' +
       (L.seen.length && L.phase !== 'card' ? '<button class="iconbtn" data-act="l-recap" aria-label="Show the cards again" title="Show the cards again">' + K.art('book', 28) + '</button>' : '') +
@@ -298,14 +295,14 @@
     const text = why === 'hearts' ? 'Hearts refill over time. You can also practise to earn one back, or refill with gems.'
       : jump ? 'Three mistakes ends a jump test. Work through the lessons or try again.' : 'Three mistakes ends a legendary run. Give it another go!';
     L.phase = 'failed';
-    el().innerHTML = scene() + '<div class="l-end"><div class="end-in">' + K.fox('sad', 230, undefined, 'droop') + '<h1>' + title + '</h1><p class="muted">' + text + '</p></div><div class="row center">' +
+    el().innerHTML = '<div class="l-end"><div class="end-in">' + K.fox('sad', 200, undefined, 'droop') + '<h1>' + title + '</h1><p class="muted">' + text + '</p></div><div class="row center">' +
       (why === 'hearts' ? '<button class="btn primary" data-act="l-refill">' + K.icon('gem') + ' Refill for ' + K.PRICES.refill + '</button>' : '') +
       '<button class="btn" id="l-next" data-act="l-close">' + (legend || jump ? 'Back to path' : 'End lesson') + '</button></div></div>';
   }
 
   function finish() {
     clearInterval(timer);
-    const o = L.o; const S = K.S; const st = K.cs(o.course);
+    const o = L.o; const S = K.S; const st = K.cs(o.course); const wasScore = K.score(o.course);
     const ms = K.now() - L.start; const perfect = L.mistakes === 0;
     const answered = L.correct + L.mistakes;
     const acc = answered ? Math.round(100 * L.correct / answered) : 100;
@@ -330,6 +327,8 @@
     if (o.mode === 'practice' || o.mode === 'mistakes') K.gainHeart(1);
 
     const streakUp = xp > 0 ? K.bumpStreak() : false;
+    /* ask for the friend streaks now, so they are up to date by the time the streak screen shows them */
+    if (streakUp && K.cloud && K.cloud.on && K.cloud.user()) K.cloud.refreshSocial().then(() => { const box = document.getElementById('fstreaks'); if (box) box.outerHTML = friendStreaks(true); }).catch(() => {});
     if (xp > 0) K.addXp(xp, o.course);
     S.gems += gems;
     if (o.mode !== 'place') S.stats.lessons++;
@@ -348,21 +347,22 @@
     const stars = perfect ? 3 : acc >= 80 ? 2 : 1;
     let extra = '';
     if ((o.mode === 'practice' || o.mode === 'mistakes') && !K.unlimitedHearts()) extra += '<p class="note">' + K.icon('heart') + ' You earned a heart back.</p>';
+    const score = K.score(o.course); if (score > wasScore && o.mode !== 'place') extra += '<p class="note upscore">' + K.badge(K.courses[o.course], 28) + ' Score ' + wasScore.toFixed(1) + ' ' + K.icon('arrow') + ' <b>' + score.toFixed(1) + '</b></p>';
     if (gems) extra += '<p class="note">' + K.icon('gem') + ' +' + gems + ' gems for going legendary.</p>';
     if (K.boostOn() && xp > 0) extra += '<p class="note">' + K.icon('bolt') + ' Double XP boost applied.</p>';
-    newAch.forEach((n) => { extra += '<p class="note gold">' + K.icon(n.a.icon) + ' Achievement: ' + K.h(n.a.name) + ' level ' + n.lv + ' (+20 gems)</p>'; });
+    newAch.forEach((n) => { extra += '<p class="note gold">' + K.icon(n.a.icon) + ' ' + K.h(n.a.name) + ' level ' + n.lv + ', +20 gems</p>'; });
     if (newBadges.length) extra += '<div class="newbadges">' + newBadges.slice(0, 4).map((b) => K.views.badgeTile(b, true)).join('') + '</div><p class="note">New badge' + (newBadges.length > 1 ? 's' : '') + ' on your profile' + (newBadges.length > 4 ? ', and ' + (newBadges.length - 4) + ' more' : '') + '.</p>';
     if (o.mode === 'place') {
       const c = K.courses[o.course]; const sec = c.sections[placedAt];
       L.phase = 'done'; L.after = { streakUp: false };
-      el().innerHTML = scene() + rain(placedAt > 0 ? 40 : 0) + '<div class="l-end"><div class="end-in">' + K.fox(placedAt > 0 ? 'cheer' : 'happy', 230, undefined, placedAt > 0 ? 'party' : 'bob') + '<h1>' + (placedAt > 0 ? 'You start at section ' + (placedAt + 1) : 'You start at the beginning') + '</h1><p class="muted">' +
+      el().innerHTML = rain(placedAt > 0 ? 24 : 0) + '<div class="l-end"><div class="end-in">' + K.fox(placedAt > 0 ? 'cheer' : 'happy', 230, undefined, placedAt > 0 ? 'party' : 'bob') + '<h1>' + (placedAt > 0 ? 'You start at section ' + (placedAt + 1) : 'You start at the beginning') + '</h1><p class="muted">' +
         (placedAt > 0 ? 'Everything before <b>' + K.h(sec.t) + '</b> is marked as done. You can still open any earlier lesson to practise it.' : 'A few of the early questions were new to you, so the course starts from lesson 1. Nothing is skipped, and nothing is assumed.') + '</p>' + extra +
         '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Go to the map</button></div></div>';
       return;
     }
 
     L.phase = 'done'; L.after = { streakUp: streakUp };
-    el().innerHTML = scene() + rain(perfect ? 70 : 36) + '<div class="l-end"><div class="end-in"><div class="endmark">' + flags(perfect ? 22 : 14) + '<div class="stars" role="img" aria-label="' + stars + ' of 3 stars">' + [1, 2, 3].map((i) => '<span class="' + (i <= stars ? 'on' : '') + '" style="--i:' + i + '">' + K.art('star', i === 2 ? 78 : 58) + '</span>').join('') + '</div>' + K.fox(perfect ? 'wow' : 'cheer', 230, undefined, 'party') + '</div><h1>' + titles[o.mode] + '</h1>' +
+    el().innerHTML = rain(perfect ? 36 : 18) + '<div class="l-end"><div class="end-in"><div class="endmark">' + flags(perfect ? 22 : 14) + '<div class="stars" role="img" aria-label="' + stars + ' of 3 stars">' + [1, 2, 3].map((i) => '<span class="' + (i <= stars ? 'on' : '') + '" style="--i:' + i + '">' + K.art('star', i === 2 ? 78 : 58) + '</span>').join('') + '</div>' + K.fox(perfect ? 'wow' : 'cheer', 230, undefined, 'party') + '</div><h1>' + titles[o.mode] + '</h1>' +
       '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.art('bolt', 30) + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
       '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.art('target', 30) + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
       '<div class="tile blue"><span>Time</span><b>' + K.art('clock', 30) + K.dur(ms) + '</b></div></div>' + extra +
@@ -390,12 +390,26 @@
     requestAnimationFrame(step);
   }
 
+  /* Friend streaks that are running, or that start today because both have now played. A list fetched on an earlier day
+     says nothing about today, so it is not shown until it has been fetched again. */
+  function friendStreaks(still) {
+    const C = K.cloud; const F = C && C.on && C.user() ? C.social : null; const box = (h) => '<div id="fstreaks"' + (still ? ' class="still"' : '') + '>' + h + '</div>';
+    if (!F || !F.at || K.dayStr(new Date(F.at)) !== K.today()) return box('');
+    const list = F.friends.map((p) => { const lit = p.togetherToday || p.today; return { p: p, lit: lit, n: p.together + (lit && !p.togetherToday ? 1 : 0) }; }).filter((x) => x.n > 0).sort((a, b) => b.lit - a.lit || b.n - a.n);
+    if (!list.length) return box('');
+    return box('<h2>Friend streaks</h2><ul class="fs">' + list.slice(0, 4).map((x, i) => '<li class="' + (x.lit ? 'lit' : '') + '" style="--i:' + i + '">' + K.mascot('idle', 40, x.p.outfit) + '<div class="grow"><b>' + K.h(x.p.name) + '</b><span>' + (x.lit ? 'You both played today' : 'Waiting for ' + K.h(x.p.name) + ' to play') + '</span></div>' + K.art('flame', 28) + '<strong>' + x.n + '</strong></li>').join('') + '</ul>' + (list.length > 4 ? '<p class="muted">and ' + (list.length - 4) + ' more</p>' : ''));
+  }
+
+  /* The day's first lesson: a cold flame showing yesterday's number catches fire and the number rolls on. The page is
+     written as it ends up; the animations only play the way there, so with motion off it is simply lit. */
   function streakScreen() {
-    const S = K.S;
-    K.sfx('streak');
-    el().innerHTML = scene() + rain(30) + '<div class="l-end"><div class="end-in"><div class="bigflame">' + K.art('flame', 190) + '<b>' + S.streak + '</b>' + K.fox('wow', 150, undefined, 'party') + '</div><h1>' + S.streak + ' day streak!</h1>' +
-      '<p class="muted">' + (S.streak === 1 ? 'The fire is lit. Come back tomorrow to keep it burning.' : 'Your fire is growing. Come back tomorrow to keep it burning.') + '</p>' +
-      V.week() + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
+    const S = K.S; const lit = K.moves() ? 550 : 0;
+    setTimeout(() => { K.sfx('streak'); K.buzz([30, 40, 60]); }, lit);
+    el().innerHTML = '<div class="l-end streak"><div class="end-in"><div class="bigflame">' + K.art('flame', 170, 'cold') + '<span class="flash"></span>' + K.art('flame', 170, 'hot') +
+      '<span class="sparks" aria-hidden="true">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => '<i style="--t:' + (i * 36 - 90) + 'deg;--c:' + ['#ff8a1f', '#ffc928'][i % 2] + '"></i>').join('') + '</span></div>' +
+      '<h1><span class="vh">' + S.streak + '</span><span class="roll" aria-hidden="true"><i class="was">' + (S.streak - 1) + '</i><i class="now">' + S.streak + '</i></span> day streak</h1>' +
+      '<p class="muted">' + (S.streak === 1 ? 'The fire is lit. Come back tomorrow to keep it burning.' : 'Come back tomorrow to keep it burning.') + '</p>' +
+      V.week() + friendStreaks() + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
   }
 
   K.lessonAct = (act) => {
