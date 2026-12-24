@@ -1,3 +1,17 @@
+## Kodo 1.6.1
+
+Kodo is now an Android app.
+
+- **Install it on your phone.** Download `Kodo-1.6.1-android.apk` and open it. It works on Android 8 and newer, on phones and
+  tablets, with every lesson inside the app, so it works offline.
+- **On a Samsung Galaxy,** Auto Blocker may stop the install, because it refuses any app that is not from a store. Turn it off
+  under Settings, Security and privacy, Auto Blocker, install Kodo, then turn it back on.
+- **It behaves like a phone app.** The back button closes dialogs, asks before leaving a lesson and returns to the map. The
+  status bar follows the light and dark themes, and a new version is announced in the app.
+- Already using Kodo in your phone's browser? Sign in to the same account in the app and your progress comes with you.
+
+Nothing changes on Windows and Linux.
+
 ## Kodo 1.6.0
 
 A calmer, cleaner Kodo, and a score for every language.

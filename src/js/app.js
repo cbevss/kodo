@@ -71,6 +71,14 @@
     if (last && !last.seen && !document.querySelector('.modal')) { last.seen = true; K.save(); ui.modal(K.views.leagueResult(last)); }
   };
   const go = (to) => { route = to; ui.closeModal(); K.render(); };
+  /* a phone's back button: false means there is nothing left to go back to, so the app may close */
+  K.back = () => {
+    if (document.querySelector('.modal')) { ui.closeModal(); return true; }
+    if (K.inLesson()) { const on = document.querySelector('.l-end #l-next'); if (on) on.click(); else K.lessonAct('l-quit'); return true; }
+    if (!K.S.onboarded) { if (!ob.step) return false; ob.step--; K.render(); return true; }
+    if (route === 'learn') return false;
+    go('learn'); return true;
+  };
   /* the map is drawn differently on a phone-width window, so redraw when the window crosses that width */
   let wasNarrow = K.views.narrow();
   window.addEventListener('resize', () => { const n = K.views.narrow(); if (n !== wasNarrow) { wasNarrow = n; if (route === 'learn' && !K.inLesson() && !document.querySelector('.modal')) K.render(); } });
@@ -154,12 +162,12 @@
     'save-name': () => { const v = $('name-in').value.trim(); if (!v) { ui.toast('Type a name first.'); return; } K.S.name = v.slice(0, 20); K.save(true); ui.toast('Saved.'); K.render(); },
     'dismiss-freeze': () => { K.S.frozeNote = 0; K.save(true); K.render(); },
     export: async () => {
-      if (!window.kodoHost) { ui.toast('Export is only available in the desktop app.'); return; }
+      if (!window.kodoHost) { ui.toast('Export is only available in the installed app.'); return; }
       const r = await window.kodoHost.exportSave(K.exportText());
       if (r && r.ok) ui.toast('Progress exported.'); else if (r && r.error) ui.toast('Export failed: ' + r.error);
     },
     import: async () => {
-      if (!window.kodoHost) { ui.toast('Import is only available in the desktop app.'); return; }
+      if (!window.kodoHost) { ui.toast('Import is only available in the installed app.'); return; }
       const r = await window.kodoHost.importSave();
       if (!r || !r.ok) { if (r && r.error) ui.toast('Import failed: ' + r.error); return; }
       try { K.importText(r.text); ui.toast('Progress imported.'); route = 'learn'; K.render(); }
@@ -272,14 +280,14 @@
       setTimeout(() => { const b = document.querySelector('[data-act="acc-resend"]'); if (b) b.disabled = false; }, 30000);
     },
     'acc-sync': async () => { ui.toast('Syncing…'); await K.cloud.sync(); ui.toast(K.cloud.error || 'Everything is saved online.'); K.render(); },
-    'acc-out': async () => { await K.cloud.signOut(); ui.toast('Signed out. Your progress stays on this computer.'); K.render(); },
-    'acc-delete': () => ui.confirm('Delete your account?', 'This erases your Kodo account, its online save and your league scores for good. Progress on this computer stays.', 'Delete account', async () => {
+    'acc-out': async () => { await K.cloud.signOut(); ui.toast('Signed out. Your progress stays on this device.'); K.render(); },
+    'acc-delete': () => ui.confirm('Delete your account?', 'This erases your Kodo account, its online save and your league scores for good. Progress on this device stays.', 'Delete account', async () => {
       const r = await K.cloud.deleteAccount();
       ui.toast(r.error ? 'Could not delete the account: ' + r.error : 'Account deleted.'); K.render();
     }),
     reset: () => {
       const cid = K.S.course; const name = K.courses[cid].name;
-      ui.confirm('Reset ' + name + ' progress?', 'This erases your ' + name + ' lessons, chests and legendary marks on this computer' + (K.cloud && K.cloud.user() ? ' and in your online save' : '') + '. Your other languages, XP, streak, gems and badges are kept. It cannot be undone.', 'Reset ' + name, () => {
+      ui.confirm('Reset ' + name + ' progress?', 'This erases your ' + name + ' lessons, chests and legendary marks on this device' + (K.cloud && K.cloud.user() ? ' and in your online save' : '') + '. Your other languages, XP, streak, gems and badges are kept. It cannot be undone.', 'Reset ' + name, () => {
         K.resetCourse(cid); K.views.sec = null; route = 'learn'; K.render(); ui.toast(name + ' is back at the start.');
       });
     },

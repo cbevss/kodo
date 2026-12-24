@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Learn to code in bite-sized lessons.</b><br>
-  A free, offline, gamified coding tutor for Windows and Linux. Sixteen languages, one friendly fox.
+  A free, offline, gamified coding tutor for Windows, Linux and Android. Sixteen languages, one friendly fox.
 </p>
 
 <p align="center">
@@ -26,9 +26,13 @@ Grab the installer for your system from the **[latest release](https://github.co
 | Windows 10/11, 64-bit | `Kodo-Setup-<version>-windows-x64.exe` | Run it and follow the installer. |
 | Linux, any distro, 64-bit | `Kodo-<version>-linux-x86_64.AppImage` | `chmod +x Kodo-*.AppImage`, then run it. |
 | Debian and Ubuntu, 64-bit | `Kodo-<version>-linux-amd64.deb` | `sudo apt install ./Kodo-*.deb` |
+| Android 8 and newer | `Kodo-<version>-android.apk` | Open it on the phone and allow your browser to install apps. |
 
 The Windows installer is not code-signed, so SmartScreen may show a warning the first time.
 Choose **More info**, then **Run anyway**. Every release includes `SHA256SUMS.txt` so you can verify your download.
+
+On newer Samsung Galaxy phones, Auto Blocker stops every app that is not from a store. Turn it off under **Settings**,
+**Security and privacy**, **Auto Blocker** to install or update Kodo, then turn it back on.
 
 ## What you get
 
@@ -151,7 +155,8 @@ npm run dist       # build an installer for the system you are on (output in dis
 
 Pushing a tag such as `v1.2.3` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 tests the content, builds the Windows installer on Windows and the AppImage and `.deb` on Linux, and attaches
-them to a GitHub release with checksums.
+them to a GitHub release with checksums. It also builds and signs the Android app; [docs/ANDROID.md](docs/ANDROID.md) covers
+that build and its signing key.
 
 ## Project layout
 
@@ -160,6 +165,8 @@ main.js, preload.js     Electron shell (sandboxed renderer, no remote content)
 src/index.html          Single page
 src/styles.css          All styling, dark and light themes
 src/js/util.js          Helpers, icons, seeded random numbers
+android/                The Android app: one Java class, its page bridge (host.js) and icons
+scripts/build-android.js  Packs src/ into a signed APK (npm run dist:android)
 site/                   The download site at kodofox.com (static HTML, CSS and one script)
 scripts/build-web.js    Builds web-dist/: the site at /, Kodo in the browser at /app/ (deployed by Cloudflare)
 src/js/state.js         Hearts, streaks, XP, quests, leagues, achievements, shop, save merging

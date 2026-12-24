@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kodo">#6d3fe0</color>
+    <style name="Kodo" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/kodo</item>
+        <item name="android:statusBarColor">@color/kodo</item>
+        <item name="android:navigationBarColor">@color/kodo</item>
+    </style>
+</resources>

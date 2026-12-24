@@ -4,8 +4,8 @@
 (function () {
   var API = 'https://api.github.com/repos/cbevss/kodo/releases/latest';
   var ua = navigator.userAgent || '';
-  var os = /Windows/i.test(ua) ? 'windows' : /Android|iPhone|iPad|iPod/i.test(ua) ? 'mobile' : /Linux|X11/i.test(ua) ? 'linux' : /Mac/i.test(ua) ? 'mac' : '';
-  var mainKey = os === 'windows' ? 'windows-x64.exe' : os === 'linux' ? 'x86_64.AppImage' : '';
+  var os = /Windows/i.test(ua) ? 'windows' : /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Linux|X11/i.test(ua) ? 'linux' : /Mac/i.test(ua) ? 'mac' : '';
+  var mainKey = os === 'windows' ? 'windows-x64.exe' : os === 'linux' ? 'x86_64.AppImage' : os === 'android' ? '-android.apk' : '';
   var label = document.getElementById('dl-main-label');
   var note = document.getElementById('dl-main-note');
   var main = document.getElementById('dl-main');
@@ -13,8 +13,9 @@
   function all(text) { return text + ' <a href="#download">All downloads</a>'; }
   if (os === 'windows') label.textContent = 'Download for Windows';
   else if (os === 'linux') label.textContent = 'Download for Linux';
-  else if (os === 'mac') { main.setAttribute('href', '#download'); label.textContent = 'See downloads'; note.innerHTML = 'Kodo runs on Windows and Linux. There is no macOS build yet.'; }
-  else if (os === 'mobile') { main.setAttribute('href', '#download'); label.textContent = 'See downloads'; note.innerHTML = 'Kodo is a desktop app for Windows and Linux. Open this page on your computer to install it.'; }
+  else if (os === 'android') { label.textContent = 'Download for Android'; note.innerHTML = 'Free, for phones and tablets. <a href="#download">How to install it</a>'; }
+  else if (os === 'mac') { main.setAttribute('href', '#download'); label.textContent = 'See downloads'; note.innerHTML = 'There is no macOS app yet, but Kodo also runs <a href="/app/">in your browser</a>.'; }
+  else if (os === 'ios') { main.setAttribute('href', '#download'); label.textContent = 'See downloads'; note.innerHTML = 'There is no iPhone app yet, but Kodo also runs <a href="/app/">in your browser</a>.'; }
 
   function mb(bytes) { return Math.round(bytes / 1048576) + ' MB'; }
   function safe(url) { return typeof url === 'string' && url.indexOf('https://github.com/cbevss/kodo/releases/download/') === 0; }
@@ -46,7 +47,8 @@
       var m = mainKey && find(mainKey);
       if (m) {
         main.setAttribute('href', m.browser_download_url);
-        note.innerHTML = all((os === 'windows' ? 'Windows 10 and 11' : 'AppImage, 64-bit') + ', ' + mb(m.size) + ', free.');
+        if (os === 'android') note.innerHTML = 'Android 8 and newer, ' + mb(m.size) + ', free. <a href="#download">How to install it</a>';
+        else note.innerHTML = all((os === 'windows' ? 'Windows 10 and 11' : 'AppImage, 64-bit') + ', ' + mb(m.size) + ', free.');
       }
     })
     .catch(function () { /* keep the releases-page links */ });

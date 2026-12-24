@@ -3,6 +3,9 @@ dist/
 web-dist/
 .wrangler/
 *.log
+*.p12
+*.jks
+*.keystore
 .DS_Store
 .impeccable/review/
 .impeccable/questions/

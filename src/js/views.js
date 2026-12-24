@@ -355,10 +355,10 @@
   const cloudCards = () => {
     const C = K.cloud; if (!C || !C.on) return '';
     const u = C.user();
-    if (!u) return '<h2>Cloud save</h2><div class="card set">' + K.mascot('think', 56) + '<div class="grow"><b>Keep your progress safe</b><p class="muted small">A free account saves your progress online, brings it to any computer and puts real learners in your league.</p></div><button class="btn sm" data-act="acc-open" data-mode="in">Sign in</button><button class="btn sm primary" data-act="acc-open" data-mode="up">Create account</button></div>';
+    if (!u) return '<h2>Cloud save</h2><div class="card set">' + K.mascot('think', 56) + '<div class="grow"><b>Keep your progress safe</b><p class="muted small">A free account saves your progress online, brings it to any device and puts real learners in your league.</p></div><button class="btn sm" data-act="acc-open" data-mode="in">Sign in</button><button class="btn sm primary" data-act="acc-open" data-mode="up">Create account</button></div>';
     const state = C.busy ? 'Syncing…' : C.error ? C.error : C.lastSync ? 'Saved online ' + since(C.lastSync) + '.' : 'Waiting to sync.';
     return '<h2>Cloud save</h2><div class="card set"><div class="grow"><b>' + K.h(u.email) + '</b><p class="muted small' + (C.error && !C.busy ? ' warn' : '') + '">' + K.h(state) + '</p></div><button class="btn sm" data-act="acc-sync">Sync now</button><button class="btn sm" data-act="acc-out">Sign out</button></div>' +
-      '<div class="card set"><div class="grow"><b>Delete account</b><p class="muted small">Erase your account, its online save and your league scores. Progress on this computer stays.</p></div><button class="btn sm danger" data-act="acc-delete">Delete</button></div>';
+      '<div class="card set"><div class="grow"><b>Delete account</b><p class="muted small">Erase your account, its online save and your league scores. Progress on this device stays.</p></div><button class="btn sm danger" data-act="acc-delete">Delete</button></div>';
   };
   /* ---------- friends ---------- */
   V.friends = () => {
@@ -430,7 +430,7 @@
   };
   V.account = (mode, email) => {
     const T = {
-      in: ['Sign in', 'Your online progress is combined with what is on this computer. Nothing is lost.', 'Sign in'],
+      in: ['Sign in', 'Your online progress is combined with what is on this device. Nothing is lost.', 'Sign in'],
       up: ['Create account', 'Save your progress online and compete with real learners. Other learners see your username, never your email.', 'Create account'],
       code: ['Check your email', 'Kodo sent a code to ' + email + '. Type it here. It can take a minute to arrive; check your junk folder too.', 'Confirm'],
       forgot: ['Reset your password', 'Type your email and Kodo will send you a reset code.', 'Send the code'],
@@ -454,11 +454,15 @@
 
   /* ---------- settings ---------- */
   /* ---------- updates ---------- */
+  const onAndroid = () => !!window.kodoHost && window.kodoHost.platform === 'android';
+  /* an Android phone needs the file itself; a computer gets the page that lists them */
+  const newestUrl = (u) => (onAndroid() ? window.kodoHost.downloadUrl(u.version) : 'https://github.com/cbevss/kodo/releases/latest');
   const updText = (u) => {
     if (!u || u.state === 'off') return 'This copy of Kodo does not update itself.';
     if (u.state === 'checking') return 'Checking for a new version…';
     if (u.state === 'downloading') return 'Downloading Kodo ' + K.h(u.version || '') + '… ' + (u.percent || 0) + '%';
     if (u.state === 'ready') return 'Kodo ' + K.h(u.version || '') + ' is ready. It installs when you restart or next close Kodo.';
+    if (u.state === 'manual' && onAndroid()) return 'Kodo ' + K.h(u.version || '') + ' is out. Download it, then open the file to update. Your progress is kept.';
     if (u.state === 'manual') return 'Kodo ' + K.h(u.version || '') + ' is out. This copy was installed as a system package, so download the new one to update.';
     if (u.state === 'error') return K.h(u.message || 'The update check failed.');
     if (u.state === 'none') return 'You have the newest version.';
@@ -469,7 +473,7 @@
     if (!window.kodoHost || !window.kodoHost.updateCheck || !u || u.state === 'off') return '';
     let btn = '<button class="btn sm" data-act="upd-check"' + (u.state === 'checking' || u.state === 'downloading' ? ' disabled' : '') + '>Check now</button>';
     if (u.state === 'ready') btn = '<button class="btn sm primary" data-act="upd-install">Restart and update</button>';
-    else if (u.state === 'manual') btn = '<a class="btn sm primary" href="https://github.com/cbevss/kodo/releases/latest" target="_blank" rel="noreferrer">Download</a>';
+    else if (u.state === 'manual') btn = '<a class="btn sm primary" href="' + K.h(newestUrl(u)) + '" target="_blank" rel="noreferrer">Download</a>';
     return '<h2>Updates</h2><div class="card set"><div class="grow"><b>Update automatically</b><p class="muted small">' + (u.mode === 'notify' ? 'Kodo checks GitHub for new versions and tells you when one is out.' : 'Kodo checks GitHub for new versions, downloads them in the background and installs them when you restart.') + '</p></div><button class="toggle' + (on ? ' on' : '') + '" data-act="upd-toggle" role="switch" aria-checked="' + on + '"><i></i></button></div>' +
       '<div class="card set"><div class="grow"><b>Kodo ' + K.h(u.current || K.version || '') + '</b><p class="muted small" id="upd-text">' + updText(u) + '</p></div>' + btn + '</div>';
   };
@@ -477,7 +481,7 @@
     const u = K.update;
     if (!u || K.updateHidden === u.version) return '';
     if (u.state === 'ready') return '<div class="updbar"><span>' + K.icon('arrow') + ' <b>Kodo ' + K.h(u.version || '') + ' is ready.</b> Restart to update. Your progress is kept.</span><button class="btn sm primary" data-act="upd-install">Restart and update</button><button class="iconbtn sm" data-act="upd-hide" aria-label="Later">' + K.icon('x') + '</button></div>';
-    if (u.state === 'manual') return '<div class="updbar"><span>' + K.icon('arrow') + ' <b>Kodo ' + K.h(u.version || '') + ' is out.</b></span><a class="btn sm primary" href="https://github.com/cbevss/kodo/releases/latest" target="_blank" rel="noreferrer">Download</a><button class="iconbtn sm" data-act="upd-hide" aria-label="Later">' + K.icon('x') + '</button></div>';
+    if (u.state === 'manual') return '<div class="updbar"><span>' + K.icon('arrow') + ' <b>Kodo ' + K.h(u.version || '') + ' is out.</b></span><a class="btn sm primary" href="' + K.h(newestUrl(u)) + '" target="_blank" rel="noreferrer">Download</a><button class="iconbtn sm" data-act="upd-hide" aria-label="Later">' + K.icon('x') + '</button></div>';
     return '';
   };
 
@@ -497,11 +501,11 @@
       '<h2>Preferences</h2>' + tog('sound', 'Sound effects', 'Chimes, taps and little tunes, and a buzz on phones that have one.') +
       '<div class="card set"><div class="grow"><b>Theme</b><p class="muted small">Light is daytime. Dark is night, with the lamps low.</p></div><div class="segs inline"><button class="seg' + (s.theme === 'dark' ? ' on' : '') + '" data-act="theme" data-t="dark"><b>Dark</b></button><button class="seg' + (s.theme === 'light' ? ' on' : '') + '" data-act="theme" data-t="light"><b>Light</b></button></div></div>' +
       tog('motion', 'Animations', 'Kodo moving about, drifting clouds, confetti and everything else that moves.') +
-      (K.festiveSeason() ? '<div class="card set"><div class="grow"><b>Christmas look</b><p class="muted small">A Santa hat for Kodo and a little snow. It ends by itself on 6 January.</p></div><button class="toggle' + (s.festive !== false ? ' on' : '') + '" data-act="toggle" data-key="festive" role="switch" aria-checked="' + (s.festive !== false) + '"><i></i></button></div>' : '') + tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.') + updateCards() +
-      '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">' + (K.cloud && K.cloud.user() ? 'Your progress is saved online too. Export a copy as a file if you want one.' : 'Progress is stored on this computer only. Export it to move to another machine.') + '</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
+      (K.festiveSeason() ? '<div class="card set"><div class="grow"><b>Christmas look</b><p class="muted small">A Santa hat for Kodo and a little snow. It ends by itself on 6 January.</p></div><button class="toggle' + (s.festive !== false ? ' on' : '') + '" data-act="toggle" data-key="festive" role="switch" aria-checked="' + (s.festive !== false) + '"><i></i></button></div>' : '') + (onAndroid() ? '' : tog('reminders', 'Practice reminders', 'A desktop notification in the evening if you have not practised, while Kodo is open.')) + updateCards() +
+      '<h2>Your data</h2><div class="card set"><div class="grow"><b>Backup</b><p class="muted small">' + (K.cloud && K.cloud.user() ? 'Your progress is saved online too. Export a copy as a file if you want one.' : 'Progress is stored on this device only. Export it to move to another one.') + '</p></div><button class="btn sm" data-act="export">Export</button><button class="btn sm" data-act="import">Import</button></div>' +
       '<div class="card set"><div class="grow"><b>Reset ' + K.h(K.courses[S.course].name) + ' progress</b><p class="muted small">Start ' + K.h(K.courses[S.course].name) + ' again from the placement question. Your other languages, XP, streak, gems and badges are kept.</p></div><button class="btn sm danger" data-act="reset">Reset ' + K.h(K.courses[S.course].name) + '</button></div>' +
       '<h2>About</h2><div class="card set">' + K.mascot('idle', 64) + '<div class="grow"><b>Kodo <span id="ver"></span></b><p class="muted small">Free and open source under the MIT license. ' + K.order.length + ' languages, no ads, no tracking' + (K.cloud && K.cloud.on ? ', and an account only if you want one.' : ', no account.') + '</p></div><a class="btn sm" href="https://github.com/cbevss/kodo" target="_blank" rel="noreferrer">GitHub</a></div>' +
-      '<p class="muted small">Shortcuts: number keys pick an answer, Enter checks and continues.</p>';
+      (onAndroid() ? '' : '<p class="muted small">Shortcuts: number keys pick an answer, Enter checks and continues.</p>');
   };
 
   /* ---------- onboarding ---------- */
