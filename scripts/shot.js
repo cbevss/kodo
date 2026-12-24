@@ -84,15 +84,22 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 40; i++) {
       const state = await js(`(function(){
         if(!K.inLesson()) return 'closed';
-        if(document.querySelector('[data-act="l-after"]')) return 'done';
-        if(document.querySelector('[data-act="l-close"]')) return 'streak';
+        if(document.querySelector('.fire')) return document.querySelector('.fs')?'friends':'flame';
+        if(document.querySelector('[data-act="l-close"]')) return 'done';
         if(document.querySelector('.l-card.is-card')) return 'card';
         var k=document.getElementById('ex-kind'); return k?k.textContent.trim():'?';
       })()`);
       if (state === 'closed') break;
-      if (state === 'done') { await shot('07-lesson-complete'); await click('[data-act="l-after"]'); continue; }
-      if (state === 'streak') { await js(`(function(){ var t=[].map.call(document.querySelectorAll('.fs li'),function(l){return l.querySelector('b').textContent+l.querySelector('strong').textContent+(l.classList.contains('lit')?' lit':'');}).join(); if(t!=='Mia13 lit,Leo4') throw new Error('friend streaks are wrong: '+t); if(document.querySelector('.roll .now').textContent!==String(K.S.streak)) throw new Error('the streak number is wrong'); })()`); seen.streak = 1; await shot('08-streak'); await click('[data-act="l-close"]'); continue; }
-      if (state === 'card') { if (!seen.card) { seen.card = 1; await shot('05-card'); } await click('[data-act="l-next"]'); continue; }
+      /* your flame, then the friends' flames, then the numbers; and no way past a flame while it is being lit */
+      if (state === 'flame' || state === 'friends') {
+        await js(`(function(){ K.back(); K.lessonAct('l-after'); K.lessonAct('l-quit'); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); if(!document.querySelector('.fire:not(.lit)')||document.querySelector('.modal')) throw new Error('the lighting was skipped'); })()`);
+        await wait(1100);
+        if (state === 'flame') await js(`(function(){ if(document.querySelector('.roll .now').textContent!==String(K.S.streak)) throw new Error('the streak number is wrong'); })()`);
+        else await js(`(function(){ var t=[].map.call(document.querySelectorAll('.fs li'),function(l){return l.querySelector('b').textContent+l.querySelector('strong').textContent+(l.classList.contains('lit')?' lit':'');}).join(); if(t!=='Mia13 lit,Leo4') throw new Error('friend streaks are wrong: '+t); })()`);
+        if (state === 'friends' && !seen.flame) throw new Error('the friends came before the learner'); seen[state] = 1; await shot(state === 'flame' ? '08-streak' : '08-streak-friends'); await click('[data-act="l-after"]'); continue;
+      }
+      if (state === 'done') { if (!seen.friends) throw new Error('the numbers came before the flames'); seen.streak = 1; await shot('07-lesson-complete'); await click('[data-act="l-close"]'); continue; }
+      if (state === 'card') { if (!seen.card) { seen.card = 1; await shot('05-card'); } await wait(320); await click('[data-act="l-next"]'); continue; }
       const kind = state;
       if (!seen[kind] && kind !== 'Tap the matching pairs') { seen[kind] = 1; shots++; await shot('05-exercise-' + shots); }
       /* answer correctly, using the same clicks a player would make */
@@ -109,6 +116,7 @@ app.whenReady().then(async () => {
         if(!document.querySelector('.l-foot.good')) throw new Error('correct answer was marked wrong for '+e.id);
       })()`);
       if (!seen.feedback) { seen.feedback = 1; await shot('06-feedback'); }
+      await wait(320);
       await js('(function(){var n=document.querySelector(\'[data-act="l-next"]\'); if(n) n.click();})()');
       await wait(60);
     }

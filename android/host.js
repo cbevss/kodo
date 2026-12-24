@@ -23,6 +23,8 @@
     version: () => Promise.resolve(N.version()),
     exportSave: (text) => ask('exportSave', text),
     importSave: () => ask('importSave'),
+    /* steps of [ms, strength 0 to 1]; false when the phone's motor has only one strength, and the page then does it its own way */
+    feel: (steps) => N.feel(JSON.stringify(steps.map((s) => [s[0], Math.round(s[1] * 255)]))),
     updateState: () => Promise.resolve(updater.get()),
     updateCheck: (auto, manual) => { updater.setAuto(auto === true); return updater.check(manual === true); },
     updateAuto: (on) => { updater.setAuto(on === true); return Promise.resolve(updater.get()); },

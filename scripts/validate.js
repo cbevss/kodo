@@ -166,6 +166,34 @@ if (!errors.length) {
   K.S = K.mergeSaves(K.S, stale); store['kodo.save.v1'] = JSON.stringify(K.S); K.load();
   eq(K.recoverLost(), 0, 'a copy from a computer still on the old version does not give another lesson'); eq(JSON.stringify(K.S.courses.csharp.done), '{"0:0":1}', 'and its bad key is dropped');
 }
+/* streaks, practice and typed answers */
+{
+  const eq = (a, b, what) => { if (a !== b) err('state: ' + what + ' (got ' + a + ', wanted ' + b + ')'); };
+  K.S = K.freshSave(); K.S.streak = 9; K.S.lastDay = K.addDays(K.today(), -3); K.bumpStreak(); eq(K.S.streak, 1, 'a missed day ends the streak even when the app was left open over it');
+  K.S.streak = 9; K.S.lastDay = K.addDays(K.today(), -1); K.bumpStreak(); eq(K.S.streak, 10, 'yesterday carries on');
+  K.S = K.freshSave(); K.S.course = 'python'; let at = null;
+  K.courses.python.units.forEach((u, ui) => { for (let l = 0; !at && l < K.written('python', ui); l++) if (K.partCount('python', ui, l) > 1) at = ui + ':' + l; });
+  eq(K.learnedCount('python'), 0, 'nothing to practise at the start'); K.cs('python').part[at] = 1; if (!(K.learnedCount('python') > 0)) err('state: a finished part of a lesson cannot be practised');
+  eq(K.normCode('print(\u201cHi\u201d)'), K.normCode('print("Hi")'), 'the quotes a phone keyboard types are accepted'); eq(K.normCode('x\u00a0= 1 \u2014 2'), K.normCode('x = 1 -- 2'), 'and its dashes and spaces');
+}
+/* the streak fire: picture, sound and vibration share one clock, in order, and the scene opens only when it has burned */
+{
+  globalThis.window = globalThis; require(path.join(src, 'js', 'flame.js')); require(path.join(src, 'js', 'sfx.js')); delete globalThis.window;
+  const F = K.FIRE; if (!(0 < F.strike && F.strike < F.flare && F.flare < F.touch && F.touch < F.caught && F.caught + 0.6 < F.lit)) err('fire: the clock is out of order');
+  const beats = K.fireBeats(); for (const at of [F.strike, F.flare, F.touch, F.caught]) if (!beats.some((b) => Math.abs(b[0] - at) < 0.001)) err('fire: nothing is felt at ' + at);
+  if (beats.find((b) => b[0] === F.caught)[2] !== 1) err('fire: the catch is not the strongest beat');
+  for (const list of [beats, K.kindleBeats(4)]) { const total = K.steps(list).reduce((n, s) => n + s[0], 0); const last = list[list.length - 1]; if (Math.abs(total - ((last[0] - list[0][0]) * 1000 + last[1])) > 2) err('fire: the vibration drifts off the clock'); }
+  if (!K.sfxNames.includes('fire') || !K.sfxNames.includes('kindle')) err('fire: a sound is missing');
+}
+/* special badges: each has a drawn icon and its own id and name */
+{
+  const all = K.allBadges(); const names = all.map((b) => b.name); const seen = new Set();
+  K.SPECIAL.forEach((b) => {
+    if (!/<(path|circle|rect)/.test(K.icon(b.icon))) err('special badge ' + b.id + ' has no icon called ' + b.icon);
+    if (!/^s:[a-z0-9_-]{1,30}$/.test(b.id) || seen.has(b.id)) err('special badge ' + b.id + ' has a bad or repeated id'); seen.add(b.id);
+    if (names.includes(b.name)) err('special badge name used twice: ' + b.name); names.push(b.name);
+  });
+}
 /* two files must not give K the same name: the later one silently replaces the earlier (K.rivals is replaced on purpose) */
 {
   const owner = {};

@@ -14,7 +14,7 @@ const make = (answers) => {
   const tag = { color: '#ffffff', getAttribute: () => tag.color };
   const w = { K: { back: () => 'went back' } }; w.window = w;
   const native = (name) => function (id, arg) { calls.push([name, arg]); const a = answers[name]; if (a) setImmediate(() => w.kodoReply(id, JSON.stringify(a))); };
-  w.KodoAndroid = { version: () => '1.6.1', ready: () => calls.push(['ready']), bars: (c) => calls.push(['bars', c]), latest: native('latest'), exportSave: native('exportSave'), importSave: native('importSave') };
+  w.KodoAndroid = { version: () => '1.6.1', ready: () => calls.push(['ready']), bars: (c) => calls.push(['bars', c]), latest: native('latest'), exportSave: native('exportSave'), importSave: native('importSave'), feel: (s) => { calls.push(['feel', s]); return true; } };
   w.KodoUpdater = require('../updater');
   Object.assign(w, { setTimeout: (fn) => fn(), MutationObserver: class { constructor(fn) { observer = fn; } observe() { /* the test calls it */ } }, document: { addEventListener: (_n, fn) => { ready = fn; }, querySelector: () => tag } });
   vm.runInNewContext(read('android/host.js'), w);
@@ -30,6 +30,7 @@ const make = (answers) => {
   check('export hands over the save', (await a.host.exportSave('SAVE')).ok && a.calls.some((c) => c[0] === 'exportSave' && c[1] === 'SAVE'));
   check('import returns the text', (await a.host.importSave()).text === '{"v":1}');
   check('back goes to the page', a.w.kodoBack() === 'went back');
+  check('vibration goes over with its strengths', a.host.feel([[28, 0.3], [14, 0], [180, 1]]) === true && a.calls[a.calls.length - 1][1] === '[[28,77],[14,0],[180,255]]', a.calls[a.calls.length - 1]);
   a.load(); check('bars are painted, then the page is shown', JSON.stringify(a.calls.slice(-2)) === '[["bars","#ffffff"],["ready"]]', a.calls);
   a.tag.color = '#15171d'; a.changed(); check('bars follow the theme', a.calls[a.calls.length - 1][1] === '#15171d');
 

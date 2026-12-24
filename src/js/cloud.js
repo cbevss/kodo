@@ -54,7 +54,7 @@
     const old = ses && ses.uid === d.user.id ? ses : null;
     ses = {
       access: d.access_token, refresh: d.refresh_token, exp: K.now() + (Number(d.expires_in) || 3600) * 1000,
-      uid: String(d.user.id), email: clean(d.user.email, 254), rev: old ? old.rev : 0, rivals: old ? old.rivals : null, social: old ? old.social : null
+      uid: String(d.user.id), email: clean(d.user.email, 254), rev: old ? old.rev : 0, unsent: old ? old.unsent : 0, rivals: old ? old.rivals : null, social: old ? old.social : null
     };
     keep();
     if (!old) { C.social = noSocial(); C.news = []; }
@@ -87,7 +87,7 @@
   };
 
   const payload = () => { const d = JSON.parse(JSON.stringify(K.S)); delete d.cloudUid; return d; };
-  const setLocal = (save, uid) => { K.S = save; K.S.cloudUid = uid; K.save(false, true); };
+  const setLocal = (save, uid) => { K.S = save; K.S.cloudUid = uid; if (K.checkStreak) K.checkStreak(); K.save(false, true); };
 
   const reportLeague = async () => {
     const S = K.S; const L = S.league;
@@ -248,7 +248,7 @@
         need = now !== stable(r.data.data);
         if (!need) C.dirty = edits !== mark;
       }
-      keep();
+      ses.unsent = C.dirty ? 1 : 0; keep();
       await reportLeague();
       if (await socialSync()) changed = true;
       C.lastSync = K.now(); C.error = '';
@@ -257,7 +257,7 @@
     } finally {
       C.busy = false;
     }
-    if (changed && K.render && !(K.inLesson && K.inLesson()) && !document.querySelector('.modal')) K.render();
+    if (changed && K.refreshView) K.refreshView();
     return changed;
   };
 
@@ -265,9 +265,14 @@
   C.touch = () => {
     C.dirty = true; edits++;
     if (!C.on || !ses) return;
+    /* remembered on disk, so a change still goes up if the app is closed before the timer fires */
+    if (!ses.unsent) { ses.unsent = 1; keep(); }
     clearTimeout(timer);
     timer = setTimeout(() => { C.sync(); }, 4000);
   };
+
+  /* the app is being left or has come back: save now, or look for news from other devices */
+  C.wake = () => { if (C.on && ses && (C.dirty || K.now() - C.lastSync > 30000)) C.sync(); };
 
   C.user = () => (ses ? { email: ses.email, uid: ses.uid } : null);
 
@@ -364,6 +369,7 @@
     if (typeof window !== 'undefined') window.addEventListener('online', () => { if (ses) C.sync(); });
     try { ses = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { ses = null; }
     if (!ses || !ses.access || !ses.refresh || !ses.uid) { ses = null; return; }
+    if (ses.unsent) C.dirty = true;
     K.rivals = cleanRivals(ses.rivals); C.social = cleanSocial(ses.social);
     setTimeout(() => { C.sync(); }, 800);
   };

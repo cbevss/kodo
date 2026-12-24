@@ -1,3 +1,24 @@
+## Kodo 1.6.2
+
+Your streak is properly lit now, and a long list of bugs is gone.
+
+- **A new streak fire.** On the first lesson of the day a match is struck, touches the cold flame and sets it alight, with the
+  sound of it. On Android you feel it too. Then a spark from your flame lights the streaks you share with friends, one by one,
+  and the lesson's numbers come last.
+- **Tap a badge to read about it.** Badges with levels show a bar with every level, and what each one takes.
+- **On phones:** the second of two quick taps is no longer lost, answers typed with a phone's curly quotes and long dashes are
+  accepted, the Android app opens without a blank flash or thick scroll bars, and the top of the screen should no longer blur
+  when Kodo is on an iPhone's Home Screen.
+- **Streaks and syncing:** a lesson on a new device carries a long streak on instead of starting it at 1, a lesson finished just
+  before you close the app is still uploaded, syncing no longer clears what you are typing, and the day is right when you come
+  back to the app. A missed day now counts even if the app was left open over it.
+- **Lessons:** Practice includes lessons you are part of the way through, pressing Check twice no longer skips the feedback, the
+  speed round pauses under a dialog, and time away from the screen is not counted as learning.
+- **Keyboard:** Escape on a finished lesson simply closes it, Enter presses the button you have selected, and Tab stays inside
+  the lesson.
+
+Your progress, streak, gems and outfits are unchanged.
+
 ## Kodo 1.6.1
 
 Kodo is now an Android app.

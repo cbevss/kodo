@@ -61,7 +61,9 @@
   /* Split a line of code into tokens for the "arrange" exercise. */
   K.tokens = (code) => code.match(
     /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|[A-Za-z_$@#][\w$]*|\d+(?:\.\d+)?|==|!=|<=|>=|=>|->|::|\+\+|--|&&|\|\||:=|\+=|-=|\*=|<<|>>|\S/g) || [];
-  K.normCode = (code) => K.tokens(String(code).trim()).join('\u0001');
+  /* phone keyboards turn quotes, dashes, dots and spaces into typographic ones; read them as what was meant */
+  K.plainPunct = (s) => String(s).replace(/[\u2018\u2019\u201a\u201b]/g, "'").replace(/[\u201c-\u201f]/g, '"').replace(/\u2014/g, '--').replace(/\u2013/g, '-').replace(/\u2026/g, '...').replace(/\u00a0/g, ' ');
+  K.normCode = (code) => K.tokens(K.plainPunct(code).trim()).join('\u0001');
 
   /* One icon system: 24 grid, 2px round stroke, no fills. */
   const ICONS = {
@@ -86,6 +88,11 @@
     chest: '<path d="M3.5 11V9A4.5 4.5 0 0 1 8 4.5h8A4.5 4.5 0 0 1 20.5 9v2M3.5 11h17v8.5h-17zM10 11v3h4v-3"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     crown: '<path d="M3.5 8.5l4.3 3.8L12 5.5l4.2 6.8 4.3-3.8-1.7 10H5.2z"/>',
+    regal: '<path d="M4 9l4.200 3.300L12 6.800l3.800 5.500L20 9l-1.500 7.500h-13zM5.500 20h13"/><circle cx="12" cy="4" r="1.200"/><circle cx="3.300" cy="6.500" r="1"/><circle cx="20.700" cy="6.500" r="1"/>',
+    bulb: '<path d="M9 17c0-2.200-3-3.600-3-7.300a6 6 0 0 1 12 0c0 3.700-3 5.100-3 7.300zM9.500 20.500h5M12 17v-4.500M10 10.500l2 2 2-2"/>',
+    medal: '<path d="M8.500 3l3.500 6 3.500-6M5 3l4 7M19 3l-4 7"/><circle cx="12" cy="15" r="5.700"/><path d="M11 13.700l1.300-.900v4.700"/>',
+    rocket: '<path d="M12 2.800c3 2.200 4.300 5.300 4.300 8.700L15 16H9l-1.300-4.500c0-3.400 1.300-6.500 4.300-8.700zM7.900 12L5 15v3.500L9 16M16.100 12l2.900 3v3.500L15 16M12 18.500V21.500"/><circle cx="12" cy="9.500" r="1.700"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3.500"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01"/>',
     dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
     shield: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.800z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/>',

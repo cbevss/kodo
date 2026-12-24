@@ -24,6 +24,8 @@
   };
   let L = null; let timer = null;
   const el = () => document.getElementById('lesson');
+  /* the page under a lesson cannot be reached with the Tab key while the lesson covers it */
+  const behind = (on) => { const a = document.getElementById('app'); if (a) a.inert = on; };
 
   const usesHearts = (m) => m === 'lesson' && !K.unlimitedHearts();
   const usesLives = (m) => m === 'legend' || m === 'jump';
@@ -40,21 +42,27 @@
     if (!queue.length) { K.ui.toast('Nothing to practise here yet. Finish a lesson first.'); return; }
     L = {
       o: opts, queue: queue, total: queue.length, i: 0, done: 0, mistakes: 0, combo: 0, bestCombo: 0, correct: 0,
-      lives: 3, start: K.now(), phase: 'answer', sel: null, view: null, end: opts.mode === 'speed' ? K.now() + 60000 : 0,
+      lives: 3, ms: 0, lastAt: K.now(), phase: 'answer', sel: null, view: null, end: opts.mode === 'speed' ? K.now() + 60000 : 0,
       marks: [], cards: 0, seen: [], wrongBy: {}
     };
-    el().hidden = false; document.body.classList.add('in-lesson');
+    el().hidden = false; document.body.classList.add('in-lesson'); behind(true);
     prepare(); render(); openUp(); K.sfx('start');
     if (opts.mode === 'speed') {
       clearInterval(timer);
+      let was = K.now();
       timer = setInterval(() => {
         if (!L) { clearInterval(timer); return; }
+        const now = K.now(); if (document.querySelector('.modal')) L.end += now - was; was = now; /* the clock stops under a dialog */
         if (K.now() >= L.end && L.phase === 'answer') finish(); else paintTimer();
       }, 250);
     }
   };
 
   const cur = () => L.queue[L.i];
+  /* time spent learning: a long pause counts as a minute and a half at most, so a lesson left open overnight is not hours of study */
+  const IDLE = 90000; const active = () => { const now = K.now(); L.ms += K.clamp(now - L.lastAt, 0, IDLE); L.lastAt = now; };
+  /* a second press straight after the first belongs to the first: it must not skip what has just appeared */
+  const HOLD = 300; const shown = () => { L.shownAt = performance.now(); }; const tooSoon = () => performance.now() - L.shownAt < HOLD;
 
   /* the lesson opens as a circle growing out of the spot that was tapped */
   const tap = { x: null, y: null };
@@ -71,7 +79,7 @@
     t.animate([{ transform: 'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scale(1.08)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3, 1.3, .5, 1)' });
   }
   function prepare() {
-    const e = cur(); L.sel = null; L.phase = e.type === 'card' ? 'card' : 'answer';
+    const e = cur(); L.sel = null; L.phase = e.type === 'card' ? 'card' : 'answer'; shown();
     const v = L.view = {};
     if (e.options) v.options = e.type === 'tf' ? e.options.slice() : K.shuffle(e.options);
     if (e.type === 'arrange') {
@@ -164,7 +172,7 @@
       });
       h += '</div>';
     } else if (e.type === 'type') {
-      h += '<textarea id="type-in" class="type-in mono" rows="2" spellcheck="false" autocomplete="off" placeholder="Type your code here"' + (lock ? ' disabled' : '') + '>' + K.h(v.text) + '</textarea>';
+      h += '<textarea id="type-in" class="type-in mono" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Type your code here"' + (lock ? ' disabled' : '') + '>' + K.h(v.text) + '</textarea>';
     }
     return h;
   }
@@ -234,7 +242,7 @@
 
   function grade(ok, skipped) {
     const e = cur();
-    L.phase = 'feedback'; L.marks[L.i] = ok ? 'ok' : 'bad';
+    L.phase = 'feedback'; shown(); L.marks[L.i] = ok ? 'ok' : 'bad';
     if (ok) {
       L.correct++; L.combo++; L.bestCombo = Math.max(L.bestCombo, L.combo); L.done++;
       K.S.stats.correct++; K.questEvent('correct', 1); K.questEvent('combo', L.combo);
@@ -271,7 +279,7 @@
   }
 
   function next() {
-    if (!L || (L.phase !== 'feedback' && L.phase !== 'card')) return;
+    if (!L || (L.phase !== 'feedback' && L.phase !== 'card') || tooSoon()) return;
     const e = cur();
     if (L.phase === 'card') { L.marks[L.i] = 'read'; L.cards++; L.done++; L.seen.push(e); L.i++; if (L.i >= L.queue.length) { finish(); return; } prepare(); render(); K.sfx(cur().type === 'card' ? 'card' : 'next'); return; }
     if (usesHearts(L.o.mode) && K.S.hearts <= 0 && !L.last.ok) { fail('hearts'); return; }
@@ -283,8 +291,8 @@
   }
 
   function close() {
-    clearInterval(timer); L = null;
-    el().hidden = true; el().innerHTML = ''; document.body.classList.remove('in-lesson');
+    clearInterval(timer); L = null; K.night(false);
+    el().hidden = true; el().innerHTML = ''; document.body.classList.remove('in-lesson'); behind(false);
     K.save(true); K.render();
   }
 
@@ -303,7 +311,7 @@
   function finish() {
     clearInterval(timer);
     const o = L.o; const S = K.S; const st = K.cs(o.course); const wasScore = K.score(o.course);
-    const ms = K.now() - L.start; const perfect = L.mistakes === 0;
+    active(); const ms = L.ms; const perfect = L.mistakes === 0;
     const answered = L.correct + L.mistakes;
     const acc = answered ? Math.round(100 * L.correct / answered) : 100;
     let xp = 10; let gems = 0;
@@ -327,8 +335,8 @@
     if (o.mode === 'practice' || o.mode === 'mistakes') K.gainHeart(1);
 
     const streakUp = xp > 0 ? K.bumpStreak() : false;
-    /* ask for the friend streaks now, so they are up to date by the time the streak screen shows them */
-    if (streakUp && K.cloud && K.cloud.on && K.cloud.user()) K.cloud.refreshSocial().then(() => { const box = document.getElementById('fstreaks'); if (box) box.outerHTML = friendStreaks(true); }).catch(() => {});
+    /* ask for the friend streaks now, so they are up to date by the time their flames are lit */
+    const social = streakUp && K.cloud && K.cloud.on && K.cloud.user() ? K.cloud.refreshSocial().catch(() => {}) : null;
     if (xp > 0) K.addXp(xp, o.course);
     S.gems += gems;
     if (o.mode !== 'place') S.stats.lessons++;
@@ -340,7 +348,7 @@
     const had = Object.assign({}, S.badges);
     const newAch = K.checkAch();
     const newBadges = K.allBadges().filter((b) => S.badges[b.id] && !had[b.id]);
-    K.save(true); K.sfx(o.mode === 'lesson' && partial ? 'part' : perfect && answered > 0 ? 'perfect' : 'done'); K.buzz([20, 60, 20, 60, 40]);
+    K.save(true); const tune = o.mode === 'lesson' && partial ? 'part' : perfect && answered > 0 ? 'perfect' : 'done'; const cheer = () => { K.sfx(tune); K.buzz([20, 60, 20, 60, 40]); };
 
     const titles = { place: 'You are placed', lesson: review ? (perfect ? 'Flawless review' : 'Unit review passed') : partial ? 'Part ' + (o.part + 1) + ' of ' + parts + ' done!' : perfect ? 'Flawless lesson!' : 'Lesson complete!', legend: 'Legendary!', jump: 'You skipped ahead', practice: 'Practice complete', mistakes: 'Mistakes reviewed', speed: 'Time is up!' };
     /* three stars for no mistakes, two for a few, one for getting there */
@@ -354,20 +362,25 @@
     if (newBadges.length) extra += '<div class="newbadges">' + newBadges.slice(0, 4).map((b) => K.views.badgeTile(b, true)).join('') + '</div><p class="note">New badge' + (newBadges.length > 1 ? 's' : '') + ' on your profile' + (newBadges.length > 4 ? ', and ' + (newBadges.length - 4) + ' more' : '') + '.</p>';
     if (o.mode === 'place') {
       const c = K.courses[o.course]; const sec = c.sections[placedAt];
-      L.phase = 'done'; L.after = { streakUp: false };
+      L.phase = 'done'; cheer();
       el().innerHTML = rain(placedAt > 0 ? 24 : 0) + '<div class="l-end"><div class="end-in">' + K.fox(placedAt > 0 ? 'cheer' : 'happy', 230, undefined, placedAt > 0 ? 'party' : 'bob') + '<h1>' + (placedAt > 0 ? 'You start at section ' + (placedAt + 1) : 'You start at the beginning') + '</h1><p class="muted">' +
         (placedAt > 0 ? 'Everything before <b>' + K.h(sec.t) + '</b> is marked as done. You can still open any earlier lesson to practise it.' : 'A few of the early questions were new to you, so the course starts from lesson 1. Nothing is skipped, and nothing is assumed.') + '</p>' + extra +
         '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Go to the map</button></div></div>';
       return;
     }
 
-    L.phase = 'done'; L.after = { streakUp: streakUp };
-    el().innerHTML = rain(perfect ? 36 : 18) + '<div class="l-end"><div class="end-in"><div class="endmark">' + flags(perfect ? 22 : 14) + '<div class="stars" role="img" aria-label="' + stars + ' of 3 stars">' + [1, 2, 3].map((i) => '<span class="' + (i <= stars ? 'on' : '') + '" style="--i:' + i + '">' + K.art('star', i === 2 ? 78 : 58) + '</span>').join('') + '</div>' + K.fox(perfect ? 'wow' : 'cheer', 230, undefined, 'party') + '</div><h1>' + titles[o.mode] + '</h1>' +
-      '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.art('bolt', 30) + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
-      '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.art('target', 30) + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
-      '<div class="tile blue"><span>Time</span><b>' + K.art('clock', 30) + K.dur(ms) + '</b></div></div>' + extra +
-      '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-after">Continue</button></div></div>';
-    countUp();
+    /* the order after a lesson: your own flame, then your friends' flames, then the numbers */
+    const numbers = () => {
+      L.phase = 'done'; K.night(false); cheer();
+      el().innerHTML = rain(perfect ? 36 : 18) + '<div class="l-end"><div class="end-in"><div class="endmark">' + flags(perfect ? 22 : 14) + '<div class="stars" role="img" aria-label="' + stars + ' of 3 stars">' + [1, 2, 3].map((i) => '<span class="' + (i <= stars ? 'on' : '') + '" style="--i:' + i + '">' + K.art('star', i === 2 ? 78 : 58) + '</span>').join('') + '</div>' + K.fox(perfect ? 'wow' : 'cheer', 230, undefined, 'party') + '</div><h1>' + titles[o.mode] + '</h1>' +
+        '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.art('bolt', 30) + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
+        '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.art('target', 30) + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
+        '<div class="tile blue"><span>Time</span><b>' + K.art('clock', 30) + K.dur(ms) + '</b></div></div>' + extra +
+        '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
+      countUp();
+    };
+    L.after = { numbers: numbers, social: social };
+    if (streakUp) flameScene(); else numbers();
   }
 
   /* a burst of little squares behind Kodo; placed by a fixed pattern so it looks the same every time */
@@ -390,37 +403,74 @@
     requestAnimationFrame(step);
   }
 
+  /* ---------- the streak fire ---------- */
   /* Friend streaks that are running, or that start today because both have now played. A list fetched on an earlier day
      says nothing about today, so it is not shown until it has been fetched again. */
-  function friendStreaks(still) {
-    const C = K.cloud; const F = C && C.on && C.user() ? C.social : null; const box = (h) => '<div id="fstreaks"' + (still ? ' class="still"' : '') + '>' + h + '</div>';
-    if (!F || !F.at || K.dayStr(new Date(F.at)) !== K.today()) return box('');
-    const list = F.friends.map((p) => { const lit = p.togetherToday || p.today; return { p: p, lit: lit, n: p.together + (lit && !p.togetherToday ? 1 : 0) }; }).filter((x) => x.n > 0).sort((a, b) => b.lit - a.lit || b.n - a.n);
-    if (!list.length) return box('');
-    return box('<h2>Friend streaks</h2><ul class="fs">' + list.slice(0, 4).map((x, i) => '<li class="' + (x.lit ? 'lit' : '') + '" style="--i:' + i + '">' + K.mascot('idle', 40, x.p.outfit) + '<div class="grow"><b>' + K.h(x.p.name) + '</b><span>' + (x.lit ? 'You both played today' : 'Waiting for ' + K.h(x.p.name) + ' to play') + '</span></div>' + K.art('flame', 28) + '<strong>' + x.n + '</strong></li>').join('') + '</ul>' + (list.length > 4 ? '<p class="muted">and ' + (list.length - 4) + ' more</p>' : ''));
+  function friendList() {
+    const C = K.cloud; const F = C && C.on && C.user() ? C.social : null;
+    if (!F || !F.at || K.dayStr(new Date(F.at)) !== K.today()) return [];
+    return F.friends.map((p) => { const lit = p.togetherToday || p.today; return { p: p, lit: lit, n: p.together + (lit && !p.togetherToday ? 1 : 0) }; }).filter((x) => x.n > 0).sort((a, b) => b.lit - a.lit || b.n - a.n);
   }
+  /* A dark scene with a fire in it. Its button does not exist for the learner until `beats` has played to the end: there is
+     nothing to press, and Enter, Escape and Back do nothing. Beats run on timers, not on drawn frames, so the scene always
+     finishes, even where the picture cannot be drawn. */
+  function scene(inner, sound, draw, beats) {
+    const me = L; me.locked = true; K.night(true);
+    el().innerHTML = '<div class="fire" data-theme="dark"><div class="fireglow"></div><canvas class="firecv" aria-hidden="true"></canvas><div class="l-end streak"><div class="end-in">' + inner + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-after" disabled>Continue</button></div></div></div>';
+    const box = el().querySelector('.fire'); const glow = box.querySelector('.fireglow'); const still = !K.moves();
+    const here = () => L === me && box.isConnected;
+    K.sfxReady((lag) => {
+      if (!here()) return;
+      const wait = still ? 0 : lag;
+      try {
+        K.playFire(box.querySelector('.firecv'), lag, (c, t, spot) => { const g = draw(c, t, spot); glow.style.opacity = String(Math.min(1, g.light)); glow.style.left = g.x + 'px'; glow.style.top = g.y + 'px'; }, still);
+      } catch (e) { box.classList.add('plain'); }
+      if (still) { K.sfx('streak'); K.buzz([30, 40, 60]); } else K.sfx(sound.name, sound.n);
+      if (!still && sound.beats.length) setTimeout(() => { if (here()) K.feel(sound.beats); }, (sound.beats[0][0] + wait) * 1000);
+      beats.concat([[beats.end, () => { me.locked = false; box.classList.add('lit'); document.getElementById('l-next').disabled = false; }]]).forEach((b, i, all) => setTimeout(() => { if (here()) b[1](box); }, still ? (i === all.length - 1 ? 900 : 0) : (b[0] + wait) * 1000));
+    });
+  }
+  const hearth = () => '<div class="hearth">' + K.art('flame', 170) + '</div>';
 
-  /* The day's first lesson: a cold flame showing yesterday's number catches fire and the number rolls on. The page is
-     written as it ends up; the animations only play the way there, so with motion off it is simply lit. */
-  function streakScreen() {
-    const S = K.S; const lit = K.moves() ? 550 : 0;
-    setTimeout(() => { K.sfx('streak'); K.buzz([30, 40, 60]); }, lit);
-    el().innerHTML = '<div class="l-end streak"><div class="end-in"><div class="bigflame">' + K.art('flame', 170, 'cold') + '<span class="flash"></span>' + K.art('flame', 170, 'hot') +
-      '<span class="sparks" aria-hidden="true">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => '<i style="--t:' + (i * 36 - 90) + 'deg;--c:' + ['#ff8a1f', '#ffc928'][i % 2] + '"></i>').join('') + '</span></div>' +
-      '<h1><span class="vh">' + S.streak + '</span><span class="roll" aria-hidden="true"><i class="was">' + (S.streak - 1) + '</i><i class="now">' + S.streak + '</i></span> day streak</h1>' +
-      '<p class="muted">' + (S.streak === 1 ? 'The fire is lit. Come back tomorrow to keep it burning.' : 'Come back tomorrow to keep it burning.') + '</p>' +
-      V.week() + friendStreaks() + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-close">Continue</button></div></div>';
+  /* the day's first lesson: a match lights the cold flame, and yesterday's number rolls on */
+  function flameScene() {
+    const S = K.S; L.phase = 'flame'; const beats = [[K.FIRE.caught + 0.22, (box) => box.classList.add('caught')]]; beats.end = K.FIRE.lit;
+    scene(hearth() + '<h1><span class="vh">' + S.streak + '</span><span class="roll" aria-hidden="true"><i class="was">' + (S.streak - 1) + '</i><i class="now">' + S.streak + '</i></span> day streak</h1>' +
+      '<p class="muted">' + (S.streak === 1 ? 'The fire is lit. Come back tomorrow to keep it burning.' : 'Come back tomorrow to keep it burning.') + '</p>' + V.week(),
+    { name: 'fire', beats: K.fireBeats() }, (c, t, spot) => { const a = spot(el().querySelector('.hearth')); return { light: K.drawLighting(c, a.x, a.y, a.S, t), x: a.x, y: a.y - a.S * 0.4 }; }, beats);
+  }
+  /* then a spark from it lights the flame shared with each friend who has played today, one after another */
+  function friendScene(all) {
+    L.phase = 'flame'; const list = all.slice(0, 4); const lit = list.filter((x) => x.lit).length;
+    const beats = list.slice(0, lit).map((x, i) => [K.kindleAt(i), (box) => { const li = box.querySelectorAll('.fs li')[i]; li.classList.add('lit'); li.querySelector('strong').textContent = x.n; }]);
+    beats.end = lit ? K.kindleAt(lit - 1) + K.KINDLE.settle : 0;
+    scene(hearth() + '<h1>Friend streaks</h1><p class="muted">' + (lit ? 'Days in a row that you have both played.' : 'These light up once your friends have played today.') + '</p><ul class="fs">' + list.map((x) =>
+      '<li>' + K.mascot('idle', 44, x.p.outfit) + '<div class="grow"><b>' + K.h(x.p.name) + '</b><span>' + (x.lit ? 'You both played today' : 'Waiting for ' + K.h(x.p.name) + ' to play') + '</span></div><span class="ff">' + K.art('flame', 44) + '</span><strong>' + (x.lit ? x.n - 1 : x.n) + '</strong></li>').join('') + '</ul>' + (all.length > 4 ? '<p class="muted">and ' + (all.length - 4) + ' more</p>' : ''),
+    { name: 'kindle', n: lit, beats: K.kindleBeats(lit) }, (c, t, spot) => {
+      const a = spot(el().querySelector('.hearth')); const spots = [...el().querySelectorAll('.ff')].map(spot); const light = K.drawBurning(c, a.x, a.y, a.S, t);
+      spots.forEach((b, i) => K.drawKindle(c, b.x, b.y, b.S, t, i < lit ? K.kindleAt(i) : Infinity, [a.x, a.y - a.S * 0.4], i * 1.3)); return { light: light, x: a.x, y: a.y - a.S * 0.4 };
+    }, beats);
+    el().querySelector('.streak').classList.add('many');
+  }
+  /* Continue: from your flame to the friends' (waiting a moment for a slow connection), and from there to the numbers */
+  function after() {
+    if (L.locked || !L.after) return;
+    const me = L; const a = L.after; if (a.friends) { a.numbers(); return; }
+    a.friends = true; L.locked = true;
+    const go = () => { if (L !== me) return; L.locked = false; const list = friendList(); if (list.length) friendScene(list); else a.numbers(); };
+    if (a.social) Promise.race([a.social, new Promise((r) => setTimeout(r, 1200))]).then(go); else go();
   }
 
   K.lessonAct = (act) => {
     if (!L) return false;
+    active();
     if (act === 'l-check') check();
     else if (act === 'l-next') next();
     else if (act === 'l-skip') { if (L.phase === 'answer') grade(false, true); }
-    else if (act === 'l-quit') K.ui.confirm('Quit this session?', 'You will lose the progress you made in it.', 'Quit', () => close(), 'Keep learning');
+    else if (act === 'l-quit') { if (L.phase !== 'flame') K.ui.confirm('Quit this session?', 'You will lose the progress you made in it.', 'Quit', () => close(), 'Keep learning'); }
     else if (act === 'l-close') close();
     else if (act === 'l-recap') { if (L.seen.length) K.ui.modal('<div class="recap">' + L.seen.map((c) => cardHtml(c, true)).join('') + '</div><div class="row end"><button class="btn primary" data-act="close-modal">Back to the question</button></div>', 'wide'); }
-    else if (act === 'l-after') { if (L.after && L.after.streakUp) { L.after.streakUp = false; streakScreen(); } else close(); }
+    else if (act === 'l-after') after();
     else if (act === 'l-refill') {
       const err = K.buy('refill');
       if (err) K.ui.toast(err);
@@ -431,7 +481,7 @@
 
   K.lessonClick = (t) => {
     if (!L || L.phase !== 'answer') return;
-    const e = cur(); const v = L.view;
+    active(); const e = cur(); const v = L.view;
     const b = t.closest('[data-opt],[data-pick],[data-unpick],[data-m]');
     if (!b || b.disabled) return;
     if (b.dataset.opt !== undefined) { L.sel = Number(b.dataset.opt); K.sfx('tap'); render(); }
@@ -453,7 +503,7 @@
 
   K.lessonInput = (t) => {
     if (!L || t.id !== 'type-in') return;
-    L.view.text = t.value;
+    active(); L.view.text = t.value;
     const c = document.getElementById('l-check'); if (c) c.disabled = !hasAnswer();
   };
 
@@ -462,6 +512,9 @@
     if (!L) return false;
     if (document.querySelector('.modal')) return false;
     if (ev.key === 'Enter') {
+      if (ev.repeat) { ev.preventDefault(); return true; }
+      /* a button reached with the Tab key is pressed itself */
+      if (ev.target && ev.target.matches && ev.target.matches('button:focus-visible, a:focus-visible')) return false;
       if (ev.target && ev.target.id === 'type-in' && ev.shiftKey) return false;
       ev.preventDefault();
       const n = document.getElementById('l-next'); if (n) { n.click(); return true; }

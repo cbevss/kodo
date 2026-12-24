@@ -12,8 +12,19 @@
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
   };
-  ui.modal = (html, cls) => { $('modal-root').innerHTML = '<div class="modal" data-act="modal-bg"><div class="modal-card ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div></div>'; };
-  ui.closeModal = () => { $('modal-root').innerHTML = ''; confirmCb = null; };
+  const dialog = (html, cls, over) => '<div class="modal' + (over ? ' over' : '') + '" data-act="modal-bg"><div class="modal-card ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
+  ui.modal = (html, cls) => { $('modal-root').innerHTML = dialog(html, cls); };
+  /* a second dialog on top of an open one; closing it goes back to the one underneath */
+  let overFrom = null;
+  ui.over = (html, cls) => {
+    const root = $('modal-root'); overFrom = document.activeElement;
+    root.insertAdjacentHTML('beforeend', dialog(html, cls, !!root.firstElementChild));
+  };
+  ui.closeModal = () => {
+    const over = document.querySelector('.modal.over');
+    if (over) over.remove(); else { $('modal-root').innerHTML = ''; confirmCb = null; }
+    if (overFrom && overFrom.isConnected) overFrom.focus({ preventScroll: true }); overFrom = null;
+  };
   ui.confirm = (title, text, yes, cb, no) => {
     confirmCb = cb;
     ui.modal('<h2>' + K.h(title) + '</h2><p class="muted">' + K.h(text) + '</p><div class="row end"><button class="btn" data-act="close-modal">' + K.h(no || 'Cancel') + '</button><button class="btn danger" data-act="confirm-yes">' + K.h(yes) + '</button></div>');
@@ -49,14 +60,20 @@
     f.animate(steps, { duration: 1500, delay: 250, fill: 'backwards', easing: 'linear' });
   };
 
+  /* the desktop title bar, and the tint a phone gives its status bar, follow the colour of the side bar */
+  const paintEdges = () => {
+    syncBar();
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) { const rail = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim(); if (rail) tc.setAttribute('content', rail); }
+  };
+  /* the streak fire burns in the dark, whichever theme is on */
+  K.night = (on) => { document.documentElement.classList.toggle('night', on); paintEdges(); };
+
   K.render = () => {
     const S = K.S;
     document.documentElement.dataset.theme = S.settings.theme;
     document.documentElement.classList.toggle('no-motion', !S.settings.motion);
     document.documentElement.classList.toggle('festive', K.festive());
-    syncBar();
-    /* a phone tints its status bar from this, so it follows the theme too */
-    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) { const rail = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim(); if (rail) tc.setAttribute('content', rail); }
+    paintEdges();
     if (K.inLesson()) return;
     if (!S.onboarded || !K.courses[S.course]) { $('app').className = 'app onboarding'; $('app').innerHTML = K.views.onboard(ob.step, ob.data); return; }
     K.tickHearts(); K.ensureQuests(); K.ensureLeague();
@@ -70,6 +87,15 @@
     const last = S.league.last;
     if (last && !last.seen && !document.querySelector('.modal')) { last.seen = true; K.save(); ui.modal(K.views.leagueResult(last)); }
   };
+  /* A redraw nobody asked for (a sync, the minute timer). It waits while someone is typing, and keeps text not yet saved. */
+  let owed = false; const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName); };
+  K.refreshView = () => {
+    if (K.inLesson()) return;
+    if (typing() || document.querySelector('.modal')) { owed = true; return; }
+    owed = false; const kept = [...$('app').querySelectorAll('input[id]')].filter((i) => i.value !== i.defaultValue).map((i) => [i.id, i.value]);
+    K.render(); kept.forEach((k) => { const i = $(k[0]); if (i) i.value = k[1]; });
+  };
+  document.addEventListener('focusout', () => { if (owed) setTimeout(() => { if (owed) K.refreshView(); }, 400); });
   const go = (to) => { route = to; ui.closeModal(); K.render(); };
   /* a phone's back button: false means there is nothing left to go back to, so the app may close */
   K.back = () => {
@@ -88,7 +114,7 @@
     go: (d) => {
       go(d.to);
       /* the friends list is fetched fresh each time the screen opens */
-      if (d.to === 'friends' && K.cloud && K.cloud.on && K.cloud.user()) K.cloud.refreshSocial().then(() => { if (route === 'friends' && !document.querySelector('.modal') && (!document.activeElement || document.activeElement.tagName !== 'INPUT')) K.render(); });
+      if (d.to === 'friends' && K.cloud && K.cloud.on && K.cloud.user()) K.cloud.refreshSocial().then(() => { if (route === 'friends') K.refreshView(); });
     },
     'close-modal': () => ui.closeModal(),
     'modal-bg': (d, ev) => { if (ev.target.classList.contains('modal')) ui.closeModal(); },
@@ -217,6 +243,15 @@
       if (r.error) { say(r.error); return; }
       ui.closeModal(); ui.toast(r.state === 'friends' ? 'You are now friends.' : 'Request sent.'); K.render();
     },
+    'badge-open': (d) => {
+      const mine = d.mine === '1'; const top = K.ladderTop(d.id); const special = d.id.indexOf('s:') === 0;
+      ui.over(K.views.badgeModal({ id: d.id, top: d.on !== '1' ? '' : mine && !special ? top : d.id, mine: mine }), 'badge');
+      const f = document.querySelector('.bdlg .blv.on') || document.querySelector('.bdlg .btn'); if (f) f.focus({ preventScroll: true });
+    },
+    'badge-level': (d) => {
+      $('bd-info').innerHTML = K.views.badgeInfo({ id: d.id, top: d.top, mine: d.mine === '1' }); K.sfx('tap');
+      document.querySelectorAll('.blv').forEach((b) => { const on = b.dataset.id === d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    },
     'pins-open': () => ui.modal(K.views.pinModal(), 'wide'),
     'pin-toggle': (d) => {
       if (!K.togglePin(d.id)) { ui.toast('You can pin ' + K.MAX_PINS + ' badges. Unpin one first.'); return; }
@@ -313,7 +348,10 @@
   });
   document.addEventListener('input', (ev) => K.lessonInput(ev.target));
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { if (document.querySelector('.modal')) ui.closeModal(); else if (K.inLesson()) K.lessonAct('l-quit'); return; }
+    if (ev.key === 'Escape') { if (document.querySelector('.modal')) ui.closeModal(); else if (K.inLesson()) K.back(); return; }
+    if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && ev.target.classList && ev.target.classList.contains('blv')) {
+      const to = ev.key === 'ArrowRight' ? ev.target.nextElementSibling : ev.target.previousElementSibling; ev.preventDefault(); if (to) { to.focus(); to.click(); } return;
+    }
     if (K.lessonKeydown(ev)) return;
     if (ev.key === 'Enter') {
       if (ev.target.closest && ev.target.closest('.acc')) { const b = document.querySelector('[data-act="acc-submit"]'); if (b && !b.disabled) A['acc-submit'](b.dataset); }
@@ -341,8 +379,20 @@
     const stop = (ev) => { ev.preventDefault(); };
     ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, stop, { passive: false }));
     document.addEventListener('touchmove', (ev) => { if (ev.touches && ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
+    /* only on plain page: a second quick tap on a button is a real tap, and styles.css already stops it from zooming */
     let last = 0;
-    document.addEventListener('touchend', (ev) => { const t = Date.now(); if (t - last < 320 && !(ev.target.closest && ev.target.closest('input, textarea'))) ev.preventDefault(); last = t; }, { passive: false });
+    document.addEventListener('touchend', (ev) => { const t = Date.now(); if (t - last < 320 && !(ev.target.closest && ev.target.closest('button, a, label, input, select, textarea'))) ev.preventDefault(); last = t; }, { passive: false });
+  };
+
+  /* An iPhone lays its keyboard over the page without telling the layout, which hides the Check button. While it is up, a
+     lesson or dialog is fitted to the part of the screen that is still visible. */
+  const keyboard = () => {
+    const vv = window.visualViewport; if (!vv) return; const root = document.documentElement;
+    const fit = () => {
+      const up = vv.scale < 1.05 && window.innerHeight - vv.height > 120; root.classList.toggle('kb', up);
+      if (up) { root.style.setProperty('--vt', Math.round(vv.offsetTop) + 'px'); root.style.setProperty('--vh', Math.round(vv.height) + 'px'); }
+    };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
   };
 
   K.boot = () => {
@@ -351,7 +401,7 @@
     if (K.S.onboarded) { K.ensureQuests(); K.ensureLeague(); }
     K.save(); K.render();
     /* a profile link: kodofox.com/app/?u=username opens that learner's profile */
-    try { const u = new URLSearchParams(window.location.search).get('u'); if (u && /^@?[A-Za-z0-9_]{3,20}$/.test(u) && K.S.onboarded) A['profile-open']({ h: u }); } catch (e) { /* no address to read */ }
+    try { const u = new URLSearchParams(window.location.search).get('u'); if (u && /^@?[A-Za-z0-9_]{3,20}$/.test(u)) A['profile-open']({ h: u }); } catch (e) { /* no address to read */ }
     if (window.kodoHost) window.kodoHost.version().then((v) => { K.version = v; const el = $('ver'); if (el) el.textContent = 'v' + v; }).catch(() => {});
     if (window.kodoHost && window.kodoHost.updateCheck) {
       const got = (u) => {
@@ -359,7 +409,7 @@
         const was = K.update; K.update = u;
         /* progress ticks only touch the one line; anything else redraws when it is safe to */
         if (was && was.state === 'downloading' && u.state === 'downloading') { const el = $('upd-text'); if (el) el.textContent = 'Downloading Kodo ' + (u.version || '') + '… ' + (u.percent || 0) + '%'; return; }
-        if (!K.inLesson() && !document.querySelector('.modal') && (!document.activeElement || document.activeElement.tagName !== 'INPUT')) K.render();
+        K.refreshView();
       };
       window.kodoHost.onUpdate(got);
       window.kodoHost.updateState().then((u) => {
@@ -367,7 +417,11 @@
         if (K.S.settings.updates !== false) setTimeout(() => { window.kodoHost.updateCheck(true, false).catch(() => {}); }, 5000);
       }).catch(() => {});
     }
-    setInterval(() => { if (!K.inLesson() && !document.querySelector('.modal') && K.S.onboarded && document.activeElement.tagName !== 'INPUT') { K.checkStreak(); K.render(); } }, 60000);
+    const fresh = () => { if (K.S.onboarded && !K.inLesson()) { K.checkStreak(); K.refreshView(); } };
+    setInterval(fresh, 60000);
+    /* a phone keeps the app asleep for hours: catch up the moment it is opened again, and save before it is left */
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh(); if (K.cloud) K.cloud.wake(); });
+    keyboard();
     setInterval(remind, 10 * 60000); setTimeout(remind, 15000);
   };
   document.addEventListener('DOMContentLoaded', K.boot);

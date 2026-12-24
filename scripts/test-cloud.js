@@ -410,11 +410,23 @@ const play = (K, course, lessonKey, xp) => {
   check('and username sign-in explains itself', /Use your email/.test(r.error || ''), r);
   server.oldSchema = false;
 
+  /* ---- the app closed straight after a lesson, before the upload ---- */
+  server.confirm = false; const S1 = device(); S1.use(); await S1.K.cloud.signUp('quin@example.test', 'correct-horse'); play(S1.K, 'python', '0:0', 20); await S1.K.cloud.sync();
+  play(S1.K, 'python', '0:1', 20); const S2 = device(); Object.assign(S2.mem, JSON.parse(JSON.stringify(S1.mem))); S2.use(); S2.K.load(); S2.K.cloud.start(); await S2.K.cloud.sync();
+  const kept = Object.values(server.saves).map((x) => x.data).find((d) => d && d.courses.python && d.courses.python.done['0:1']);
+  check('a lesson finished just before the app was closed is uploaded the next time it opens', !!kept, Object.values(server.saves).length);
+
   /* ---- merge rules on their own ---- */
   const M = device(false).K;
   const mk = (fn) => { const s = M.freshSave(); s.onboarded = true; s.course = 'python'; s.name = 'T'; fn(s); return s; };
   let m = M.mergeSaves(mk((s) => { s.streak = 9; s.best = 9; s.lastDay = '2026-12-10'; s.at = 5; }), mk((s) => { s.streak = 2; s.best = 30; s.lastDay = '2026-12-16'; s.at = 9; }));
   check('streak follows the latest practice day, best keeps the record', m.streak === 2 && m.lastDay === '2026-12-16' && m.best === 30, [m.streak, m.best]);
+  m = M.mergeSaves(mk((s) => { s.streak = 1; s.lastDay = '2026-12-11'; s.at = 9; }), mk((s) => { s.streak = 40; s.lastDay = '2026-12-10'; s.at = 5; }));
+  check('a lesson on a new device carries the long streak on', m.streak === 41 && m.best === 41 && m.lastDay === '2026-12-11', [m.streak, m.best]);
+  m = M.mergeSaves(mk((s) => { s.streak = 1; s.lastDay = '2026-12-12'; s.at = 9; }), mk((s) => { s.streak = 40; s.best = 40; s.lastDay = '2026-12-10'; s.at = 5; }));
+  check('but a missed day still ends it', m.streak === 1 && m.best === 40, [m.streak, m.best]);
+  m = M.mergeSaves(mk((s) => { s.stats.run = 0; s.at = 9; }), mk((s) => { s.stats.run = 6; s.stats.perfect = 8; s.at = 5; }));
+  check('a run of flawless lessons that ended stays ended', m.stats.run === 0 && m.stats.perfect === 8, m.stats);
   m = M.mergeSaves(mk((s) => { s.ach = { xp: 2 }; s.outfits = ['none', 'cap']; s.outfit = 'cap'; s.at = 9; }), mk((s) => { s.ach = { xp: 1, streak: 3 }; s.outfits = ['none', 'crown']; s.at = 1; }));
   check('achievements and outfits are unioned', m.ach.xp === 2 && m.ach.streak === 3 && m.outfits.join() === 'none,cap,crown' && m.outfit === 'cap', m.outfits);
   m = M.mergeSaves(mk((s) => { s.league = { week: '2026-12-14', tier: 3, xp: 80, seed: 1, top3: 1, last: null }; s.at = 1; }), mk((s) => { s.league = { week: '2026-12-14', tier: 3, xp: 120, seed: 2, top3: 4, last: null }; s.at = 0; }));

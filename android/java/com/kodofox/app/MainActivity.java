@@ -13,6 +13,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.Window;
@@ -28,6 +30,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -74,6 +77,9 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        /* the page scrolls its own parts; Android's bars would only show over the blank page while it loads */
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         fitToBars();
@@ -328,17 +334,47 @@ public class MainActivity extends Activity {
     }
 
     /* What host.js can call. These run on the web view's own thread. */
+    /** Plays [[ms, strength 0-255], ...] on the vibration motor. False when it cannot vary its strength. */
+    private boolean feel(String steps) {
+        try {
+            Vibrator v = getSystemService(Vibrator.class);
+            if (v == null || !v.hasAmplitudeControl()) return false;
+            JSONArray a = new JSONArray(steps);
+            int n = Math.min(a.length(), 120);
+            if (n == 0) return false;
+            long[] ms = new long[n];
+            int[] strength = new int[n];
+            for (int i = 0; i < n; i++) {
+                ms[i] = Math.max(0, Math.min(1000, a.getJSONArray(i).getLong(0)));
+                strength[i] = Math.max(0, Math.min(255, a.getJSONArray(i).getInt(1)));
+            }
+            v.vibrate(VibrationEffect.createWaveform(ms, strength, -1));
+            return true;
+        } catch (JSONException | RuntimeException e) {
+            return false;
+        }
+    }
+
     private class Host {
         @JavascriptInterface
         public String version() { return MainActivity.this.version(); }
 
         @JavascriptInterface
-        public void ready() { main.post(MainActivity.this::show); }
+        public void ready() {
+            /* written is not yet drawn: wait until the next frame really holds the page */
+            main.post(() -> web.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long id) { show(); }
+            }));
+        }
 
         @JavascriptInterface
         public void bars(String hex) {
             if (hex != null && hex.matches("#[0-9a-fA-F]{6}")) main.post(() -> paintBars(Color.parseColor(hex)));
         }
+
+        @JavascriptInterface
+        public boolean feel(String steps) { return MainActivity.this.feel(steps); }
 
         @JavascriptInterface
         public void latest(int id, String unused) { new Thread(() -> reply(id, MainActivity.this.latest())).start(); }

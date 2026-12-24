@@ -123,11 +123,15 @@
     out.dayXp = maxMap(a.dayXp, b.dayXp);
     out.ach = maxMap(a.ach, b.ach);
     out.stats = maxMap(a.stats, b.stats);
+    if (lead.stats) out.stats.run = num(lead.stats.run); /* the run of flawless lessons going on now can end, so it is not a record */
     out.outfits = K.OUTFITS.map((o) => o.id).filter((id) => id === 'none' || (a.outfits || []).includes(id) || (b.outfits || []).includes(id));
     if (!out.outfits.includes(out.outfit)) out.outfit = 'none';
-    /* streak: whoever practised most recently; on the same day, the longer one */
+    /* streak: whoever practised most recently; on the same day, the longer one. When the other copy's streak reaches up to
+       that one, they are the same streak, half on each device: the days are joined, so a new phone does not start it at 1. */
     const s = a.lastDay === b.lastDay ? (num(a.streak) >= num(b.streak) ? a : b) : (later(a.lastDay, b.lastDay) ? a : b);
     out.streak = num(s.streak); out.lastDay = s.lastDay || null;
+    const o = s === a ? b : a; const ahead = s.lastDay && o.lastDay ? K.dayDiff(s.lastDay, o.lastDay) : 0;
+    if (ahead > 0 && num(o.streak) > 0 && num(s.streak) >= ahead) out.streak = Math.max(out.streak, num(o.streak) + ahead);
     out.best = Math.max(out.best, out.streak);
     /* league: same week keeps the higher XP; otherwise the copy that has reached the later week */
     const la = a.league; const lb = b.league;
@@ -213,6 +217,7 @@
   K.bumpStreak = () => {
     const S = K.S; const today = K.today();
     if (S.lastDay === today && S.streak > 0) return false;
+    K.checkStreak(); /* the app may have been left open over a missed day */
     if (S.lastDay && K.dayDiff(today, S.lastDay) >= 7) S.stats.comebacks = (S.stats.comebacks || 0) + 1;
     S.streak += 1; S.lastDay = today; S.best = Math.max(S.best, S.streak);
     return true;
@@ -538,7 +543,12 @@
     SP('shipit', 'Ship It', 'Pressed the button that put Kodo online', 'bolt'),
     SP('team', 'Kodo Team', 'Works on Kodo', 'shield'),
     SP('tester', 'Early Tester', 'Tried Kodo before it was finished', 'target'),
-    SP('champion', 'Champion', 'Picked out by the founder', 'trophy')
+    SP('champion', 'Champion', 'Picked out by the founder', 'trophy'),
+    SP('cofounder', 'Co-Founder', 'Runs Kodo alongside the founder', 'regal'),
+    SP('mastermind', 'Mastermind', 'Always has the next big idea', 'bulb'),
+    SP('mvp', 'MVP', 'Most valuable player on the Kodo team', 'medal'),
+    SP('dayone', 'Day One', 'On board since the early days', 'rocket'),
+    SP('wildcard', 'Wild Card', 'Expect the unexpected', 'dice')
   ];
   /* any badge by id, special ones included; null for an id this version does not know */
   K.badgeById = (id) => { if (!K._bidx) { K._bidx = {}; K.allBadges().concat(K.SPECIAL).forEach((b) => { K._bidx[b.id] = b; }); } return K._bidx[id] || null; };

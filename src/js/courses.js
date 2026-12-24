@@ -71,7 +71,12 @@
     const c = K.courses[cid]; let all = []; let match = [];
     c.units.forEach((u, ui) => {
       const P = K.unitPool(cid, ui);
-      for (let l = 0; l < u.lessons.length; l++) if (K.lessonDone(cid, ui, l)) { all = all.concat(P.ex.filter((e) => e.li === l)); match = match.concat(P.match.filter((e) => e.li === l)); }
+      for (let l = 0; l < u.lessons.length; l++) {
+        if (K.lessonDone(cid, ui, l)) { all = all.concat(P.ex.filter((e) => e.li === l)); match = match.concat(P.match.filter((e) => e.li === l)); continue; }
+        /* a lesson under way counts for the parts that are finished */
+        const n = K.partsDone(cid, ui, l); if (!n) continue;
+        K.lessonParts(cid, ui, l).slice(0, n).forEach((steps) => steps.forEach((e) => { if (e.type === 'match') match.push(e); else if (e.type !== 'card') all.push(e); }));
+      }
     });
     return { ex: all, match: match };
   };

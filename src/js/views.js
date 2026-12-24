@@ -203,8 +203,9 @@
 
   /* ---------- badges ---------- */
   /* One badge. Its tier (1 plain to 5, 6 for special ones) picks the look; a badge with levels shows a dot per level.
-     own: the learner's own wall, where a levelled badge says what the next level asks for. */
-  V.badgeTile = (b, earned, own) => {
+     own: the learner's own wall, where a levelled badge says what the next level asks for.
+     kind: a badge opens its dialog when clicked; 'other' is on someone else's profile, 'flat' is not clickable. */
+  V.badgeTile = (b, earned, own, kind) => {
     const c = b.cid ? K.courses[b.cid] : null; const when = own && K.S.badges && K.S.badges[b.id]; const tier = K.tierOf(b);
     const lad = b.special ? null : K.ladderOf(b.id); const i = lad ? lad.indexOf(b.id) : -1; const lvl = lad && earned ? i + 1 : 0;
     const next = lad && own && earned ? K.badgeById(lad[i + 1]) : null;
@@ -212,20 +213,41 @@
     let mark = c ? K.badge(c, 34) + '<i class="bmark">' + (b.mark === 'star' ? K.icon('star') : b.mark) + '</i>' : K.icon(b.icon);
     if (b.special) mark = '<i class="halo"></i><i class="hex"></i>' + mark + spk(4); else if (earned && tier >= 5) mark += spk(3);
     const pips = lad ? '<span class="bpips' + (lad.length > 6 ? ' many' : '') + '" role="img" aria-label="Level ' + lvl + ' of ' + lad.length + '">' + lad.map((x, k) => '<i' + (k < lvl ? ' class="on"' : '') + '></i>').join('') + '</span>' : '';
-    return '<div class="btile t' + tier + (earned ? ' has' : '') + (c ? ' lang' : '') + (b.special ? ' special sp-' + K.h(b.id.slice(2)) : '') + '" title="' + K.h(b.d) + (next ? '. Next level: ' + K.h(next.d) : '') + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b>' + pips + '<small>' + (next ? 'Next: ' + K.h(next.d) : K.h(b.d)) + '</small></div>';
+    const tag = kind === 'flat' ? 'div' : 'button';
+    return '<' + tag + (kind === 'flat' ? '' : ' type="button" data-act="badge-open" data-id="' + K.h(b.id) + '" data-on="' + (earned ? 1 : 0) + '" data-mine="' + (kind === 'other' ? 0 : 1) + '"') + ' class="btile t' + tier + (earned ? ' has' : '') + (c ? ' lang' : '') + (b.special ? ' special sp-' + K.h(b.id.slice(2)) : '') + '" title="' + K.h(b.d) + (next ? '. Next level: ' + K.h(next.d) : '') + (when ? '. Earned ' + K.h(when) : '') + '"><span class="bflag">' + mark + '</span><b>' + K.h(b.name) + '</b>' + pips + '<small>' + (next ? 'Next: ' + K.h(next.d) : K.h(b.d)) + '</small></' + tag + '>';
+  };
+  /* The badge dialog: the badge drawn large, what it is for, and for a badge with levels a bar of all of them.
+     o: { id: the level being shown, top: the highest level reached or '' for none, mine: whether dates are known } */
+  const levelOf = (o) => { const lad = K.ladderOf(o.id) || [o.id]; return { lad: lad, at: lad.indexOf(o.id), top: o.top ? lad.indexOf(o.top) : -1 }; };
+  V.badgeInfo = (o) => {
+    const b = K.badgeById(o.id); const l = levelOf(o); const got = l.at <= l.top; const day = o.mine && got && K.S.badges && K.S.badges[b.id];
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? new Date(day + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    const state = b.special ? 'Special badge. It cannot be earned in lessons.' : got ? (d ? 'Earned ' + d : l.lad.length > 1 ? 'Reached' : 'Earned') : l.lad.length > 1 && l.top >= 0 ? 'Not reached yet' : 'Not earned yet';
+    return '<div class="bbig">' + V.badgeTile(b, got, false, 'flat') + '</div><h2>' + K.h(b.name) + '</h2><p class="bdesc">' + K.h(b.d) + '</p><p class="muted small">' + (l.lad.length > 1 ? 'Level ' + (l.at + 1) + ' of ' + l.lad.length + '. ' : '') + state + '</p>';
+  };
+  V.badgeModal = (o) => {
+    const l = levelOf(o);
+    let h = '<div class="bdlg"><div id="bd-info" aria-live="polite">' + V.badgeInfo(o) + '</div>';
+    if (l.lad.length > 1) {
+      h += '<div class="blevels' + (l.lad.length > 8 ? ' many' : '') + '" role="group" aria-label="Levels of this badge">' + l.lad.map((id, i) => {
+        const b = K.badgeById(id); const got = i <= l.top;
+        return '<button type="button" class="blv' + (got ? ' got' : '') + (i === l.at ? ' on' : '') + '" data-act="badge-level" data-id="' + K.h(id) + '" data-top="' + K.h(o.top || '') + '" data-mine="' + (o.mine ? 1 : 0) + '" aria-pressed="' + (i === l.at) + '" aria-label="Level ' + (i + 1) + ', ' + K.h(b.name) + (got ? ', reached' : ', not reached yet') + '"><i></i><span>' + (i + 1) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    return h + '<div class="row center"><button class="btn primary" data-act="close-modal">Close</button></div></div>';
   };
   /* a row of badges by id, as pinned to a profile; ids this version does not know are left out */
-  V.pinRow = (ids) => { const list = (ids || []).map(K.badgeById).filter(Boolean); return list.length ? '<div class="pinrow">' + list.map((b) => V.badgeTile(b, true)).join('') + '</div>' : ''; };
+  V.pinRow = (ids, kind) => { const list = (ids || []).map(K.badgeById).filter(Boolean); return list.length ? '<div class="pinrow">' + list.map((b) => V.badgeTile(b, true, false, kind)).join('') + '</div>' : ''; };
   V.pinModal = () => {
     const pins = K.myPins(); const list = K.pinnable();
     let h = '<h2>Pinned badges</h2><p class="muted">Choose up to ' + K.MAX_PINS + ' badges to show at the top of your profile. <b id="pin-n">' + pins.length + ' of ' + K.MAX_PINS + '</b> chosen.</p>';
     if (!list.length) return h + '<p>You have no badges yet. Finish a lesson to earn the first one.</p><div class="row end"><button class="btn primary" data-act="close-modal">Got it</button></div>';
-    h += '<div class="bgrid pick">' + list.map((b) => '<button class="pinpick' + (pins.includes(b.id) ? ' on' : '') + '" data-act="pin-toggle" data-id="' + K.h(b.id) + '" aria-pressed="' + pins.includes(b.id) + '">' + V.badgeTile(b, true) + '</button>').join('') + '</div>';
+    h += '<div class="bgrid pick">' + list.map((b) => '<button class="pinpick' + (pins.includes(b.id) ? ' on' : '') + '" data-act="pin-toggle" data-id="' + K.h(b.id) + '" aria-pressed="' + pins.includes(b.id) + '">' + V.badgeTile(b, true, false, 'flat') + '</button>').join('') + '</div>';
     return h + '<div class="row end"><button class="btn primary" data-act="pins-done">Done</button></div>';
   };
   V.badges = () => {
     const S = K.S; const levels = K.allBadges(); const have = levels.filter((b) => S.badges[b.id]).length; const sp = K.mySpecial(); const all = K.badgeWall();
-    let h = '<h2>Badges</h2><p class="muted">' + have + ' of ' + levels.length + ' badge levels earned. A badge with dots under it levels up as you go, and looks better each time.</p>';
+    let h = '<h2>Badges</h2><p class="muted">' + have + ' of ' + levels.length + ' badge levels earned. A badge with dots under it levels up as you go, and looks better each time. Select any badge to see what it is for.</p>';
     if (sp.length) h += '<h3 class="bgroup">Special <span>' + sp.length + '</span></h3><div class="bgrid">' + sp.map((b) => V.badgeTile(b, true)).join('') + '</div>';
     const groups = []; all.forEach((x) => { if (!groups.includes(x.b.group)) groups.push(x.b.group); });
     groups.forEach((g) => {
@@ -389,7 +411,9 @@
     if (!F.friends.length) h += '<p class="muted">Nobody yet. Send a request above, or give a friend your username: <b>@' + K.h(F.profile.handle) + '</b>.</p>';
     else {
       h += '<table class="board friends"><thead><tr><th>Learner</th><th class="num">Streak</th><th class="num">Together</th><th>Today</th><th><span class="vh">Actions</span></th></tr></thead><tbody>';
-      F.friends.forEach((p) => {
+      const live = F.at && K.dayStr(new Date(F.at)) === K.today();
+      F.friends.forEach((f) => {
+        const p = live ? f : Object.assign({}, f, { today: false, togetherToday: false });
         h += '<tr class="brow"><td class="who"><button class="who-btn" data-act="soc-view" data-h="' + K.h(p.handle) + '" title="See ' + K.h(p.name) + '\'s profile">' + who(p) + '</button></td><td class="num">' + p.streak + '</td><td class="num' + (p.togetherToday ? ' lit' : '') + '">' + p.together + '</td><td class="today">' + (p.today ? K.icon('check') + ' Done' : '<span class="muted">Not yet</span>') + '</td>' +
           '<td class="acts"><button class="btn sm" data-act="soc-gift-open" data-h="' + K.h(p.handle) + '" title="Send gems to ' + K.h(p.name) + '">' + K.icon('gift') + ' Gift</button><button class="link" data-act="soc-remove" data-h="' + K.h(p.handle) + '" data-n="' + K.h(p.name) + '">Remove</button></td></tr>';
       });
@@ -413,7 +437,7 @@
     const since = p.joined ? new Date(p.joined + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '';
     const shown = (p.special || []).map((id) => 's:' + id).concat(p.pins || []).filter((id, i, all) => all.indexOf(id) === i);
     let h = '<div class="guide-h">' + K.mascot('happy', 76, p.outfit) + '<div><h2>' + K.h(p.name) + '</h2><p><b class="handle">@' + K.h(p.handle) + '</b>' + (since ? ' &middot; Learning since ' + since : '') + '</p></div></div>' +
-      V.pinRow(shown) +
+      V.pinRow(shown, p.me || (mine && mine.handle === p.handle) ? '' : 'other') +
       '<div class="tiles fr">' + tile('Day streak', p.streak) + tile('Level', K.levelOf(p.xp)) + tile('Total XP', K.fmt(p.xp)) + tile('Badges', p.badges) + (isFriend && p.together !== undefined ? tile('Together', p.together) : '') + '</div>' +
       '<h4>Languages</h4><div class="pcourses">' + V.courseList(p.courses || []) + '</div><p class="muted small" id="soc-msg" role="status"></p><div class="row end"><button class="btn" data-act="close-modal">Close</button>';
     if (p.me || (mine && mine.handle === p.handle)) h += '';
