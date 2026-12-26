@@ -96,7 +96,11 @@ app.whenReady().then(async () => {
         await wait(1100);
         if (state === 'flame') await js(`(function(){ if(document.querySelector('.roll .now').textContent!==String(K.S.streak)) throw new Error('the streak number is wrong'); })()`);
         else await js(`(function(){ var t=[].map.call(document.querySelectorAll('.fs li'),function(l){return l.querySelector('b').textContent+l.querySelector('strong').textContent+(l.classList.contains('lit')?' lit':'');}).join(); if(t!=='Mia13 lit,Leo4') throw new Error('friend streaks are wrong: '+t); })()`);
-        if (state === 'friends' && !seen.flame) throw new Error('the friends came before the learner'); seen[state] = 1; await shot(state === 'flame' ? '08-streak' : '08-streak-friends'); await click('[data-act="l-after"]'); continue;
+        if (state === 'friends' && !seen.flame) throw new Error('the friends came before the learner'); seen[state] = 1;
+        /* the flame must stand in its own place, not on the words under it */
+        const under = await js(`(function(){ const cv=document.querySelector('.firecv'); const o=cv.getBoundingClientRect(); const r=document.querySelector('.hearth').getBoundingClientRect(); const k=cv.width/o.width; const at=(y)=>cv.getContext('2d').getImageData(Math.round((r.left+r.width/2-o.left)*k),Math.round((y-o.top)*k),1,1).data[3]; return [at(r.bottom-r.height*0.25)>200, [4,12,24].every((d)=>at(r.bottom+d)===0)]; })()`);
+        if (!under[0] || !under[1]) throw new Error('the ' + state + ' flame is drawn in the wrong place');
+        await shot(state === 'flame' ? '08-streak' : '08-streak-friends'); await click('[data-act="l-after"]'); continue;
       }
       if (state === 'done') { if (!seen.friends) throw new Error('the numbers came before the flames'); seen.streak = 1; await shot('07-lesson-complete'); await click('[data-act="l-close"]'); continue; }
       if (state === 'card') { if (!seen.card) { seen.card = 1; await shot('05-card'); } await wait(320); await click('[data-act="l-next"]'); continue; }

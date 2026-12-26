@@ -65,8 +65,6 @@
     syncBar();
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) { const rail = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim(); if (rail) tc.setAttribute('content', rail); }
   };
-  /* the streak fire burns in the dark, whichever theme is on */
-  K.night = (on) => { document.documentElement.classList.toggle('night', on); paintEdges(); };
 
   K.render = () => {
     const S = K.S;

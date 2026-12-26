@@ -109,10 +109,11 @@ when an answer is wrong. One fox on a screen is enough.
 
 - Move `transform` and `opacity` only. Entrances take under half a second.
 - Big moments: three stars and confetti at the end of a lesson, the streak, the chest.
-- The streak, before the lesson's numbers: a dark scene whichever theme is on. A match is struck and lights the cold flame from its foot,
-  the fire leaps and settles, and yesterday's number rolls on. Then a spark from it lights each friend's flame in turn; a friend
-  who has not played today stays cold. The picture (flame.js), sound and vibration (sfx.js) share the clock in `K.FIRE`, and there is
-  no way past a flame until it is lit.
+- The streak, before the lesson's numbers, on the app's own background: yesterday's number under a grey flame. The flame squashes flat and
+  warms from grey through amber to orange, leaps up in a whirl of fire, lands as the number rolls on, springs up tall and settles
+  into a gentle sway, with a bit of fire coming loose now and then. The week and the button follow. Friends' flames then do the
+  same in small, one by one; a friend who has not played today stays grey. Flat colour, no glow, nothing else in the picture. The
+  picture (flame.js), sound and vibration (sfx.js) share the clock in `K.FIRE`, and there is no way past a flame until it is lit.
 - Never make a learner wait for an animation. Every control works from the first frame.
 - `.no-motion` (Settings) and the system's reduced-motion setting turn all of it off, and every screen must still read well.
 

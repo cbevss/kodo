@@ -179,9 +179,9 @@ if (!errors.length) {
 /* the streak fire: picture, sound and vibration share one clock, in order, and the scene opens only when it has burned */
 {
   globalThis.window = globalThis; require(path.join(src, 'js', 'flame.js')); require(path.join(src, 'js', 'sfx.js')); delete globalThis.window;
-  const F = K.FIRE; if (!(0 < F.strike && F.strike < F.flare && F.flare < F.touch && F.touch < F.caught && F.caught + 0.6 < F.lit)) err('fire: the clock is out of order');
-  const beats = K.fireBeats(); for (const at of [F.strike, F.flare, F.touch, F.caught]) if (!beats.some((b) => Math.abs(b[0] - at) < 0.001)) err('fire: nothing is felt at ' + at);
-  if (beats.find((b) => b[0] === F.caught)[2] !== 1) err('fire: the catch is not the strongest beat');
+  const F = K.FIRE; if (!(0 < F.squash && F.squash < F.leap && F.leap < F.land && F.land < F.spring && F.spring < F.settle && F.settle < F.lit)) err('fire: the clock is out of order');
+  const beats = K.fireBeats(); for (const at of [F.squash, F.leap, F.land, F.spring]) if (!beats.some((b) => Math.abs(b[0] - at) < 0.001)) err('fire: nothing is felt at ' + at);
+  if (beats.find((b) => b[0] === F.land)[2] !== 1) err('fire: the landing is not the strongest beat');
   for (const list of [beats, K.kindleBeats(4)]) { const total = K.steps(list).reduce((n, s) => n + s[0], 0); const last = list[list.length - 1]; if (Math.abs(total - ((last[0] - list[0][0]) * 1000 + last[1])) > 2) err('fire: the vibration drifts off the clock'); }
   if (!K.sfxNames.includes('fire') || !K.sfxNames.includes('kindle')) err('fire: a sound is missing');
 }

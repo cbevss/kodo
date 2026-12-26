@@ -1,3 +1,14 @@
+## Kodo 1.6.3
+
+The streak flame comes alive by itself.
+
+- **No more match.** On the first lesson of the day the grey flame squashes down, warms up, leaps into the air in a whirl of fire
+  and lands as your number goes up. Then it settles into a gentle sway. The screen keeps your light or dark theme.
+- **Friends' flames do the same,** one by one. A friend who has not played today stays grey.
+- New sound to go with it, and new vibration on Android.
+
+Your progress, streak, gems and outfits are unchanged.
+
 ## Kodo 1.6.2
 
 Your streak is properly lit now, and a long list of bugs is gone.

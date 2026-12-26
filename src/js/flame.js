@@ -1,12 +1,13 @@
 'use strict';
-/* The streak fire, drawn on a canvas. Every frame is worked out from the time alone, so the picture, the sound (sfx.js)
+/* The streak flame, drawn on a canvas. Every frame is worked out from the time alone, so the picture, the sound (sfx.js)
    and the vibration all follow the one clock in K.FIRE and can be checked at any moment of it. */
 (function (K) {
-  /* seconds from the start of the scene: the match is struck, flares, reaches the cold flame, the flame catches, and is lit */
-  K.FIRE = { strike: 0.42, flare: 0.68, touch: 1.25, caught: 1.6, lit: 2.7 };
-  /* the friends' flames: a spark flies from the learner's flame to each in turn, and the flame catches when it lands */
-  K.KINDLE = { first: 0.55, gap: 0.62, fly: 0.36, settle: 0.7 };
-  K.kindleAt = (i) => K.KINDLE.first + i * K.KINDLE.gap + K.KINDLE.fly;
+  /* Seconds from the start of the scene. The grey flame squashes flat and warms up, leaps into the air as a whirl of fire,
+     lands (the number changes here), springs up tall, and has settled into a gentle sway by the time it is lit. */
+  K.FIRE = { squash: 0.6, leap: 1.02, land: 1.72, spring: 1.96, settle: 2.5, lit: 3.1 };
+  /* the friends' flames do the same in small, one after another; kindleAt is the moment each one lands */
+  K.KINDLE = { first: 0.35, gap: 0.5, wind: 0.46, settle: 0.8 };
+  K.kindleAt = (i) => K.KINDLE.first + i * K.KINDLE.gap + K.KINDLE.wind;
 
   const TAU = Math.PI * 2;
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -14,28 +15,30 @@
   const smooth = (p) => p * p * (3 - 2 * p);
   const mix = (a, b, p) => a + (b - a) * p;
 
-  /* the flame from art.js, and the teardrop a small fire has; both start at the tip and run round the same way */
+  /* the flame from art.js, a teardrop for its hottest part, and the flat shapes both have while squashed; all start at the
+     top and run round the same way, so any one can turn into another */
   const OUTER = 'M17 1c1 6 9 9 9 18a10 10 0 0 1-20 1c0-5 3-7 4-11 2 1 3 3 3.500 5C16 10 17 6 17 1z';
   const INNER = 'M16.500 14c.500 3 4.500 5 4.500 9a5 5 0 0 1-10 0c0-3 2-4 2.500-6 1 .5 1.500 1 2 2 .7-1.500 1-3 1-5z';
   const DROP = 'M16 1c1.500 8 7.500 12 7.500 20a7.500 8.500 0 0 1-15 0c0-8 6-12 7.500-20z';
+  const PILL = 'M16 16.500h6a6.500 6.500 0 0 1 0 13h-12a6.500 6.500 0 0 1 0-13z';
+  const BLOB = 'M16 19.500h2a3.700 3.700 0 0 1 0 7.400h-4a3.700 3.700 0 0 1 0-7.400z';
   const N = 84; const BASE = 29.5; const TALL = 28.5;
   const sample = (d) => {
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); const len = p.getTotalLength(); const out = [];
     for (let i = 0; i < N; i++) { const q = p.getPointAtLength((i / N) * len); out.push([(q.x - 16) / TALL, (BASE - q.y) / TALL]); }
     return out;
   };
-  let shapes = null; const shape = () => (shapes || (shapes = { outer: sample(OUTER), inner: sample(INNER), drop: sample(DROP) }));
+  let shapes = null; const shape = () => (shapes || (shapes = { outer: sample(OUTER), inner: sample(INNER), drop: sample(DROP), pill: sample(PILL), blob: sample(BLOB) }));
 
-  /* one tongue of fire standing on (x, y). m turns the teardrop into Kodo's flame; waves run up it, stronger with `wild` */
-  const tongue = (c, pts, f, phase) => {
-    const S = shape(); const t = f.t; const out = [];
+  /* one closed outline standing on (0, 0): `pts`, turned towards `low` as f.flat goes to 1. The air moves it more the higher up it is */
+  const outline = (c, pts, low, f, phase, dx) => {
+    const t = f.t; const out = [];
     for (let i = 0; i < N; i++) {
-      const a = S.drop[i]; const b = pts[i]; const h = mix(a[1], b[1], f.m); let x = mix(a[0], b[0], f.m);
-      const up = Math.max(0, h);
-      x += (Math.sin(up * 6.5 - t * 9.5 + phase) * 0.034 + Math.sin(up * 13 - t * 17 + phase * 2.3) * 0.014) * Math.pow(up, 1.25) * f.wild;
-      x += (f.lean || 0) * Math.pow(up, 1.5);
-      const y = h * (1 + Math.sin(t * 7.3 + phase + x * 9) * 0.022 * f.wild * up);
-      out.push([f.x + x * f.w, f.y - y * f.h]);
+      const a = pts[i]; const b = low[i]; const h = mix(a[1], b[1], f.flat); let x = mix(a[0], b[0], f.flat) + (dx || 0) * f.flat;
+      const up = Math.max(0, h); const reach = Math.pow(up, 1.4);
+      x += (Math.sin(up * 5.2 - t * 6.2 + phase) * 0.030 + Math.sin(up * 10 - t * 10.5 + phase * 2.3) * 0.011) * reach * f.wild + f.lean * reach;
+      const y = h * (1 + Math.sin(t * 5.1 + phase + x * 7) * 0.02 * f.wild * up);
+      out.push([x * f.w, -y * f.h]);
     }
     c.beginPath();
     for (let i = 0; i <= N; i++) {
@@ -44,148 +47,113 @@
     }
     c.closePath();
   };
-  const fire = (c, f) => {
-    if (f.h < 1 || f.w < 1) return;
-    const S = shape(); const s = f.seed || 0; const g = c.createLinearGradient(0, f.y, 0, f.y - f.h);
-    g.addColorStop(0, '#ff9a24'); g.addColorStop(0.45, '#ff7a1f'); g.addColorStop(1, '#f9500f');
-    c.fillStyle = g; tongue(c, S.outer, f, s); c.fill();
-    /* tips that tear off and burn out above the fire */
-    if (f.wild > 0.5) {
-      for (let j = 0; j < 2; j++) {
-        const p = (f.t * 0.8 + j / 2 + s) % 1; const k = Math.sin(p * Math.PI) * 0.13 * Math.min(1.4, f.wild); if (k < 0.02) continue;
-        tongue(c, S.drop, { t: f.t, x: f.x + (0.04 + Math.sin(f.t * 3 + j * 2.6 + s) * 0.07) * f.w, y: f.y - f.h * (0.82 + p * 0.42), w: f.w * k, h: f.h * k * 1.3, m: 0, wild: 1 }, j); c.fill();
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const blend = (a, b, p) => 'rgb(' + a.map((v, i) => Math.round(mix(v, b[i], p))).join() + ')';
+  const HOT = { foot: rgb('#ff9a24'), body: rgb('#ff7a1f'), tip: rgb('#f9500f'), heart: rgb('#ffd23f'), dawn: rgb('#ffc02e') };
+  /* grey turns to amber first and only then to its own colour: straight from grey to orange looks like mud */
+  const heat = (cold, hot, p) => (p < 0.45 ? blend(cold, HOT.dawn, p / 0.45) : blend(HOT.dawn, hot, (p - 0.45) / 0.55));
+
+  /* the whole flame. warm: 0 is the grey, unlit flame and 1 is fire. tone: the two greys, which follow the theme */
+  const flame = (c, x, y, S, f, tone, seed) => {
+    const P = shape(); const s = seed || 0; const g = Object.assign({}, f, { w: f.w * S, h: f.h * S });
+    c.save(); c.translate(x, y - f.lift * S); if (f.turn) { c.translate(0, -0.42 * g.h); c.rotate(f.turn); c.translate(0, 0.42 * g.h); }
+    const fill = c.createLinearGradient(0, 0, 0, -g.h * mix(1, 0.456, f.flat)); fill.addColorStop(0, heat(tone.a, HOT.foot, f.warm)); fill.addColorStop(0.45, heat(tone.a, HOT.body, f.warm)); fill.addColorStop(1, heat(tone.a, HOT.tip, f.warm));
+    c.fillStyle = fill; outline(c, P.outer, P.pill, g, s); c.fill();
+    c.fillStyle = heat(tone.b, HOT.heart, f.warm); outline(c, P.inner, P.blob, Object.assign({}, g, { wild: f.wild * 1.4 }), s + 1.7, f.slosh); c.fill();
+    if (f.warm > 0) { c.globalAlpha = f.warm * 0.85; c.fillStyle = '#fff6d6'; c.translate(f.slosh * f.flat * g.w, -0.06 * g.h); outline(c, P.drop, P.drop, Object.assign({}, g, { flat: 0, w: g.w * 0.25, h: g.h * mix(0.2, 0.14, f.flat), wild: f.wild * 1.3 }), s + 3.1); c.fill(); }
+    c.restore();
+  };
+
+  /* A breeze: slow, uneven, never still. Two waves that do not divide into each other, so it does not look like a loop. */
+  const breeze = (t, s) => Math.sin(t * 2.5 + s) * 0.085 + Math.sin(t * 4.1 + 1 + s) * 0.045;
+  /* What the flame looks like at time t on the clock F. tall: how high it springs, hop: how high it leaps, both in flame heights */
+  const pose = (t, F, tall, hop, seed) => {
+    const f = { t: t, w: 1, h: 1, flat: 0, lift: 0, turn: 0, lean: breeze(t, seed), warm: smooth(part(t, F.squash + (F.leap - F.squash) * 0.3, F.leap - 0.02)), slosh: 0, wild: 0.5 };
+    if (t < F.leap) { /* a small breath in, then down flat, wobbling and winding itself up */
+      const a = t - F.squash; const inhale = Math.sin(part(a, -0.16, 0) * Math.PI) * 0.08; f.h += inhale; f.w -= inhale * 0.5;
+      if (a > 0) {
+        f.flat = smooth(part(a, 0, 0.11)); const wob = Math.exp(-8 * a) * Math.sin(a * 34) * 0.16; const crouch = smooth(part(t, F.leap - 0.13, F.leap - 0.01));
+        f.w = 1 + wob * 0.6 + crouch * 0.12; f.h = 1 - wob - crouch * 0.2; f.lean *= 1 - f.flat; f.slosh = Math.sin(a * 19) * 0.12 * f.flat;
       }
+      return f;
     }
-    /* the yellow heart, then the pale, hottest part close to the base; hot = 1 at the moment it catches */
-    const hot = f.hot || 0;
-    c.fillStyle = hot > 0.02 ? 'rgb(255,' + Math.round(mix(211, 244, hot)) + ',' + Math.round(mix(63, 190, hot)) + ')' : '#ffd23f';
-    tongue(c, S.inner, Object.assign({}, f, f.m < 1 ? { w: f.w * mix(0.58, 1, f.m), h: f.h * mix(0.62, 1, f.m) } : null, { wild: f.wild * 1.5 }), s + 1.7); c.fill();
-    c.fillStyle = 'rgba(255,246,214,' + (0.75 + hot * 0.25) + ')';
-    tongue(c, S.drop, Object.assign({}, f, { m: 0, y: f.y - f.h * 0.06, w: f.w * mix(0.3, 0.25 + hot * 0.3, f.m), h: f.h * mix(0.36, 0.19 + hot * 0.3, f.m), wild: f.wild * 1.4 }), s + 3.1); c.fill();
-  };
-  /* light falling on the dark around a flame */
-  const shine = (c, x, y, r, a, rgb) => {
-    if (r < 1 || a <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(0.4, 'rgba(' + rgb + ',' + a * 0.35 + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
-    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    if (t < F.land) { /* up fast, a moment at the top, down fast; it tumbles once */
+      const p = part(t, F.leap, F.land); const rise = 1 - Math.pow(1 - part(p, 0, 0.36), 3); const fall = Math.pow(part(p, 0.72, 1), 2);
+      f.lift = hop * (rise - fall) + Math.sin(part(p, 0.3, 0.8) * Math.PI) * 0.05 * hop; const speed = Math.max(1 - part(p, 0, 0.2), part(p, 0.74, 0.96)); const small = mix(1, 0.6, smooth(part(p, 0, 0.22)));
+      f.flat = 1 - part(p, 0, 0.1); f.h = small * (1 + speed * 0.5) * mix(0.8, 1, part(p, 0, 0.08)); f.w = small * (1 - speed * 0.18); f.turn = smooth(part(p, 0.06, 0.6)) * TAU; f.wild = 1.6; f.lean = 0;
+      return f;
+    }
+    if (t < F.spring) { /* it lands like dough */
+      const a = t - F.land; const wob = Math.exp(-7 * a) * Math.cos(a * 30) * 0.24; f.flat = mix(0.55, 0.86, part(a, 0, 0.07)); f.w = 1.12 + wob * 0.7; f.h = 0.74 - wob; f.wild = 1; f.lean = 0;
+      return f;
+    }
+    /* up tall and roaring, then down past its own height and back, and quieter and quieter */
+    const u = t - F.spring; const up = 1 - Math.pow(1 - part(u, 0, 0.12), 2); const v = Math.max(0, u - 0.3); const ring = v > 0 ? Math.exp(-6.2 * v) * Math.cos(11.5 * v) : 1;
+    f.flat = 0.86 * (1 - part(u, 0, 0.1)); f.h = mix(0.74, 1 + (tall - 1) * ring, up); f.w = mix(1.12, 1 - (tall - 1) * ring * 0.34, up);
+    f.wild = 0.75 + 2.6 * up * Math.exp(-2.6 * Math.max(0, u - 0.15)); f.lean *= smooth(part(u, 0.25, 1)); return f;
   };
 
-  /* how a flame grows once it has caught: from a flicker, past full height, and back */
-  const grow = (s) => { const v = 1 - Math.exp(-6.5 * s) * Math.cos(11 * s) * 0.72; return v > 1 ? 1 + (v - 1) * 2 : v; };
-  const widen = (s) => 1 - Math.exp(-11 * s) * 0.7 + Math.exp(-5 * s) * Math.sin(s * 9) * 0.12;
-  const wildness = (s) => 1 + 2.1 * Math.exp(-2.4 * Math.max(0, s));
+  /* flecks of fire: short rounded strokes, flat colour, no glow */
+  const FLECK = ['#ffb42e', '#ff8a1f', '#f9500f'];
+  const fleck = (c, x, y, a, len, wide, tint) => { c.strokeStyle = FLECK[tint % 3]; c.lineWidth = wide; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - Math.cos(a) * len / 2, y - Math.sin(a) * len / 2); c.lineTo(x + Math.cos(a) * len / 2, y + Math.sin(a) * len / 2); c.stroke(); };
+  const rnd = K.rng('fire'); const many = (n, fn) => Array.from({ length: n }, fn);
+  const FLUNG = many(12, (_, i) => ({ at: rnd() * 0.12, a: (i / 12) * TAU + rnd() * 0.4, v: 1.5 + rnd() * 1.6, life: 0.28 + rnd() * 0.3, r: 0.5 + rnd() * 0.6 }));
+  const BURST = many(16, () => ({ at: rnd() * 0.14, a: -Math.PI / 2 + (rnd() - 0.5) * 1.5, v: 1.5 + rnd() * 1.9, life: 0.5 + rnd() * 0.5, r: 0.6 + rnd() * 0.7 }));
+  const LOOSE = many(4, (_, i) => ({ off: i / 4 + rnd() * 0.12, x: (rnd() - 0.5) * 0.3, w: rnd() * TAU, r: 0.7 + rnd() * 0.4 }));
+  const thrown = (c, list, x, y, S, s) => list.forEach((e, i) => {
+    const a = s - e.at; if (a <= 0 || a >= e.life) return; const p = a / e.life; const far = e.v * (1 - Math.exp(-5 * a)) / 5 * S; const k = Math.sin(Math.min(1, p * 1.5 + 0.25) * Math.PI * 0.5) * (1 - p * p);
+    fleck(c, x + Math.cos(e.a) * far, y + Math.sin(e.a) * far - a * a * 0.3 * S, e.a, 0.075 * S * e.r * k, 0.034 * S * k, i);
+  });
+  /* now and then a bit comes loose from the tip of the burning flame and is carried off */
+  const loose = (c, x, y, S, t, f, from) => LOOSE.forEach((e, i) => {
+    const turn = t / 2.3 + e.off; const p = turn % 1; if (p > 0.42 || (Math.floor(turn) - e.off) * 2.3 < from) return; const q = p / 0.42; const k = Math.sin(q * Math.PI);
+    const X = x + (f.lean + e.x * q + Math.sin(q * 5 + e.w) * 0.05) * S; const Y = y - (0.98 + q * 0.5) * S; fleck(c, X, Y, -Math.PI / 2 + Math.sin(q * 5 + e.w) * 0.6, 0.05 * S * e.r * k, 0.036 * S * k, i);
+  });
+  /* two ribbons of fire that whirl round the flame while it is in the air: thick behind the head, gone at the tail */
+  const whirl = (c, x, y, S, p) => {
+    const out = smooth(part(p, 0.02, 0.26)) * (1 - smooth(part(p, 0.7, 0.96))); if (out <= 0.02) return;
+    for (let j = 0; j < 2; j++) {
+      const head = -0.4 + j * Math.PI + p * 9.5; const long = 2.1 * out; const M = 22; const edge = [[], []];
+      for (let i = 0; i <= M; i++) {
+        const u = i / M; const a = head - long * u; const r = S * (0.2 + 0.27 * out) * (1 - u * 0.16 + Math.sin(u * 7 + j) * 0.03); const wide = S * 0.062 * out * Math.min(1, u * 7 + 0.25) * Math.pow(1 - u, 0.75);
+        [1, -1].forEach((side, n) => edge[n].push([x + Math.cos(a) * (r + side * wide), y + Math.sin(a) * (r + side * wide) * 0.88]));
+      }
+      c.fillStyle = FLECK[j]; c.beginPath(); edge[0].concat(edge[1].reverse()).forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath(); c.fill();
+    }
+  };
+  /* the patch the flame stands on, smaller while the flame is in the air, and the ring that runs out from it on landing */
+  const floor = (c, x, y, S, f, tone) => { const k = Math.max(0.45, 1 - f.lift * 0.6); c.fillStyle = tone.floor; c.beginPath(); c.ellipse(x, y + 0.02 * S, 0.33 * S * k * mix(1, 1.25, f.flat), 0.055 * S * k, 0, 0, TAU); c.fill(); };
+  const ripple = (c, x, y, S, s) => { const p = s / 0.42; if (p <= 0 || p >= 1) return; const e = 1 - Math.pow(1 - p, 3); c.globalAlpha = 1 - p; c.strokeStyle = FLECK[0]; c.lineWidth = Math.max(0.5, 0.075 * S * (1 - p)); c.beginPath(); c.ellipse(x, y, S * (0.4 + 0.6 * e), S * (0.07 + 0.13 * e), 0, 0, TAU); c.stroke(); c.globalAlpha = 1; };
 
-  /* embers thrown out when a flame catches: fast at first, slowed by the air, then carried up by the heat */
-  const rnd = K.rng('fire'); const BURST = []; const DRIFT = []; const SPARKS = [];
-  for (let i = 0; i < 54; i++) BURST.push({ at: rnd() * 0.16, a: -Math.PI / 2 + (rnd() - 0.5) * 2.7, v: 1.6 + rnd() * 3.6, life: 0.7 + rnd() * 1.1, r: 0.010 + rnd() * 0.017, w: rnd() * TAU });
-  for (let i = 0; i < 9; i++) DRIFT.push({ off: rnd(), x: (rnd() - 0.5) * 0.4, life: 1.7 + rnd() * 1.1, r: 0.008 + rnd() * 0.011, w: rnd() * TAU });
-  for (let i = 0; i < 46; i++) SPARKS.push({ p: rnd(), a: -Math.PI * (0.05 + rnd() * 0.95), v: 0.8 + rnd() * 2.8, life: 0.16 + rnd() * 0.34 });
-  const EMBER = ['255,236,170', '255,196,70', '255,130,36', '205,62,18'];
-  const ember = (c, x, y, r, p) => { c.fillStyle = 'rgba(' + EMBER[Math.min(3, Math.floor(p * 4))] + ',' + (p < 0.7 ? 1 : (1 - p) / 0.3) + ')'; c.beginPath(); c.arc(x, y, Math.max(0.4, r * (1 - p * 0.55)), 0, TAU); c.fill(); };
-  const burst = (c, x, y, S, s, n) => {
-    for (let i = 0; i < n; i++) {
-      const e = BURST[i]; const a = s - e.at; if (a <= 0 || a >= e.life) continue; const far = e.v * (1 - Math.exp(-4.2 * a)) / 4.2 * S;
-      ember(c, x + Math.cos(e.a) * far + Math.sin(a * 6 + e.w) * 0.03 * S * a, y - 0.3 * S + Math.sin(e.a) * far - a * a * 0.22 * S, e.r * S, a / e.life);
-    }
+  const act = (c, x, y, S, t, F, tall, hop, tone, seed, big) => {
+    const f = pose(t, F, tall, hop, seed); const p = part(t, F.leap, F.land); floor(c, x, y, S, f, tone); ripple(c, x, y, S, t - F.land);
+    if (big) { thrown(c, FLUNG, x, y - 0.55 * S, S, t - F.leap - 0.08); if (p > 0 && p < 1) whirl(c, x, y - (f.lift + f.h * 0.42) * S, S, p); }
+    flame(c, x, y, S, f, tone, seed);
+    if (t > F.spring) { thrown(c, big ? BURST : BURST.slice(0, 7), x, y - 0.85 * S, S * (big ? 1 : 1.3), t - F.spring - 0.28); if (big) loose(c, x, y, S, t, f, F.settle); }
   };
-  const drift = (c, x, y, S, t, k) => {
-    DRIFT.forEach((e) => { const p = (t / e.life + e.off) % 1; if (k < 1 && p > k) return; ember(c, x + (e.x + Math.sin(p * 7 + e.w) * 0.09) * S, y - (0.55 + p * 1.15) * S, e.r * S, 0.25 + p * 0.75); });
-  };
-  /* the cold flame, and the glow creeping up it from where the match touches */
-  const cold = (c, x, y, S, heat, gone) => {
-    if (gone >= 1) return; const f = { t: 0, x: x, y: y, w: S, h: S, m: 1, wild: 0 }; c.save(); c.globalAlpha = Math.pow(1 - gone, 1.4);
-    c.fillStyle = '#4b433c'; tongue(c, shape().outer, f, 0); c.fill();
-    if (heat > 0) {
-      c.save(); c.clip(); const r = S * (0.2 + heat * 0.85); const g = c.createRadialGradient(x, y - 0.04 * S, 0, x, y - 0.04 * S, r);
-      g.addColorStop(0, 'rgba(255,150,40,' + clamp(heat * 1.6) + ')'); g.addColorStop(0.5, 'rgba(214,66,16,' + clamp(heat * 1.2) * 0.8 + ')'); g.addColorStop(1, 'rgba(120,24,6,0)');
-      c.fillStyle = g; c.fillRect(x - S, y - S * 1.1, S * 2, S * 1.3); c.restore();
-    }
-    c.fillStyle = heat > 0 ? 'rgba(99,89,79,' + (1 - heat) + ')' : '#63594f'; tongue(c, shape().inner, f, 0); c.fill(); c.restore();
-  };
-
-  /* where the match head is, in flame heights from the foot of the flame: along the box, over to the flame, and away */
-  const head = (t) => {
-    const F = K.FIRE; const a = [1.05, 0.01]; const b = [0.55, 0.08]; const d = [0.06, -0.035];
-    if (t < F.strike) { const p = smooth(part(t, 0.02, F.strike - 0.08)); const back = Math.sin(part(t, F.strike - 0.14, F.strike) * Math.PI) * 0.03; return [a[0] + (1 - p) * 0.5 + back, a[1] - (1 - p) * 0.12]; }
-    if (t < F.flare) { const p = Math.pow(part(t, F.strike, F.flare), 1.35); return [mix(a[0], b[0], p), mix(a[1], b[1], p)]; }
-    if (t < F.touch) { const p = smooth(part(t, F.flare + 0.06, F.touch)); return [mix(b[0], d[0], p), mix(b[1], d[1], p) - Math.sin(p * Math.PI) * 0.1]; }
-    const q = smooth(part(t, F.caught + 0.04, F.caught + 0.5)); return [mix(d[0], 1.5, q), mix(d[1], 0.3, q) + Math.sin(t * 31) * 0.004];
-  };
-  const match = (c, x, y, S, t) => {
-    const F = K.FIRE; const p = head(t); const hx = x + p[0] * S; const hy = y + p[1] * S;
-    const alpha = part(t, 0.02, 0.2) * (1 - part(t, F.caught + 0.22, F.caught + 0.5)); if (alpha <= 0) return;
-    /* the box: its rough side takes the strike, and keeps a hot line for a moment */
-    const box = part(t, 0, 0.22) * (1 - part(t, F.flare + 0.1, F.flare + 0.4));
-    if (box > 0) {
-      c.save(); c.globalAlpha = box; c.translate(x + 0.82 * S, y + (0.135 + (1 - part(t, 0, 0.22)) * 0.15) * S); c.rotate(-0.139);
-      const w = 0.72 * S; const h = 0.17 * S; c.fillStyle = '#8c2f1c'; c.beginPath(); c.rect(-w / 2, -h / 2, w, h * 1.5); c.fill(); c.fillStyle = '#3b2a22'; c.fillRect(-w / 2, -h / 2, w, h * 0.62);
-      c.fillStyle = '#5a4336'; for (let i = 0; i < 26; i++) c.fillRect(-w / 2 + ((i * 0.618) % 1) * w * 0.97, -h / 2 + ((i * 0.377) % 1) * h * 0.52, 0.012 * S, 0.010 * S);
-      const run = part(t, F.strike, F.flare); if (run > 0) { c.globalAlpha = box * (1 - part(t, F.flare, F.flare + 0.35)); c.strokeStyle = '#ffb347'; c.lineWidth = 0.018 * S; c.lineCap = 'round'; c.beginPath(); c.moveTo(0.23 * S, -h * 0.33); c.lineTo((0.23 - 0.5 * Math.pow(run, 1.35)) * S, -h * 0.33); c.stroke(); }
-      c.restore();
-    }
-    const v = (head(t + 0.012)[0] - head(t - 0.012)[0]) / 0.024;
-    /* the stick runs down and to the right of its head */
-    c.save(); c.globalAlpha = alpha; c.translate(hx, hy); c.rotate(0.42); const burnt = part(t, F.flare, F.caught); const lg = c.createLinearGradient(0, 0, 0.7 * S, 0);
-    lg.addColorStop(0, burnt > 0 ? '#2a1a12' : '#e2b57c'); lg.addColorStop(clamp(0.02 + burnt * 0.2), burnt > 0 ? '#6b4326' : '#e2b57c'); lg.addColorStop(clamp(0.08 + burnt * 0.24), '#e2b57c'); lg.addColorStop(1, '#b98a55');
-    c.fillStyle = lg; c.fillRect(0, -0.021 * S, 0.7 * S, 0.042 * S); c.fillStyle = t < F.flare ? '#d8361c' : '#3a1a10'; c.beginPath(); c.ellipse(0.012 * S, 0, 0.05 * S, 0.036 * S, 0, 0, TAU); c.fill(); c.restore();
-    /* sparks torn off by the box */
-    c.lineCap = 'round';
-    SPARKS.forEach((e) => {
-      const at = F.strike + 0.02 + e.p * (F.flare - F.strike + 0.06); const a = t - at; if (a <= 0 || a >= e.life) return; const o = head(Math.min(at, F.flare));
-      const sx = (Math.cos(e.a) * e.v - 0.6) * S; const sy = Math.sin(e.a) * e.v * 0.8 * S; const X = (u) => x + o[0] * S + sx * u; const Y = (u) => y + o[1] * S + sy * u + 3.4 * S * u * u; const u0 = Math.max(0, a - 0.028);
-      c.strokeStyle = 'rgba(' + EMBER[Math.min(2, Math.floor(a / e.life * 3))] + ',' + (1 - a / e.life) + ')'; c.lineWidth = 0.013 * S; c.beginPath(); c.moveTo(X(u0), Y(u0)); c.lineTo(X(a), Y(a)); c.stroke();
-    });
-    /* the head flares white, then burns as a small flame that trails behind as the match moves */
-    if (t > F.flare - 0.03) {
-      const s = t - F.flare + 0.03; const out = 1 - part(t, F.caught + 0.05, F.caught + 0.32); const pop = Math.exp(-7 * s); const k = (0.27 + pop * 0.5 * Math.min(1, s / 0.05)) * out * Math.min(1, s / 0.05);
-      shine(c, hx, hy - 0.1 * S, S * (0.75 + pop * 0.7), (0.34 + pop * 0.5) * out, '255,176,84');
-      if (pop > 0.12) shine(c, hx, hy, S * 0.34, pop, '255,250,225');
-      fire(c, { t: t, x: hx, y: hy + 0.03 * S, w: k * S * 0.92, h: k * S * 1.25, m: 0, wild: 1.3 + pop * 2, hot: pop, lean: Math.max(-0.55, Math.min(0.55, -v * 0.34)), seed: 5 });
-    }
-  };
-
-  /* The learner's own flame at time t of its scene. Returns how much light it throws, 0 to 1 and a little over. */
-  K.drawLighting = (c, x, y, S, t) => {
-    const F = K.FIRE; const s = t - F.caught; const heat = smooth(part(t, F.touch - 0.06, F.caught));
-    if (s < 0.5) cold(c, x, y, S, heat, part(s, 0, 0.17));
-    if (t > F.touch && s < 0) { /* it licks at the foot of the flame, sinks for a moment, then goes */
-      const p = part(t, F.touch, F.caught); const k = Math.sin(Math.min(1, p * 1.25) * Math.PI * 0.62) * 0.3 * (1 - part(p, 0.78, 1) * 0.35);
-      shine(c, x, y - 0.1 * S, S * (0.4 + p * 0.7), 0.42 * p, '255,130,40'); fire(c, { t: t, x: x, y: y, w: k * S * 1.1, h: k * S * 1.15, m: 0, wild: 1.7, seed: 1 });
-    }
-    if (s >= 0) {
-      const hot = Math.exp(-5 * s); shine(c, x, y - 0.35 * S, S * mix(1.25, 2, hot), 0.28 + hot * 0.6 * part(s, 0, 0.1), '255,150,50');
-      drift(c, x, y, S, t, part(s, 0.4, 2.2)); fire(c, { t: t, x: x, y: y, w: S * widen(s), h: S * grow(s), m: smooth(part(s, 0.02, 0.3)), wild: wildness(s), hot: hot }); burst(c, x, y, S, s, BURST.length);
-    }
-    match(c, x, y, S, t);
-    if (s < 0) return t > F.flare ? 0.2 + 0.25 * Math.exp(-6 * (t - F.flare)) + 0.1 * heat : 0;
-    return mix(0.32, 0.62 + 0.5 * Math.exp(-3 * s), smooth(part(s, 0, 0.13))) + Math.sin(t * 8.1) * 0.018 + Math.sin(t * 13.7) * 0.012;
-  };
+  /* The learner's own flame at time t of its scene. It never springs higher than the room above it. */
+  K.drawLighting = (c, x, y, S, t, tone) => act(c, x, y, S, t, K.FIRE, Math.max(1.15, Math.min(1.62, (y - 6) / S)), 0.62, tone, 0, true);
   /* the learner's flame already burning */
-  K.drawBurning = (c, x, y, S, t) => { shine(c, x, y - 0.35 * S, S * 1.3, 0.28, '255,150,50'); drift(c, x, y, S, t, 1); fire(c, { t: t, x: x, y: y, w: S, h: S, m: 1, wild: 1 }); return 0.5; };
-  /* a friend's flame that catches at `at`; from = where the spark comes from */
-  K.drawKindle = (c, x, y, S, t, at, from, seed) => {
-    const s = t - at; const fly = K.KINDLE.fly;
-    if (s < 0.4) cold(c, x, y, S, part(s, -0.05, 0.05), part(s, 0, 0.17));
-    if (s > -fly && s < 0) {
-      for (let i = 7; i >= 0; i--) { /* the spark and the tail behind it */
-        const p = smooth(clamp((s + fly) / fly - i * 0.035)); const X = mix(from[0], x, p) + Math.sin(p * Math.PI) * 40; const Y = mix(from[1], y - S * 0.2, p) - Math.sin(p * Math.PI) * 26;
-        if (i === 0) shine(c, X, Y, 26, 0.6, '255,170,70'); c.fillStyle = 'rgba(' + EMBER[Math.min(2, i >> 1)] + ',' + (1 - i / 8) + ')'; c.beginPath(); c.arc(X, Y, 4.6 - i * 0.48, 0, TAU); c.fill();
-      }
-    }
-    if (s >= 0) { const hot = Math.exp(-5 * s); shine(c, x, y - 0.4 * S, S * mix(1.1, 2.4, hot), 0.2 + hot * 0.6, '255,150,50'); fire(c, { t: t, x: x, y: y, w: S * widen(s), h: S * grow(s), m: smooth(part(s, 0.02, 0.26)), wild: wildness(s), hot: hot, seed: seed }); burst(c, x, y, S * 1.5, s * 1.25, 18); }
+  K.drawBurning = (c, x, y, S, t, tone) => act(c, x, y, S, t + 60, K.FIRE, 1, 0, tone, 0, true);
+  const NEVER = { squash: 1e6, leap: 1e6 + 1, land: 1e6 + 2, spring: 1e6 + 3, settle: 1e6 + 4 };
+  /* a friend's flame that lands at `at`; one that is never lit stays grey */
+  K.drawKindle = (c, x, y, S, t, at, tone, seed) => {
+    const w = K.KINDLE.wind; const F = at === Infinity ? NEVER : { squash: at - w, leap: at - w * 0.5, land: at, spring: at + 0.1, settle: at + 0.6 };
+    act(c, x, y, S, t, F, 1.4, 0.34, tone, seed, false);
   };
 
-  /* Runs a scene on a canvas until it leaves the page. draw(ctx, t, spot) paints one frame; spot(el) gives the foot and the
-     height of the flame that stands in el. still: paint the finished picture once, for learners who have motion off. */
+  /* Runs a scene on a canvas until it leaves the page. draw(ctx, t, spot, tone) paints one frame; spot(el) gives the foot and
+     the height of the flame that stands in el. still: paint the finished picture once, for learners who have motion off. */
   K.playFire = (canvas, lag, draw, still) => {
     const c = canvas.getContext('2d'); const t0 = performance.now() + lag * 1000; const SETTLED = 60; let w = 0; let h = 0; let k = 1;
+    const css = getComputedStyle(canvas); const v = (n) => css.getPropertyValue(n).trim(); const tone = { a: rgb(v('--cold')), b: rgb(v('--cold2')), floor: v('--panel2') };
     const spot = (e) => { const r = e.getBoundingClientRect(); const o = canvas.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height * (BASE / 32), S: r.height * (TALL / 32) }; };
     const frame = (now) => {
       if (!canvas.isConnected) return;
       const W = canvas.clientWidth; const H = canvas.clientHeight;
       if (W !== w || H !== h) { w = W; h = H; k = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3200000 / Math.max(1, W * H))); canvas.width = Math.round(W * k); canvas.height = Math.round(H * k); }
       c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H);
-      draw(c, still ? SETTLED : Math.max(0, (now - t0) / 1000), spot);
+      draw(c, still ? SETTLED : Math.max(0, (now - t0) / 1000), spot, tone);
       if (!still) requestAnimationFrame(frame);
     };
     if (still) { frame(0); window.addEventListener('resize', function again() { if (canvas.isConnected) frame(0); else window.removeEventListener('resize', again); }); } else requestAnimationFrame(frame);

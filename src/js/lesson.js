@@ -291,7 +291,7 @@
   }
 
   function close() {
-    clearInterval(timer); L = null; K.night(false);
+    clearInterval(timer); L = null;
     el().hidden = true; el().innerHTML = ''; document.body.classList.remove('in-lesson'); behind(false);
     K.save(true); K.render();
   }
@@ -371,7 +371,7 @@
 
     /* the order after a lesson: your own flame, then your friends' flames, then the numbers */
     const numbers = () => {
-      L.phase = 'done'; K.night(false); cheer();
+      L.phase = 'done'; cheer();
       el().innerHTML = rain(perfect ? 36 : 18) + '<div class="l-end"><div class="end-in"><div class="endmark">' + flags(perfect ? 22 : 14) + '<div class="stars" role="img" aria-label="' + stars + ' of 3 stars">' + [1, 2, 3].map((i) => '<span class="' + (i <= stars ? 'on' : '') + '" style="--i:' + i + '">' + K.art('star', i === 2 ? 78 : 58) + '</span>').join('') + '</div>' + K.fox(perfect ? 'wow' : 'cheer', 230, undefined, 'party') + '</div><h1>' + titles[o.mode] + '</h1>' +
         '<div class="tiles"><div class="tile gold"><span>XP earned</span><b>' + K.art('bolt', 30) + '<i class="num" data-n="' + xp + '">' + xp + '</i></b></div>' +
         '<div class="tile green"><span>' + (o.mode === 'speed' ? 'Correct' : 'Accuracy') + '</span><b>' + K.art('target', 30) + (o.mode === 'speed' ? L.correct : acc + '%') + '</b></div>' +
@@ -411,46 +411,45 @@
     if (!F || !F.at || K.dayStr(new Date(F.at)) !== K.today()) return [];
     return F.friends.map((p) => { const lit = p.togetherToday || p.today; return { p: p, lit: lit, n: p.together + (lit && !p.togetherToday ? 1 : 0) }; }).filter((x) => x.n > 0).sort((a, b) => b.lit - a.lit || b.n - a.n);
   }
-  /* A dark scene with a fire in it. Its button does not exist for the learner until `beats` has played to the end: there is
+  /* A scene with a flame in it. Its button does not exist for the learner until `beats` has played to the end: there is
      nothing to press, and Enter, Escape and Back do nothing. Beats run on timers, not on drawn frames, so the scene always
      finishes, even where the picture cannot be drawn. */
-  function scene(inner, sound, draw, beats) {
-    const me = L; me.locked = true; K.night(true);
-    el().innerHTML = '<div class="fire" data-theme="dark"><div class="fireglow"></div><canvas class="firecv" aria-hidden="true"></canvas><div class="l-end streak"><div class="end-in">' + inner + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-after" disabled>Continue</button></div></div></div>';
-    const box = el().querySelector('.fire'); const glow = box.querySelector('.fireglow'); const still = !K.moves();
+  function scene(inner, sound, draw, beats, many) {
+    const me = L; me.locked = true;
+    el().innerHTML = '<div class="fire"><canvas class="firecv" aria-hidden="true"></canvas><div class="l-end streak' + (many ? ' many' : '') + '"><div class="end-in">' + inner + '</div><div class="row center"><button class="btn primary big" id="l-next" data-act="l-after" disabled>Continue</button></div></div></div>';
+    const box = el().querySelector('.fire'); const still = !K.moves();
     const here = () => L === me && box.isConnected;
     K.sfxReady((lag) => {
       if (!here()) return;
-      const wait = still ? 0 : lag;
+      const wait = still ? 0 : lag; if (still) beats.forEach((b) => b[1](box)); /* with motion off the page takes its final shape first, then the picture is painted once */
       try {
-        K.playFire(box.querySelector('.firecv'), lag, (c, t, spot) => { const g = draw(c, t, spot); glow.style.opacity = String(Math.min(1, g.light)); glow.style.left = g.x + 'px'; glow.style.top = g.y + 'px'; }, still);
+        K.playFire(box.querySelector('.firecv'), lag, draw, still);
       } catch (e) { box.classList.add('plain'); }
       if (still) { K.sfx('streak'); K.buzz([30, 40, 60]); } else K.sfx(sound.name, sound.n);
       if (!still && sound.beats.length) setTimeout(() => { if (here()) K.feel(sound.beats); }, (sound.beats[0][0] + wait) * 1000);
-      beats.concat([[beats.end, () => { me.locked = false; box.classList.add('lit'); document.getElementById('l-next').disabled = false; }]]).forEach((b, i, all) => setTimeout(() => { if (here()) b[1](box); }, still ? (i === all.length - 1 ? 900 : 0) : (b[0] + wait) * 1000));
+      (still ? [] : beats).concat([[beats.end, () => { me.locked = false; box.classList.add('lit'); document.getElementById('l-next').disabled = false; }]]).forEach((b) => setTimeout(() => { if (here()) b[1](box); }, still ? 900 : (b[0] + wait) * 1000));
     });
   }
   const hearth = () => '<div class="hearth">' + K.art('flame', 170) + '</div>';
 
-  /* the day's first lesson: a match lights the cold flame, and yesterday's number rolls on */
+  /* the day's first lesson: the grey flame comes alive, and yesterday's number rolls on as it lands */
   function flameScene() {
-    const S = K.S; L.phase = 'flame'; const beats = [[K.FIRE.caught + 0.22, (box) => box.classList.add('caught')]]; beats.end = K.FIRE.lit;
-    scene(hearth() + '<h1><span class="vh">' + S.streak + '</span><span class="roll" aria-hidden="true"><i class="was">' + (S.streak - 1) + '</i><i class="now">' + S.streak + '</i></span> day streak</h1>' +
-      '<p class="muted">' + (S.streak === 1 ? 'The fire is lit. Come back tomorrow to keep it burning.' : 'Come back tomorrow to keep it burning.') + '</p>' + V.week(),
-    { name: 'fire', beats: K.fireBeats() }, (c, t, spot) => { const a = spot(el().querySelector('.hearth')); return { light: K.drawLighting(c, a.x, a.y, a.S, t), x: a.x, y: a.y - a.S * 0.4 }; }, beats);
+    const S = K.S; L.phase = 'flame'; const beats = [[K.FIRE.land, (box) => box.classList.add('caught')], [K.FIRE.settle, (box) => box.classList.add('told')]]; beats.end = K.FIRE.lit;
+    scene(hearth() + '<h1><span class="vh">' + S.streak + '</span><span class="roll" aria-hidden="true"><i class="was">' + (S.streak - 1) + '</i><i class="now">' + S.streak + '</i></span> <span class="unit">day streak</span></h1>' +
+      '<p class="muted">' + (S.streak === 1 ? 'Your streak has started. Come back tomorrow to keep it burning.' : 'Come back tomorrow to keep it burning.') + '</p>' + V.week(),
+    { name: 'fire', beats: K.fireBeats() }, (c, t, spot, tone) => { const a = spot(el().querySelector('.hearth')); K.drawLighting(c, a.x, a.y, a.S, t, tone); }, beats);
   }
-  /* then a spark from it lights the flame shared with each friend who has played today, one after another */
+  /* then the flame shared with each friend who has played today does the same, one after another */
   function friendScene(all) {
     L.phase = 'flame'; const list = all.slice(0, 4); const lit = list.filter((x) => x.lit).length;
     const beats = list.slice(0, lit).map((x, i) => [K.kindleAt(i), (box) => { const li = box.querySelectorAll('.fs li')[i]; li.classList.add('lit'); li.querySelector('strong').textContent = x.n; }]);
     beats.end = lit ? K.kindleAt(lit - 1) + K.KINDLE.settle : 0;
     scene(hearth() + '<h1>Friend streaks</h1><p class="muted">' + (lit ? 'Days in a row that you have both played.' : 'These light up once your friends have played today.') + '</p><ul class="fs">' + list.map((x) =>
       '<li>' + K.mascot('idle', 44, x.p.outfit) + '<div class="grow"><b>' + K.h(x.p.name) + '</b><span>' + (x.lit ? 'You both played today' : 'Waiting for ' + K.h(x.p.name) + ' to play') + '</span></div><span class="ff">' + K.art('flame', 44) + '</span><strong>' + (x.lit ? x.n - 1 : x.n) + '</strong></li>').join('') + '</ul>' + (all.length > 4 ? '<p class="muted">and ' + (all.length - 4) + ' more</p>' : ''),
-    { name: 'kindle', n: lit, beats: K.kindleBeats(lit) }, (c, t, spot) => {
-      const a = spot(el().querySelector('.hearth')); const spots = [...el().querySelectorAll('.ff')].map(spot); const light = K.drawBurning(c, a.x, a.y, a.S, t);
-      spots.forEach((b, i) => K.drawKindle(c, b.x, b.y, b.S, t, i < lit ? K.kindleAt(i) : Infinity, [a.x, a.y - a.S * 0.4], i * 1.3)); return { light: light, x: a.x, y: a.y - a.S * 0.4 };
-    }, beats);
-    el().querySelector('.streak').classList.add('many');
+    { name: 'kindle', n: lit, beats: K.kindleBeats(lit) }, (c, t, spot, tone) => {
+      const a = spot(el().querySelector('.hearth')); const spots = [...el().querySelectorAll('.ff')].map(spot); K.drawBurning(c, a.x, a.y, a.S, t, tone);
+      spots.forEach((b, i) => K.drawKindle(c, b.x, b.y, b.S, t, i < lit ? K.kindleAt(i) : Infinity, tone, i * 1.3));
+    }, beats, true);
   }
   /* Continue: from your flame to the friends' (waiting a moment for a slow connection), and from there to the numbers */
   function after() {

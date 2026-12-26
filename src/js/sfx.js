@@ -44,11 +44,10 @@
     const g = ctx.createGain(); env(g, t0, len, vol || 0.1, len * 0.35);
     src.connect(bp); bp.connect(g); g.connect(out); src.start(t0); src.stop(t0 + len + 0.02);
   };
-  /* noise through a filter, with its pitch and loudness drawn as [seconds, value] points; grain makes it rough, like a scratch */
-  const noise = (type, q, start, freqs, gains, grain) => {
+  /* noise through a filter, with its pitch and loudness drawn as [seconds, value] points */
+  const noise = (type, q, start, freqs, gains) => {
     const len = gains[gains.length - 1][0]; const n = Math.ceil(ctx.sampleRate * (len + 0.02)); const buf = ctx.createBuffer(1, n, ctx.sampleRate); const d = buf.getChannelData(0);
-    const step = Math.max(1, Math.round(ctx.sampleRate * 0.0032)); let rough = 1;
-    for (let i = 0; i < n; i++) { if (grain && i % step === 0) rough = 0.15 + Math.pow(Math.random(), 2) * 0.85; d[i] = (Math.random() * 2 - 1) * rough; }
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const src = ctx.createBufferSource(); src.buffer = buf; const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q; const g = ctx.createGain(); const t0 = ctx.currentTime + start;
     fl.frequency.value = freqs[0][1]; g.gain.value = 0;
     freqs.forEach((p, i) => (i ? fl.frequency.exponentialRampToValueAtTime(p[1], t0 + p[0]) : fl.frequency.setValueAtTime(p[1], t0 + p[0])));
@@ -79,23 +78,26 @@
     done: () => { run([semi(0), semi(4), semi(7), semi(12)], 0.11, 0.5, 0.17); [semi(4), semi(7), semi(12), semi(16)].forEach((f) => chime(f, 0.5, 1.1, 0.11)); air(1800, 7000, 0.45, 0.5, 0.03); },
     perfect: () => { SOUNDS.done(); run([semi(19), semi(24), semi(28), semi(31)], 0.07, 0.5, 0.08, 0.75); },
     streak: () => { air(500, 3600, 0, 0.5, 0.09); run([semi(-5), semi(0), semi(4), semi(7), semi(12)], 0.08, 0.5, 0.15, 0.18); },
-    /* a match struck and a fire caught, on the clock in flame.js */
+    /* the grey flame coming alive, on the clock in flame.js */
     fire: () => {
-      const F = K.FIRE; const rub = F.flare - F.strike; const near = F.caught - F.touch;
-      noise('bandpass', 0.8, F.strike, [[0, 2300], [rub, 4800]], [[0, 0], [0.02, 0.45], [rub * 0.6, 0.55], [rub, 0.8], [rub + 0.03, 0]], true);
-      noise('highpass', 0.5, F.flare - 0.015, [[0, 900], [0.4, 2600]], [[0, 0], [0.014, 0.42], [0.09, 0.2], [0.24, 0.07], [0.5, 0]]); noise('lowpass', 0.5, F.flare - 0.01, [[0, 900], [0.3, 300]], [[0, 0], [0.02, 0.32], [0.3, 0]]);
-      noise('bandpass', 0.6, F.flare + 0.1, [[0, 1100], [0.9, 800]], [[0, 0], [0.12, 0.05], [0.24, 0.03], [0.36, 0.055], [0.5, 0.035], [0.7, 0.06], [F.caught - F.flare, 0.04], [F.caught - F.flare + 0.2, 0]]);
-      noise('lowpass', 0.7, F.touch, [[0, 170], [near, 620]], [[0, 0], [near * 0.75, 0.2], [near - 0.03, 0.05], [near, 0]]); crackle(F.touch, F.caught, 7, 0.2, 'catching');
-      swell('sine', 165, 50, F.caught, 0.5, 0.5); swell('triangle', 260, 95, F.caught, 0.3, 0.24);
-      noise('lowpass', 0.6, F.caught - 0.01, [[0, 380], [0.13, 2800], [0.45, 900], [1.1, 320]], [[0, 0], [0.05, 0.62], [0.18, 0.42], [0.5, 0.16], [1.1, 0]]);
-      noise('bandpass', 0.5, F.caught + 0.2, [[0, 420], [2.4, 300]], [[0, 0], [0.3, 0.2], [0.5, 0.13], [0.75, 0.2], [1.0, 0.12], [1.3, 0.15], [1.7, 0.07], [2.4, 0]]); crackle(F.caught + 0.12, F.caught + 2.3, 22, 0.17, 'burning');
-      osc('sine', semi(-12), F.caught + 0.3, 1.5, 0.12, 0.05); run([semi(0), semi(4), semi(7), semi(12)], 0.09, 0.8, 0.13, F.caught + 0.3);
+      const F = K.FIRE; const wind = F.leap - F.squash; const fly = F.land - F.leap;
+      /* squashed flat, then wound up like a spring */
+      swell('sine', 300, 120, F.squash, 0.16, 0.34); noise('lowpass', 0.7, F.squash, [[0, 900], [0.12, 260]], [[0, 0], [0.008, 0.2], [0.12, 0]]);
+      swell('triangle', 150, 520, F.squash + 0.1, wind - 0.1, 0.13); noise('bandpass', 1.2, F.squash + 0.08, [[0, 260], [wind - 0.08, 1900]], [[0, 0], [wind - 0.1, 0.16], [wind - 0.08, 0]]);
+      /* up, and round and round */
+      swell('sine', 260, 880, F.leap, 0.2, 0.2); noise('bandpass', 0.7, F.leap, [[0, 700], [0.16, 3400], [fly * 0.6, 1500], [fly, 700]], [[0, 0], [0.03, 0.5], [0.16, 0.2], [0.27, 0.32], [0.38, 0.14], [0.49, 0.24], [0.6, 0.08], [fly, 0]]);
+      /* down with a soft thump, and the new number with it */
+      swell('sine', 190, 62, F.land, 0.3, 0.62); noise('lowpass', 0.6, F.land, [[0, 1500], [0.2, 300]], [[0, 0], [0.008, 0.36], [0.2, 0]]); chime(semi(0), F.land + 0.01, 0.5, 0.16);
+      /* it springs up roaring and burns down to a murmur */
+      noise('lowpass', 0.6, F.spring - 0.01, [[0, 420], [0.13, 3000], [0.42, 1000], [1.2, 320]], [[0, 0], [0.06, 0.6], [0.2, 0.42], [0.5, 0.15], [1.2, 0]]); swell('sine', 110, 196, F.spring, 0.4, 0.24);
+      run([semi(4), semi(7), semi(12), semi(16)], 0.085, 0.8, 0.14, F.spring + 0.1); osc('sine', semi(-12), F.spring + 0.1, 1.3, 0.1, 0.05);
+      noise('bandpass', 0.5, F.spring + 0.4, [[0, 420], [1.9, 300]], [[0, 0], [0.25, 0.12], [0.5, 0.07], [0.8, 0.11], [1.2, 0.05], [1.9, 0]]); crackle(F.spring + 0.3, F.spring + 1.7, 7, 0.07, 'burning');
     },
-    /* the friends' flames catching one after another, each a step higher */
+    /* the friends' flames, one after another, each a step higher */
     kindle: (n) => {
       for (let i = 0; i < n; i++) {
-        const at = K.kindleAt(i); noise('bandpass', 2, at - K.KINDLE.fly, [[0, 900], [K.KINDLE.fly, 3400]], [[0, 0], [K.KINDLE.fly * 0.8, 0.07], [K.KINDLE.fly, 0]]);
-        noise('lowpass', 0.6, at - 0.005, [[0, 500], [0.06, 2600], [0.45, 400]], [[0, 0], [0.025, 0.34], [0.12, 0.17], [0.45, 0]]); swell('sine', 210, 85, at, 0.22, 0.3); crackle(at + 0.05, at + 0.5, 4, 0.13, 'friend' + i); chime(semi(SCALE[Math.min(SCALE.length - 1, i * 2)]), at + 0.03, 0.6, 0.16);
+        const at = K.kindleAt(i); const w = K.KINDLE.wind; swell('sine', 280, 130, at - w, 0.12, 0.16); noise('bandpass', 1, at - w * 0.5, [[0, 800], [w * 0.5, 2800]], [[0, 0], [0.05, 0.13], [w * 0.5, 0]]);
+        swell('sine', 210, 85, at, 0.2, 0.32); noise('lowpass', 0.6, at - 0.005, [[0, 500], [0.08, 2400], [0.45, 400]], [[0, 0], [0.03, 0.3], [0.14, 0.15], [0.45, 0]]); chime(semi(SCALE[Math.min(SCALE.length - 1, i * 2)]), at + 0.02, 0.6, 0.17);
       }
     },
     chest: () => { knock(196, 0, 0.16, 0.2); run([semi(0), semi(4), semi(7), semi(9), semi(12), semi(16)], 0.06, 0.45, 0.12, 0.12); },
@@ -123,14 +125,14 @@
 
   /* What the hand feels, as [second, length in ms, strength 0 to 1] on the same clocks as the picture and the sound. */
   K.fireBeats = () => {
-    const F = K.FIRE; const b = [];
-    for (let i = 0; i < 6; i++) b.push([F.strike + i * 0.042, 28, 0.3 + i * 0.07]); /* the match dragging on the box */
-    b.push([F.flare, 55, 0.9]);
-    [0, 0.1, 0.18, 0.245, 0.3].forEach((d, i) => b.push([F.touch + d, 20, 0.25 + i * 0.06])); /* it takes hold, quicker and quicker */
-    b.push([F.caught, 180, 1]); [0.7, 0.52, 0.38, 0.26, 0.18].forEach((v, i) => b.push([F.caught + 0.18 + i * 0.09, 90, v])); /* the rush, dying down */
+    const F = K.FIRE; const b = [[F.squash, 30, 0.55]];
+    [0.12, 0.2, 0.265, 0.32, 0.365].forEach((d, i) => b.push([F.squash + d, 18, 0.2 + i * 0.08])); /* winding up, quicker and quicker */
+    b.push([F.leap, 45, 0.75], [F.leap + 0.27, 20, 0.22], [F.leap + 0.49, 20, 0.16]); /* off, and round */
+    b.push([F.land, 80, 1]); /* the landing is the strongest */
+    b.push([F.spring, 90, 0.8]); [0.6, 0.44, 0.3, 0.2, 0.12].forEach((v, i) => b.push([F.spring + 0.09 * (i + 1), 90, v])); /* the roar, dying down */
     return b;
   };
-  K.kindleBeats = (n) => { const b = []; for (let i = 0; i < n; i++) { const at = K.kindleAt(i); b.push([at, 60, 0.95], [at + 0.06, 70, 0.45], [at + 0.13, 70, 0.2]); } return b; };
+  K.kindleBeats = (n) => { const b = []; for (let i = 0; i < n; i++) { const at = K.kindleAt(i); b.push([at, 50, 0.95], [at + 0.05, 60, 0.45], [at + 0.11, 60, 0.2]); } return b; };
   /* turns beats into steps of [ms, strength] with the gaps filled in, starting at the first beat */
   K.steps = (beats) => { const out = []; let at = Math.round(beats[0][0] * 1000); beats.forEach((b) => { const from = Math.round(b[0] * 1000); if (from > at) out.push([from - at, 0]); out.push([b[1], b[2]]); at = Math.max(at, from) + b[1]; }); return out; };
   /* The Android app can set the strength. A browser can only switch the motor on and off, so a weaker beat is on for a smaller share of the time. */
